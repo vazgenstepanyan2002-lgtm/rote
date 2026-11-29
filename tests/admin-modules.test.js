@@ -269,11 +269,24 @@ test('admin-comms.js: метки прочитанного ADM_DM_SEEN_ADM, ADM_D
   assert.equal(JSON.parse(sharedLs.ADM_DM_SEEN_DLV).u1, 2500);
 });
 
-test('ocr.js + admin-bonuses.js: единый window.OCR_UTILS экспортирует ключи и нормализаторы без дублей', () => {
+test('ocr.js + admin-bonuses.js: единый window.OCR_UTILS экспортирует нормализаторы, без открытых API-ключей в публичном коде', () => {
   const { sandbox } = createMockEnv();
   const U = sandbox.window.OCR_UTILS;
   const Adm = sandbox.window.Adm;
-  assert.ok(U && Array.isArray(U.GKEYS) && U.GKEYS.length >= 1, 'OCR_UTILS.GKEYS должен быть массивом ключей');
+  assert.equal(U.GKEYS, undefined, 'Ключи Gemini не должны храниться в публичном клиентском коде');
   assert.equal(Adm.admFbKey('Комод (Дуб) #1'), U.fbKey('Комод (Дуб) #1'));
   assert.equal(U.stripColors('Կոմոդ Սպիտակ Դուբ'), 'կոմոդ');
+
+  // Защита от утечки API-ключей Gemini / Яндекса в любые рабочие файлы
+  const pubFiles = fs.readdirSync(ROOT).filter(f => /\.(js|html)$/i.test(f) && !['bump-version.js', 'update-context.js'].includes(f));
+  for (const f of pubFiles) {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(!/AQ\.[A-Za-z0-9_-]{25,}/.test(src), `Обнаружен открытый ключ Gemini в ${f}`);
+    assert.ok(!/apikey=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(src), `Обнаружен открытый ключ Яндекса в ${f}`);
+  }
+  for (const f of ['yandex.js', 'ocr.js', 'admin-comms.js']) {
+    const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(src), `Обнаружен UUID API-ключ в ${f}`);
+    assert.ok(!/x-goog-api-key/i.test(src), `Обнаружен прямой заголовок Gemini API в ${f}`);
+  }
 });

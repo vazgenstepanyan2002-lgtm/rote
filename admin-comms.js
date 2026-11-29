@@ -804,34 +804,30 @@
       const sumEl = document.getElementById('dgSummary');
       if (sumEl) sumEl.textContent = 'Проверка сервисов...';
       box.innerHTML = '<div class="empty-box">Проверка сервисов...</div>';
-      const yKey = typeof YKEY !== 'undefined' ? YKEY : '';
-      const sKey = typeof SUG_KEY !== 'undefined' ? SUG_KEY : '';
       const fbOpts = (window.firebase && firebase.apps && firebase.apps.length) ? firebase.app().options : {};
       const fbKey = fbOpts.apiKey || '', fbDb = fbOpts.databaseURL || '';
-      const p2 = ['https:', '', 'geocode-maps.yandex.ru', '1.x', '?format=json&apikey=' + yKey + '&geocode=44.4425,40.0686'].join('/');
-      const p3 = ['https:', '', 'suggest-maps.yandex.ru', 'v1', 'suggest?apikey=' + sKey + '&text=Masis'].join('/');
+      const curU = window.firebase && firebase.auth && firebase.auth().currentUser;
+      const idTok = (curU && typeof curU.getIdToken === 'function') ? await curU.getIdToken().catch(() => '') : '';
+      const authHdr = idTok ? { Authorization: 'Bearer ' + idTok } : {};
+      const proxyUrl = (window.EuroPush && EuroPush.getWorkerUrl && EuroPush.getWorkerUrl())
+        || (typeof window.EB_API_PROXY === 'function' ? window.EB_API_PROXY() : '')
+        || 'https://eurobaza.vazgenstepanyan2002.workers.dev';
       const p4 = ['https:', '', 'router.project-osrm.org', 'route', 'v1', 'driving', '44.4425,40.0686;44.4500,40.0750?overview=false'].join('/');
       const p5 = ['https:', '', 'routing.openstreetmap.de', 'routed-car', 'route', 'v1', 'driving', '44.4425,40.0686;44.4500,40.0750?overview=false'].join('/');
       let srvVer = '—';
       const checks = await Promise.all([
-        probe('Firebase Auth', maskKey(fbKey), async () => { const ok = Boolean(fbKey && fbKey.startsWith('AIza') && window.firebase && firebase.auth().currentUser); return { ok, detail: ok ? 'Сессия ОК' : 'Нет сессии' }; }),
-        probe('Realtime DB', 'europe-west1', async () => { const u = window.firebase && firebase.auth().currentUser, tk = u ? await u.getIdToken() : ''; const r = await fetch(fbDb + '/config/forceUpdate.json' + (tk ? '?auth=' + tk : '')); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
-        probe('Яндекс Геокодер', maskKey(yKey), async () => { const r = await fetch(p2); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
-        probe('Яндекс Подсказки', maskKey(sKey), async () => { const r = await fetch(p3); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
+        probe('Firebase Auth', maskKey(fbKey), async () => { const ok = Boolean(fbKey && fbKey.startsWith('AIza') && curU); return { ok, detail: ok ? 'Сессия ОК' : 'Нет сессии' }; }),
+        probe('Realtime DB', 'europe-west1', async () => { const r = await fetch(fbDb + '/config/forceUpdate.json' + (idTok ? '?auth=' + idTok : '')); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
+        probe('Яндекс Геокодер', 'Cloudflare Worker', async () => { const r = await fetch(proxyUrl + '/yandex/geocode?q=44.4425,40.0686', { headers: authHdr }); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
+        probe('Яндекс Подсказки', 'Cloudflare Worker', async () => { const r = await fetch(proxyUrl + '/yandex/suggest?q=Masis', { headers: authHdr }); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
         probe('OSRM Основной', 'project-osrm', async () => { const r = await fetch(p4); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
         probe('OSRM Резервный', 'osm.de', async () => { const r = await fetch(p5); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
-        (() => {
-          const gKeys = (window.OCR_UTILS && Array.isArray(window.OCR_UTILS.GKEYS)) ? window.OCR_UTILS.GKEYS : [];
-          if (!gKeys.length) return probe('Gemini OCR', 'не найден', async () => ({ ok: false, detail: 'Нет ключей' }));
-          const curIdx = Math.max(0, Math.min(gKeys.length - 1, parseInt(localStorage.getItem('OCR_CUR_KEY') || '0', 10) || 0));
-          return probe('Gemini OCR', maskKey(gKeys[curIdx]) + ' (×' + gKeys.length + ')', async () => {
-            const gh = ['generativelanguage', 'googleapis', 'com'].join('.');
-            const res = await Promise.all(gKeys.map(gk => fetch('https' + '://' + gh + '/v1beta/models/gemini-3.1-flash-lite?key=' + encodeURIComponent(gk)).then(r => r.status).catch(() => 0)));
-            const okCnt = res.filter(s => s >= 200 && s < 300).length;
-            const bad = res.find(s => s < 200 || s >= 300);
-            return { ok: okCnt > 0, detail: okCnt === gKeys.length ? okCnt + '/' + gKeys.length + ' OK' : okCnt + '/' + gKeys.length + ' (HTTP ' + (bad || 'ERR') + ')' };
-          });
-        })(),
+        probe('Gemini OCR', 'Cloudflare Worker', async () => {
+          const r = await fetch(proxyUrl + '/ocr-health', { headers: authHdr });
+          const d = r.ok ? await r.json().catch(() => null) : null;
+          if (!r.ok || !d) return { ok: false, detail: 'HTTP ' + r.status };
+          return { ok: Boolean(d.ok), detail: d.okCnt === d.total ? (d.okCnt + '/' + d.total + ' OK') : (d.okCnt + '/' + d.total + ' (HTTP ' + (d.bad || 'ERR') + ')') };
+        }),
         probe('Домен', location.host || 'local', async () => {
           const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
           const d = r.ok ? await r.json().catch(() => null) : null;
@@ -840,15 +836,14 @@
           return { ok: r.ok, detail: r.ok ? proto + ' · OK' : 'HTTP ' + r.status };
         }),
         (() => {
-          const pUrl = (window.EuroPush && EuroPush.getWorkerUrl) ? EuroPush.getWorkerUrl() : '';
           let hostInfo = 'не настроен';
-          if (pUrl) { try { hostInfo = new URL(pUrl).host; } catch (_) { hostInfo = pUrl; } }
+          if (proxyUrl) { try { hostInfo = new URL(proxyUrl).host; } catch (_) { hostInfo = proxyUrl; } }
           return probe('Push-сервер', hostInfo, async () => {
-            if (!pUrl) return { ok: false, detail: 'Не настроен' };
-            const r = await fetch(pUrl + '/health', { cache: 'no-store' });
+            if (!proxyUrl) return { ok: false, detail: 'Не настроен' };
+            const r = await fetch(proxyUrl + '/health', { cache: 'no-store' });
             const d = r.ok ? await r.json().catch(() => null) : null;
-            const ok = Boolean(r.ok && d && d.ok && d.hasVapid && d.hasFirebase);
-            if (ok) return { ok: true, detail: 'OK · VAPID + DB' };
+            const ok = Boolean(r.ok && d && d.ok && d.hasVapid && d.hasFirebase && d.hasGemini && d.hasYandex);
+            if (ok) return { ok: true, detail: 'OK · VAPID + API' };
             if (r.ok && d && d.ok) return { ok: false, detail: 'Нет секретов Worker' };
             return { ok: false, detail: 'HTTP ' + r.status };
           });

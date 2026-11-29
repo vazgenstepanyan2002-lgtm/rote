@@ -790,6 +790,7 @@
   'Проверка сервисов...':['Ծառայությունների ստուգում...','Checking services...'],
   'Сессия ОК':['Սեսիան OK է','Session OK'],
   'Нет сессии':['Սեսիա չկա','No session'],
+  'Нет авторизации Firebase':['Firebase նույնականացում չկա','No Firebase authorization'],
   'Яндекс Геокодер':['Yandex Գեոկոդեր','Yandex Geocoder'],
   'Яндекс Подсказки':['Yandex Հուշումներ','Yandex Suggest'],
   'OSRM Основной':['OSRM Հիմնական','OSRM Primary'],

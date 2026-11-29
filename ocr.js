@@ -1,13 +1,17 @@
-// OCR: автоподсчёт бонусов EuroBaza по накладным (Gemini + облачный словарь)
+// OCR: автоподсчёт бонусов EuroBaza по накладным (Gemini через защищённый Cloudflare Worker + облачный словарь)
 (function(){
-  const GKEYS = [
-    ['AQ.Ab8RN6KVD3rQhqif_rpH63J', '7DMFii0uhrCJaiUDMctTLCyM4nA'].join(''),
-    ['AQ.Ab8RN6LGMwUNQeArpxvkt08', 'quS-MMUNeUmPQRvZwgQty8jAXbA'].join(''),
-    ['AQ.Ab8RN6ITKD7FodUM3DIZ207', 'd5OmMHDy5opxiq7lvsDmqUtdEIg'].join(''),
-    ['AQ.Ab8RN6LmOuPHcuQEXtdmQkL', 'OkvBVlsT1TdUO89dR1f9aFfW71Q'].join(''),
-    ['AQ.Ab8RN6L9OP9rOzPirOerHs6', 'TRvN1988XjAAa6G284JWuqNzK7A'].join('')
-  ];
-  const GKEY = GKEYS[0];
+  const getOcrProxy = () => {
+    try {
+      if (typeof window.EB_API_PROXY === 'function') return window.EB_API_PROXY();
+      if (window.EuroPush && typeof window.EuroPush.getWorkerUrl === 'function') {
+        const u = window.EuroPush.getWorkerUrl();
+        if (u) return u;
+      }
+      const s = localStorage.getItem('PUSH_WORKER_URL') || '';
+      if (/^https:\/\//i.test(s)) return s.replace(/\/+$/, '');
+    } catch (e) {}
+    return 'https://eurobaza.vazgenstepanyan2002.workers.dev';
+  };
   const g = id => document.getElementById(id);
   const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const CUR = '֏';
@@ -430,7 +434,6 @@
   window.ocrClassifyByCode = classifyByCodeRules;
   window.ocrFixName = fixOcrName;
   window.OCR_UTILS = {
-    GKEYS: Object.freeze(GKEYS.slice()),
     COLOR_STOP_RX,
     normText,
     normModel,
@@ -582,8 +585,7 @@ async function compressImage(file){
 
   const warmGeminiHost = () => {
     try {
-      const host = ["generativelanguage", "googleapis", "com"].join(".");
-      fetch("https" + "://" + host + "/", { mode: "no-cors", keepalive: true }).catch(() => {});
+      fetch(getOcrProxy() + "/health", { keepalive: true }).catch(() => {});
     } catch (e) {}
   };
 
@@ -591,7 +593,18 @@ async function askGemini(b64){
     try { localStorage.removeItem('OCR_FAST_MDL'); } catch (e) {}
     const cleanB64 = String(b64 || '');
     const mime = cleanB64.indexOf('UklGR') === 0 ? 'image/webp' : (cleanB64.indexOf('iVBOR') === 0 ? 'image/png' : 'image/jpeg');
-    const host = ['generativelanguage', 'googleapis', 'com'].join('.');
+    const proxyUrl = getOcrProxy();
+    if (!window._fbAuthDone && window._fbAuthReady) {
+      try { await Promise.race([window._fbAuthReady, new Promise(r => setTimeout(r, 4000))]); } catch (e) {}
+    }
+    const getAuthTok = async force => {
+      try {
+        const u = window.firebase && firebase.apps && firebase.apps.length && firebase.auth && firebase.auth().currentUser;
+        return (u && typeof u.getIdToken === 'function') ? await u.getIdToken(!!force) : '';
+      } catch (e) { return ''; }
+    };
+    let idTok = await getAuthTok(false);
+    if (!idTok) throw new Error('Нет авторизации Firebase');
     const prompt = 'Накладная EuroBaza (HY/RU/EN).\nВАЖНО: Если на фото НЕТ накладной, если снимок пустой, черный, темный, смазанный или это не накладная — верни items: [], doc: "", addr: "". Категорически запрещено выдумывать или генерировать несуществующие товары!\ndoc=номер СТРОГО только из строки «Վաճառքի փաստաթուղթ №» или «Վաճառքի փաստաթուղթ:» (цифры и дефис, обычно 0000-XXXXX, если строки нет — пустая строка ""). КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО брать номер из Բեռնափոխադրման թերթիկ.\naddr=город, село, район или область из строки «Տեղափոխման հասցե» / «Հասցե» на языке оригинала HY/RU (1-3 слова, без номера дома и телефонов; если нет — пустая строка "", не писать none).\nitems=[{name:ТОЛЬКО РЕАЛЬНЫЙ ТЕКСТ из таблицы Ապրանքի անվանումը, qty:целое число СТРОГО из столбца Քանակ; если столбец Քանակ обрезан, скрыт, стёрт, размыт или цифра не читается — СТРОГО верни qty: 0, КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО угадывать или подставлять 1!}] без доставки (Տեղափոխություն), сборки (Հավաքում) и фурнитуры. Если таблица с товарами не видна — items=[].';
     const schema = {
       type: 'OBJECT',
@@ -628,57 +641,28 @@ async function askGemini(b64){
         localStorage.setItem('OCR_SKIP_MDL', JSON.stringify(s));
       } catch (e) {}
     };
-    const readSkipKey = () => {
-      try {
-        const raw = JSON.parse(localStorage.getItem('OCR_SKIP_KEY') || '{}') || {};
-        const now = Date.now(), clean = {};
-        for (const k in raw) if (raw[k] > now) clean[k] = raw[k];
-        return clean;
-      } catch (e) { return {}; }
-    };
-    const markSkipKey = (ki, mdl, mins) => {
-      try {
-        const s = readSkipKey();
-        s[ki + ':' + mdl] = Date.now() + mins * 60000;
-        localStorage.setItem('OCR_SKIP_KEY', JSON.stringify(s));
-      } catch (e) {}
-    };
     const getCurKeyIdx = () => {
       try {
         const n = parseInt(localStorage.getItem('OCR_CUR_KEY') || '0', 10);
-        return (Number.isFinite(n) && n >= 0 && n < GKEYS.length) ? n : 0;
+        return (Number.isFinite(n) && n >= 0 && n < 20) ? n : 0;
       } catch (e) { return 0; }
     };
     const setCurKeyIdx = ki => {
       try { localStorage.setItem('OCR_CUR_KEY', String(ki)); } catch (e) {}
-      try { window.EUROBAZA_OCR_KEY = GKEYS[ki]; } catch (e) {}
-    };
-    const getActiveKeys = mdl => {
-      const sk = readSkipKey();
-      const start = getCurKeyIdx();
-      const free = [], all = [];
-      for (let i = 0; i < GKEYS.length; i++) {
-        const ki = (start + i) % GKEYS.length;
-        all.push(ki);
-        if (!sk[ki + ':*'] && !sk[ki + ':' + mdl]) free.push(ki);
-      }
-      return { free, list: free.length ? free : all };
     };
     const getOrderedModels = () => {
       const skip = readSkip();
       let list = baseModels.filter(m => !skip[m]);
       if (!list.length) list = baseModels.slice();
-      const withKeys = list.filter(m => getActiveKeys(m).free.length > 0);
-      if (withKeys.length) list = withKeys.concat(list.filter(m => !withKeys.includes(m)));
       try {
         const fc = JSON.parse(localStorage.getItem('OCR_FAST_MDL_V2') || 'null');
-        if (fc && fc.m && /lite/.test(fc.m) && fc.t > Date.now() - 20 * 60000 && list.includes(fc.m) && getActiveKeys(fc.m).free.length > 0) {
+        if (fc && fc.m && /lite/.test(fc.m) && fc.t > Date.now() - 20 * 60000 && list.includes(fc.m)) {
           list = [fc.m].concat(list.filter(x => x !== fc.m));
         }
       } catch (e) {}
       return list;
     };
-    const buildBody = (mdl, safeMode) => {
+    const buildPayload = (mdl, safeMode) => {
       let genCfg;
       if (safeMode) {
         genCfg = { responseMimeType: 'application/json' };
@@ -695,73 +679,65 @@ async function askGemini(b64){
           genCfg.thinkingConfig = { thinkingLevel: 'LOW' };
         }
       }
-      return JSON.stringify({
+      return {
         contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mime_type: mime, data: cleanB64 } }] }],
         generationConfig: genCfg
-      });
+      };
     };
     const callModel = async (mdl, timeoutMs, extSignal) => {
-      const keyList = getActiveKeys(mdl).list;
-      let lastKeyErr = '';
-      for (let kPos = 0; kPos < keyList.length; kPos++) {
-        if (extSignal && extSignal.aborted) return { ok: false, err: '' };
-        const ki = keyList[kPos];
-        const apiKey = GKEYS[ki];
-        let switchKey = false;
-        for (const safeMode of [false, true]) {
-          const ctrl = new AbortController();
-          let timedOut = false;
-          const onExtAbort = () => { try { ctrl.abort(); } catch (e) {} };
-          if (extSignal) {
-            if (extSignal.aborted) return { ok: false, err: '' };
-            extSignal.addEventListener('abort', onExtAbort, { once: true });
-          }
-          const tId = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, timeoutMs);
-          try {
-            const res = await fetch('https' + '://' + host + '/v1beta/models/' + mdl + ':generateContent?key=' + encodeURIComponent(apiKey), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              signal: ctrl.signal,
-              body: buildBody(mdl, safeMode)
-            });
-            if (!res.ok) {
-              const errData = await res.json().catch(() => ({}));
-              const msg = (errData.error && errData.error.message) ? errData.error.message : ('HTTP ' + res.status);
-              const isInvalidKey = res.status === 403 || /api[\s_-]*key.*invalid|key.*expired/i.test(msg);
-              if (res.status === 400 && !safeMode && !isInvalidKey) continue;
-              if (res.status === 429) {
-                const isDaily = /per\s*day|free\s*tier|limit:\s*0/i.test(msg);
-                markSkipKey(ki, mdl, isDaily ? 60 : 2);
-                lastKeyErr = msg;
-                switchKey = true;
-                break;
-              } else if (isInvalidKey) {
-                markSkipKey(ki, '*', 720);
-                lastKeyErr = msg;
-                switchKey = true;
-                break;
-              } else if (res.status === 404) {
-                markSkip(mdl, 720);
-              }
-              return { ok: false, err: msg };
-            }
-            const data = await res.json();
-            if (data && Array.isArray(data.candidates) && data.candidates.length) {
-              setCurKeyIdx(ki);
-              return { ok: true, json: data };
-            }
-            return { ok: false, err: 'Пустой ответ модели' };
-          } catch (e) {
-            if (extSignal && extSignal.aborted) return { ok: false, err: '' };
-            return { ok: false, err: timedOut ? 'Таймаут сети' : ((e && e.message) || 'Нет связи') };
-          } finally {
-            clearTimeout(tId);
-            if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
-          }
+      for (const safeMode of [false, true]) {
+        const ctrl = new AbortController();
+        let timedOut = false;
+        const onExtAbort = () => { try { ctrl.abort(); } catch (e) {} };
+        if (extSignal) {
+          if (extSignal.aborted) return { ok: false, err: '' };
+          extSignal.addEventListener('abort', onExtAbort, { once: true });
         }
-        if (!switchKey) break;
+        const tId = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, timeoutMs);
+        try {
+          const reqBody = JSON.stringify({ model: mdl, keyIdx: getCurKeyIdx(), payload: buildPayload(mdl, safeMode) });
+          let res = await fetch(proxyUrl + '/ocr', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
+            signal: ctrl.signal,
+            body: reqBody
+          });
+          if (res.status === 401) {
+            const fresh = await getAuthTok(true);
+            if (fresh) {
+              idTok = fresh;
+              res = await fetch(proxyUrl + '/ocr', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
+                signal: ctrl.signal,
+                body: reqBody
+              });
+            }
+          }
+          if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            const msg = (errData.error && errData.error.message) ? errData.error.message : ('HTTP ' + res.status);
+            if (res.status === 400 && !safeMode) continue;
+            if (res.status === 429) markSkip(mdl, 2);
+            else if (res.status === 404) markSkip(mdl, 720);
+            return { ok: false, err: msg };
+          }
+          const usedIdx = parseInt(res.headers.get('X-EB-Key-Idx') || '', 10);
+          if (Number.isFinite(usedIdx)) setCurKeyIdx(usedIdx);
+          const data = await res.json();
+          if (data && Array.isArray(data.candidates) && data.candidates.length) {
+            return { ok: true, json: data };
+          }
+          return { ok: false, err: 'Пустой ответ модели' };
+        } catch (e) {
+          if (extSignal && extSignal.aborted) return { ok: false, err: '' };
+          return { ok: false, err: timedOut ? 'Таймаут сети' : ((e && e.message) || 'Нет связи') };
+        } finally {
+          clearTimeout(tId);
+          if (extSignal) extSignal.removeEventListener('abort', onExtAbort);
+        }
       }
-      return { ok: false, err: lastKeyErr || 'Ошибка параметров запроса' };
+      return { ok: false, err: 'Ошибка параметров запроса' };
     };
     const raceTwo = (m1, m2, timeoutMs) => new Promise(resolve => {
       const c1 = new AbortController(), c2 = new AbortController();
@@ -1899,7 +1875,6 @@ async function askGemini(b64){
     g('ocrPickNo').onclick = close; g('ocrPickX').onclick = close; m.onclick = e => { if (e.target === m) close(); };
     g('ocrPickCam').onclick = () => { close(); openLiveCamera(cam); }; g('ocrPickGal').onclick = () => { close(); gal.click(); };
   };
-  window.EUROBAZA_OCR_KEY = GKEY;
   const _ebWarmHook = () => { try { if (typeof warmGeminiHost === 'function') warmGeminiHost(); } catch (e) {} };
   document.addEventListener('pointerdown', ev => { if (ev.target && ev.target.closest && ev.target.closest('#bnCamBtn, .fab-l')) _ebWarmHook(); }, { passive: true });
   setTimeout(() => {

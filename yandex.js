@@ -12,19 +12,53 @@ function saveAdrCache(it){
  if(ADR_CACHE.length > 500) ADR_CACHE.pop();
  try { localStorage.setItem("ADR_CACHE", JSON.stringify(ADR_CACHE)); } catch(e) {}
 }
-function _fetchT(url, ms){
- if(typeof AbortController === 'undefined') return fetch(url);
+function _fetchT(url, ms, opts){
+ const cfg = opts ? Object.assign({}, opts) : {};
+ if(typeof AbortController === 'undefined') return fetch(url, cfg);
  const ctrl = new AbortController();
  const tid = setTimeout(() => ctrl.abort(), ms);
- return fetch(url, {signal: ctrl.signal}).finally(() => clearTimeout(tid));
+ cfg.signal = ctrl.signal;
+ return fetch(url, cfg).finally(() => clearTimeout(tid));
 }
-const SUG_KEY='7149646b-4ffe-4382-b926-544de306c692';
-const YKEY='a197b5c2-1e4f-480d-abab-9ab7bd63b447';
+const DEFAULT_API_PROXY='https://eurobaza.vazgenstepanyan2002.workers.dev';
+function _apiBase(){
+ try{
+  if(window.EuroPush&&typeof window.EuroPush.getWorkerUrl==='function'){
+   const u=window.EuroPush.getWorkerUrl();
+   if(u)return u;
+  }
+  const s=localStorage.getItem('PUSH_WORKER_URL')||'';
+  if(/^https:\/\//i.test(s))return s.replace(/\/+$/,'');
+ }catch(e){}
+ return DEFAULT_API_PROXY;
+}
+window.EB_API_PROXY=_apiBase;
+async function _getFbToken(forceRefresh){
+ try{
+  if(!window._fbAuthDone&&window._fbAuthReady){
+   await Promise.race([window._fbAuthReady,new Promise(r=>setTimeout(r,4000))]);
+  }
+  const u=window.firebase&&firebase.apps&&firebase.apps.length&&firebase.auth&&firebase.auth().currentUser;
+  if(!u||typeof u.getIdToken!=='function')return '';
+  return await u.getIdToken(!!forceRefresh);
+ }catch(e){return ''}
+}
+async function _proxyGet(path, ms){
+ let tk=await _getFbToken(false);
+ if(!tk)return null;
+ let r=await _fetchT(_apiBase()+path, ms, {headers:{Authorization:'Bearer '+tk}});
+ if(r.status===401){
+  tk=await _getFbToken(true);
+  if(tk)r=await _fetchT(_apiBase()+path, ms, {headers:{Authorization:'Bearer '+tk}});
+ }
+ return r;
+}
 async function yan(q){
  const errArr=c=>{const a=[];a.err=c;return a};
  if(!navigator.onLine)return errArr('off');
  try{
-  const r=await _fetchT('https://geocode-maps.yandex.ru/1.x/?format=json&results=5&lang=ru_RU&rspn=1&bbox=43.4,38.8~46.7,41.3&apikey='+YKEY+'&geocode='+encodeURIComponent(q), 10000);
+  const r=await _proxyGet('/yandex/geocode?q='+encodeURIComponent(q), 10000);
+  if(!r)return errArr('net');
   if(!r.ok)return errArr(r.status===403||r.status===429?'limit':'srv');
   const j=await r.json();
   const out=[];
@@ -42,9 +76,9 @@ async function yan(q){
 
 async function sugList(q){
  window._sugSrc='';
- if(SUG_KEY==='PASTE_SUGGEST_KEY'){window._sugSrc='нет ключа Геосаджеста';return []}
  try{
-  const r=await _fetchT('https://suggest-maps.yandex.ru/v1/suggest?apikey='+SUG_KEY+'&lang=ru_RU&results=6&bbox=43.4,38.8~46.7,41.3&strict_bounds=1&text='+encodeURIComponent(q), 9000);
+  const r=await _proxyGet('/yandex/suggest?q='+encodeURIComponent(q), 9000);
+  if(!r){window._sugSrc='Геосаджест: нет связи';return []}
   if(!r.ok){window._sugSrc='Геосаджест: ошибка '+r.status;return []}
   const j=await r.json();
   window._sugSrc='Геосаджест';
