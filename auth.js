@@ -493,7 +493,7 @@
         if (window.EuroPush) {
           EuroPush.send({
             type: _dmActiveCh === "dlv" ? "dm_to_dlv" : "dm_to_adm",
-            title: uname + (ucar ? " · " + ucar : "") + (_dmActiveCh === "dlv" ? " (доставка)" : " (лично)"),
+            title: uname + (ucar ? " · " + ucar : "") + (_dmActiveCh === "dlv" ? " · Доставка" : ""),
             body: txt.slice(0, 140),
             tag: "eurobaza-dm-" + myUid,
             action: "OPEN_DM",
@@ -541,7 +541,7 @@
             const msgDlv = isDlv || lastMsg.role === "delivery" || lastMsg.name === "Доставка";
             alertNewDm(msgDlv);
             const dmCh = msgDlv ? "dlv" : "adm";
-            pushSysNotify(msgDlv ? "👩‍💼 Отдел доставки" : "👑 Админ (лично)", String(lastMsg.txt || "").slice(0, 140), { tag: "eurobaza-dm-" + dmCh, action: "OPEN_DM", uid: dmCh });
+            pushSysNotify(msgDlv ? "👩‍💼 Доставка" : "👑 Админ", String(lastMsg.txt || "").slice(0, 140), { tag: "eurobaza-dm-" + dmCh, action: "OPEN_DM", uid: dmCh });
           }
         }
       } else if (list.length) {

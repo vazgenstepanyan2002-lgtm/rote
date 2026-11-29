@@ -127,7 +127,7 @@
      try{localStorage.setItem('ADM_DM_NOTIF',JSON.stringify(S._admDmNotif))}catch(e){}
      if(S.DM_UID!==uid||document.hidden){
       const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):(lm.name||trAdm('Водитель'));
-      admNotify(who+' ('+trAdm('лично')+')',String(lm.txt||'').slice(0,140),{tag:'eurobaza-dm-'+uid,action:'OPEN_DM',uid:uid});
+      admNotify(who,String(lm.txt||'').slice(0,140),{tag:'eurobaza-dm-'+uid,action:'OPEN_DM',uid:uid});
      }
     }
    }else if(relevant.length){
@@ -346,7 +346,7 @@
       type:'dm_to_drv',
       toUid:uid,
       channel:curCh,
-      title:isDlvCh?'👩‍💼 Отдел доставки':'👑 Админ (лично)',
+      title:isDlvCh?'👩‍💼 Доставка':'👑 Админ',
       body:txt.slice(0,140),
       tag:'eurobaza-dm-'+curCh,
       action:'OPEN_DM',
