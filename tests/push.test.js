@@ -149,10 +149,17 @@ test('push.js: полный цикл enable -> запись в pushSubs -> send 
   assert.equal(fetchCalls[0].url, 'https://eurobaza-push.example.workers.dev/push');
   assert.equal(fetchCalls[0].opts.headers.Authorization, 'Bearer mock_id_token_123');
 
-  // Отключение на устройстве админа ставит PUSH_OPT_OUT и удаляет подписку из RTDB
+  // Отключение на устройстве админа ставит PUSH_OPT_OUT и удаляет только админскую запись, не трогая водительскую!
   EuroPush.init({ role: 'admin', uid: 'admin', db, auth });
+  const enAdm = await EuroPush.enable();
+  assert.equal(enAdm.ok, true);
+  const admKey = 'pushSubs/fbUid_1/' + enAdm.subId;
+  assert.notEqual(admKey, subKey, 'Ключи driver и admin на одном телефоне не должны перезаписывать друг друга');
+  assert.ok(dbStore[subKey] && dbStore[admKey], 'Обе подписки (driver и admin) должны сосуществовать в pushSubs');
+
   await EuroPush.disable(true);
-  assert.equal(dbStore[subKey], undefined);
+  assert.equal(dbStore[admKey], undefined, 'Отключение админа должно удалять только админскую подписку');
+  assert.ok(dbStore[subKey], 'Водительская подписка на том же телефоне должна остаться нетронутой');
   assert.equal(lsData.PUSH_OPT_OUT, '1');
   assert.equal(await EuroPush.isSubscribed(), false);
 

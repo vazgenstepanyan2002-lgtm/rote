@@ -32,6 +32,11 @@
     return 'sub_' + (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
   }
 
+  function makeSubId(endpoint, role) {
+    const pref = role === 'driver' ? 'drv_' : (role === 'subadmin' ? 'sub_' : 'adm_');
+    return pref + hashEndpoint(endpoint);
+  }
+
   function isIosSafariBrowser() {
     try {
       const ua = navigator.userAgent || '';
@@ -156,7 +161,8 @@
         if (!json || !json.endpoint || !json.keys || !json.keys.p256dh || !json.keys.auth) {
           return { ok: false, reason: 'bad_sub' };
         }
-        const subId = hashEndpoint(json.endpoint);
+        const legacyId = hashEndpoint(json.endpoint);
+        const subId = makeSubId(json.endpoint, _ctx.role);
         if (!force && _ctx.role !== 'driver') {
           try { if (localStorage.getItem(LS_OPT_OUT) === '1') return { ok: false, reason: 'opt_out' }; } catch (e) {}
         }
@@ -170,6 +176,9 @@
           t: Date.now()
         };
         await db.ref('pushSubs/' + user.uid + '/' + subId).set(rec);
+        if (legacyId !== subId) {
+          db.ref('pushSubs/' + user.uid + '/' + legacyId).remove().catch(() => {});
+        }
         if (force || _ctx.role === 'driver') {
           try { localStorage.removeItem(LS_OPT_OUT); } catch (e) {}
         }
@@ -204,9 +213,13 @@
       const reg = await getRegistration();
       const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
       const endpoint = sub && sub.endpoint;
-      if (sub) { try { await sub.unsubscribe(); } catch (e) {} }
       if (user && user.uid && db && endpoint) {
-        await db.ref('pushSubs/' + user.uid + '/' + hashEndpoint(endpoint)).remove().catch(() => {});
+        const legacyId = hashEndpoint(endpoint);
+        const subId = _ctx.role ? makeSubId(endpoint, _ctx.role) : legacyId;
+        await db.ref('pushSubs/' + user.uid + '/' + subId).remove().catch(() => {});
+        if (legacyId !== subId) {
+          await db.ref('pushSubs/' + user.uid + '/' + legacyId).remove().catch(() => {});
+        }
       }
       return { ok: true };
     } catch (e) {
@@ -285,6 +298,7 @@
     isSubscribed,
     send,
     urlBase64ToUint8Array,
-    hashEndpoint
+    hashEndpoint,
+    makeSubId
   };
 })();
