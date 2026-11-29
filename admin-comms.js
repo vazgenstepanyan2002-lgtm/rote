@@ -756,11 +756,38 @@
   window.addEventListener('error', e => pushErr('JS', (e.message || 'Resource error') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')));
   window.addEventListener('unhandledrejection', e => pushErr('Promise', e.reason && (e.reason.message || e.reason)));
 
+  let _admFbConn = null;
+  const trDiag = s => (window.i18nTranslateText ? window.i18nTranslateText(s) : s);
   const pulseLive = () => {
+    const pill = document.getElementById('livePill');
     const el = document.getElementById('liveTxt');
-    if (el) el.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const dot = pill ? pill.querySelector('i') : null;
+    if (!pill || !el) return;
+    if (!navigator.onLine) {
+      el.textContent = trDiag('Офлайн');
+      pill.style.background = 'rgba(239,68,68,.15)';
+      pill.style.borderColor = 'rgba(248,113,113,.4)';
+      pill.style.color = '#fca5a5';
+      if (dot) { dot.style.background = '#ef4444'; dot.style.boxShadow = '0 0 6px #ef4444'; }
+    } else if (_admFbConn === false) {
+      el.textContent = trDiag('Подключение...');
+      pill.style.background = 'rgba(245,158,11,.15)';
+      pill.style.borderColor = 'rgba(251,191,36,.4)';
+      pill.style.color = '#fde047';
+      if (dot) { dot.style.background = '#facc15'; dot.style.boxShadow = '0 0 6px #facc15'; }
+    } else {
+      el.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      pill.style.background = 'rgba(16,185,129,.14)';
+      pill.style.borderColor = 'rgba(52,211,153,.32)';
+      pill.style.color = '#6ee7b7';
+      if (dot) { dot.style.background = '#10b981'; dot.style.boxShadow = '0 0 6px #10b981'; }
+    }
   };
-  setInterval(pulseLive, 15000);
+  if (window.Adm) window.Adm.setLiveConn = ok => { _admFbConn = ok; pulseLive(); };
+  window.addEventListener('online', pulseLive);
+  window.addEventListener('offline', pulseLive);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pulseLive(); });
+  setInterval(() => { if (!document.hidden) pulseLive(); }, 15000);
   setTimeout(pulseLive, 1500);
 
   const maskKey = k => (!k || typeof k !== 'string') ? 'не найден' : (k.slice(0, 6) + '...' + k.slice(-4));
@@ -863,18 +890,16 @@
       if (eKpi) { eKpi.textContent = String(ERR_LOG.length); eKpi.style.color = ERR_LOG.length ? '#f87171' : '#6ee7b7'; }
       const grid = '<div class="sec">Сервисы и API</div><div class="dg-grid">' + checks.map(c => {
         const dot = c.ok ? '#10b981' : '#ef4444', stCol = c.ok ? '#6ee7b7' : '#fca5a5';
-        return '<div class="dg-card' + (c.ok ? '' : ' bad') + '"><div style="display:flex;align-items:center;gap:6px"><i style="width:7px;height:7px;border-radius:50%;background:' + dot + ';box-shadow:0 0 7px ' + dot + ';flex-shrink:0"></i><span style="font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.name) + '</span></div><div' + (c.keyInfo === 'не найден' || c.keyInfo === 'не настроен' ? '' : ' data-no-i18n="1"') + ' title="' + escD(c.keyInfo) + '" style="font-size:10.5px;color:#8b9bb4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.keyInfo) + '</div><div style="font-size:11px;font-weight:600;color:' + stCol + '">' + escD(c.detail) + '</div></div>';
+        return '<div class="dg-card' + (c.ok ? '' : ' bad') + '"><div style="display:flex;align-items:center;gap:6px;min-width:0"><i style="width:7px;height:7px;border-radius:50%;background:' + dot + ';box-shadow:0 0 7px ' + dot + ';flex-shrink:0"></i><span style="font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.name) + '</span></div><div' + (c.keyInfo === 'не найден' || c.keyInfo === 'не настроен' ? '' : ' data-no-i18n="1"') + ' title="' + escD(c.keyInfo) + '" style="font-size:10.5px;color:#8b9bb4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.keyInfo) + '</div><div title="' + escD(c.detail) + '" style="font-size:11px;font-weight:600;color:' + stCol + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.detail) + '</div></div>';
       }).join('') + '</div>';
       const errRow = ERR_LOG.length
         ? '<div class="dg-sys-r" style="padding-top:6px;border-top:1px solid rgba(255,255,255,.07)"><span style="color:#fca5a5">Ошибки (' + ERR_LOG.length + ')</span><span data-no-i18n="1" style="color:#fecaca;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(ERR_LOG[0] && ERR_LOG[0].msg) + '</span></div>'
         : '<div class="dg-sys-r" style="padding-top:6px;border-top:1px solid rgba(255,255,255,.07)"><span>Журнал ошибок JS</span><span style="color:#6ee7b7;font-weight:700">0 ошибок</span></div>';
       const isMainAdm = !(window.Adm && typeof window.Adm.isSubAdm === 'function' && window.Adm.isSubAdm());
       const pushBtnHtml = isMainAdm
-        ? '<div class="ab-row2" style="margin-top:10px"><button type="button" id="dgPushMgr" class="ab-btn em">📢 <span>Управление Push</span></button><button type="button" id="dgPushCfg" class="ab-btn sky">🔔 <span>Настроить Push-сервер</span></button></div>'
+        ? '<div style="margin-top:10px"><button type="button" id="dgPushCfg" class="ab-btn sky" style="width:100%">🔔 <span>Настроить Push-сервер</span></button></div>'
         : '';
       curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>' + pushBtnHtml;
-      const pMgr = document.getElementById('dgPushMgr');
-      if (pMgr) pMgr.onclick = () => { if (window.Adm && typeof window.Adm.openPushMgrModal === 'function') window.Adm.openPushMgrModal(); };
       const pCfg = document.getElementById('dgPushCfg');
       if (pCfg) pCfg.onclick = async () => {
         if (!window.Adm || typeof window.Adm.askInput !== 'function' || !window.EuroPush) return;

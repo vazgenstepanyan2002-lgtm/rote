@@ -195,6 +195,7 @@
           bindBlockWatch(true);
           reqNotifyPerm();
           window.toast && toast("Профиль создан: " + rawName);
+          if (window._onlineBeatNow) window._onlineBeatNow();
           if (window._admPushNow) window._admPushNow();
         }
       } catch(e) {
@@ -685,10 +686,11 @@ function openProfileMenu(){
   let m=g("profMdl");if(m)m.remove();
   const nm=ls("USER_NAME")||"Водитель",car=(ls("USER_CAR")||"").toUpperCase(),av=ls("USER_AVATAR")||"";
   m=document.createElement("div");m.id="profMdl";m.className="cm sheet-ov open";
-  m.innerHTML='<div class="sheet-b"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="pmX">✕</button>'
+    const isOn = navigator.onLine && window._firebaseConnected !== false;
+    m.innerHTML='<div class="sheet-b"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="pmX">✕</button>'
     +'<div class="sh-head"><div class="sh-av-wrap" id="pmAvBtn"><div class="sh-av" id="pmAvBox" data-no-i18n="1">'+(av?'<img src="'+esc(av)+'">':esc(nm.trim().slice(0,2).toUpperCase()))+'</div><span class="sh-cam">📷</span></div>'
     +'<div class="sh-name" data-no-i18n="1">'+esc(nm)+'</div>'
-    +'<div class="sh-meta"><span class="sh-dot"></span><span>В сети</span>'+(car&&car!=="ADMIN"?' · <b style="color:#6ee7b7"><span>Экипаж</span> <span data-no-i18n="1">'+esc(car)+'</span></b>':'')+'</div></div>'
+    +'<div class="sh-meta"><span class="sh-dot"'+(isOn?'':' style="background:'+(navigator.onLine?'#facc15':'#ef4444')+';box-shadow:0 0 8px '+(navigator.onLine?'#facc15':'#ef4444')+'"')+'></span><span>'+(isOn?'В сети':(navigator.onLine?'Подключение...':'Офлайн'))+'</span>'+(car&&car!=="ADMIN"?' · <b style="color:#6ee7b7"><span>Экипаж</span> <span data-no-i18n="1">'+esc(car)+'</span></b>':'')+'</div></div>'
     +'<div class="sh-group">'
     +'<button type="button" class="sh-row" id="pmDm"><span class="sh-ico" style="background:rgba(56,189,248,.16);color:#38bdf8">✉️</span><span class="sh-lbl">Личные сообщения</span><span id="pmDmBadge" class="pm-bdg" hidden>0</span><span class="sh-chev">›</span></button>'
     +'<button type="button" class="sh-row" id="pmSet"><span class="sh-ico" style="background:rgba(148,163,184,.16);color:#e2e8f0">⚙️</span><span class="sh-lbl">Настройки</span><span class="sh-chev">›</span></button>'
@@ -704,7 +706,7 @@ function openProfileMenu(){
   g("pmSet").onclick=()=>{close();openUserSettings()};
   g("pmAdm").onclick=()=>{close();location.href="admin.html"};
   if(window.getVerText)window.getVerText(v=>{const ve=g("pmVer");if(ve)ve.textContent=v});
-  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");location.replace(location.pathname)};
+  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");location.replace(location.pathname)};
   updBadges();
 }
 let _blkBound = false, _blkRefs = [];

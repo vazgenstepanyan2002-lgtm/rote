@@ -11,7 +11,7 @@
     SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
     OCR_CAT_NAMES, SUB_EMAIL, isSubAdm, admRawName, admTag,
     admVib, toast, showErr, denied,
-    parseDev, accByUid, profName, dispName, dispHtml, devs, aggMonths,
+    parseDev, accByUid, profName, dispName, dispHtml, srvNow, isLive, devs, aggMonths,
     downloadCsv, exportCrewMonthCsv, exportCarDetailCsv, copyReport, detail,
     openDialog, ask, askInput
   } = Adm;
@@ -46,6 +46,19 @@
    else if(S.TAB==='totals'){if(crewChanged)scheduleDraw(200)}
    else if(S.TAB==='ver'){scheduleDraw(400)}
    if(crewChanged)refreshCrewsMgr();
+  });
+  {
+   const offRef=db.ref('.info/serverTimeOffset');
+   const offFn=offRef.on('value',s=>{S.SRV_OFF=Number(s.val())||0},()=>{});
+   offs.push(()=>offRef.off('value',offFn));
+   const connRef=db.ref('.info/connected');
+   const connFn=connRef.on('value',s=>{if(typeof Adm.setLiveConn==='function')Adm.setLiveConn(!!s.val())},()=>{});
+   offs.push(()=>connRef.off('value',connFn));
+  }
+  listen('online',v=>{
+   S.ONLINE=v||{};
+   if(S.TAB==='online')scheduleDraw(200);
+   else if(S.TAB==='map'&&!isSubAdm())scheduleDraw(350);
   });
   listen('cars',v=>{S.CARS=v||{};scheduleDraw(120);refreshCrewsMgr()});
   listen('labels',v=>{S.LABELS=v||{};syncCrewsFromLabels();scheduleDraw(120);refreshCrewsMgr()});
@@ -170,14 +183,14 @@
 
  // ===== Вкладки =====
  function drawOnline(){
-  const L=devs(),now=Date.now();
-  const on=L.filter(d=>now-(d.u.t||0)<TTL).length,day=L.filter(d=>now-(d.u.t||0)<864e5).length;
-  let h='<div class="tiles"><div class="tile"><b>'+on+'</b><span>онлайн</span></div><div class="tile"><b>'+day+'</b><span>за 24 часа</span></div><div class="tile"><b>'+L.length+'</b><span>всего</span></div></div>';
+  const L=devs(),now=srvNow();
+  const on=L.filter(d=>isLive(d)).length,day=L.filter(d=>now-(d.u.t||0)<864e5).length;
+  let h='<div class="tiles"><div class="tile"><b id="onlTileOn">'+on+'</b><span>онлайн</span></div><div class="tile"><b id="onlTileDay">'+day+'</b><span>за 24 часа</span></div><div class="tile"><b id="onlTileAll">'+L.length+'</b><span>всего</span></div></div>';
 
   const crewCount = c => L.filter(d => String(d.u.car||'').toUpperCase() === c).length;
-  const crewOnCount = c => L.filter(d => String(d.u.car||'').toUpperCase() === c && now - (d.u.t||0) < TTL).length;
+  const crewOnCount = c => L.filter(d => String(d.u.car||'').toUpperCase() === c && isLive(d)).length;
   const noCrewCount = L.filter(d => !String(d.u.car||'').trim()).length;
-  const noCrewOnCount = L.filter(d => !String(d.u.car||'').trim() && now - (d.u.t||0) < TTL).length;
+  const noCrewOnCount = L.filter(d => !String(d.u.car||'').trim() && isLive(d)).length;
 
   let btnLabel = '🚚 Все экипажи';
   let btnBadge = '<span class="onl-badge">' + S.CARS_LIST.length + '</span>';
@@ -198,7 +211,7 @@
   const FL=S.ONL_CAR==='all'?L:S.ONL_CAR==='none'?L.filter(d=>!String(d.u.car||'').trim()):L.filter(d=>String(d.u.car||'').toUpperCase()===S.ONL_CAR);
   const qn=S.ONL_Q.trim().toLowerCase(),FL2=qn?FL.filter(d=>(dispName(d)+' '+(d.u.car||'')+' '+devName(d.u.ua)).toLowerCase().includes(qn)):FL;
   const rowsHtml=(!FL2.length?'<div class="mut box">'+(L.length?'Ничего не найдено.':'Данных пока нет.')+'</div>':'')+FL2.map(d=>{
-   const live=now-(d.u.t||0)<TTL,acc=accByUid(d.id),blk=!!((acc&&acc.blocked)||d.u.blocked);
+   const live=isLive(d),acc=accByUid(d.id),blk=!!((acc&&acc.blocked)||d.u.blocked);
    const pill=(txt,st)=>'<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:7px;font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;'+st+'">'+txt+'</span>';
    const pBase='background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);color:#cbd5e1;';
    const pPin ='background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.3);color:#fde047;font-weight:700;';
@@ -251,7 +264,13 @@
     +dmBtn+editNameBtn+pinBtn+blkBtn+delBtn+'</div>';
   }).join('');
   const tail='</div>'+(L.length&&!isSubAdm()?'<div class="mut hint">Нажмите на имя водителя, чтобы задать префикс. Кнопка ✏️ меняет имя профиля.</div>':'');
-  if(g('onlSrch')&&document.activeElement===g('onlSrch')&&g('onlRows')){g('onlRows').innerHTML=rowsHtml;return}
+  if(g('onlSrch')&&document.activeElement===g('onlSrch')&&g('onlRows')){
+   if(g('onlTileOn'))g('onlTileOn').textContent=String(on);
+   if(g('onlTileDay'))g('onlTileDay').textContent=String(day);
+   if(g('onlTileAll'))g('onlTileAll').textContent=String(L.length);
+   g('onlRows').innerHTML=rowsHtml;
+   return;
+  }
   g('view').innerHTML=h+rowsHtml+tail;
   const si=g('onlSrch');if(si)si.oninput=e=>{S.ONL_Q=e.target.value;drawOnline()};
  }
@@ -331,12 +350,12 @@
 
  
 function openOnlCrewModal(){
-  const L=devs(),now=Date.now();
+  const L=devs();
   const crewCount = c => L.filter(d => String(d.u.car||'').toUpperCase() === c).length;
-  const crewOnCount = c => L.filter(d => String(d.u.car||'').toUpperCase() === c && now - (d.u.t||0) < TTL).length;
+  const crewOnCount = c => L.filter(d => String(d.u.car||'').toUpperCase() === c && isLive(d)).length;
   const noCrewCount = L.filter(d => !String(d.u.car||'').trim()).length;
-  const noCrewOnCount = L.filter(d => !String(d.u.car||'').trim() && now - (d.u.t||0) < TTL).length;
-  const onTotal = L.filter(d => now - (d.u.t||0) < TTL).length;
+  const noCrewOnCount = L.filter(d => !String(d.u.car||'').trim() && isLive(d)).length;
+  const onTotal = L.filter(d => isLive(d)).length;
 
   const ov=document.createElement('div');ov.className='ov';
   let items = '<div class="sel-it' + (S.ONL_CAR === 'all' ? ' on' : '') + '" data-c="all">'
@@ -860,7 +879,7 @@ function openSelectModal(){
   }else{
    stop();
    if(S._map)Adm.destroyMap();
-   S.USERS={};S.LABELS={};syncCrewsFromLabels();S.ACCOUNTS={};S.ATT={};S.ATT_ERR=false;S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S._subLoginLogged=false;updSubLogBdg();S.CARS={};S.OCR_MAP={};S.TARIFFS={};S.MY_ROLE=null;if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();S.TAB='online';S.CHAT=[];S.DMS={};S.DM_UID=null;S.CHAT_OPEN=false;S._admChatInit=false;S._admDmInit=false;S.SEL='all';
+   S.USERS={};S.ONLINE={};S.LABELS={};syncCrewsFromLabels();S.ACCOUNTS={};S.ATT={};S.ATT_ERR=false;S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S._subLoginLogged=false;updSubLogBdg();S.CARS={};S.OCR_MAP={};S.TARIFFS={};S.MY_ROLE=null;if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();S.TAB='online';S.CHAT=[];S.DMS={};S.DM_UID=null;S.CHAT_OPEN=false;S._admChatInit=false;S._admDmInit=false;S.SEL='all';
    document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv'||o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
    g('panel').hidden=true;g('login').hidden=false;
   }
@@ -868,8 +887,9 @@ function openSelectModal(){
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden||g('panel').hidden)return;
   if(S.CHAT_OPEN)Adm.markAdmChatSeen();
-  if(S.DM_UID){Adm.markAdmDmSeen(S.DM_UID,S.DM_TAB);Adm.updAdmDmTabBadges();if(S.TAB==='online')drawOnline()}
+  if(S.DM_UID){Adm.markAdmDmSeen(S.DM_UID,S.DM_TAB);Adm.updAdmDmTabBadges();}
   if(S.SUB_LOG_OPEN)markSubLogSeen();
+  if(S.TAB==='online'||S.TAB==='ver'||(S.TAB==='map'&&!isSubAdm()))draw();
  });
 
  Object.assign(Adm, {

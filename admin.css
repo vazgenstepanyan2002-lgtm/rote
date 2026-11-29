@@ -661,8 +661,8 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .tar-save-btn:disabled{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#94a3b8;box-shadow:none;cursor:default}
 
 /* Унифицированные элементы и пустые состояния */
-.ab-row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:11px}
-.ab-btn{height:40px;padding:0 12px;border-radius:12px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:transform .14s}
+.ab-row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:11px}
+.ab-btn{min-width:0;height:40px;padding:0 12px;border-radius:12px;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:transform .14s}
 .ab-btn:active{transform:scale(.97)}
 .ab-btn.em{background:rgba(16,185,129,.18);border:1px solid rgba(52,211,153,.42);color:#a7f3d0}
 .ab-btn.sky{background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.4);color:#7dd3fc}
@@ -671,12 +671,14 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .hero-re{display:inline-flex;align-items:center;gap:5px;padding:6px 11px;border-radius:10px;background:rgba(7,11,18,.34);border:1px solid rgba(255,255,255,.22);color:#fef08a;font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0}
 .hero-re:active{transform:scale(.96)}
 .empty-box{background:rgba(17,24,39,.62);border:1px dashed rgba(255,255,255,.14);border-radius:16px;padding:20px 16px;font-size:13px;line-height:1.5;color:#94a3b8;text-align:center}
-.dg-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.dg-card{padding:10px 11px;border-radius:14px;background:linear-gradient(180deg,rgba(21,30,46,.88) 0%,rgba(13,19,30,.95) 100%);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:3px;box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.dg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dg-card{min-width:0;overflow:hidden;padding:10px 11px;border-radius:14px;background:linear-gradient(180deg,rgba(21,30,46,.88) 0%,rgba(13,19,30,.95) 100%);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:3px;box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.dg-card:last-child:nth-child(odd){grid-column:1/-1}
 .dg-card.bad{border-color:rgba(248,113,113,.38);background:linear-gradient(180deg,rgba(42,18,24,.88) 0%,rgba(20,12,16,.95) 100%)}
 .dg-sys{padding:12px 13px;border-radius:16px;background:linear-gradient(180deg,rgba(21,30,46,.88) 0%,rgba(13,19,30,.95) 100%);border:1px solid rgba(255,255,255,.1);display:flex;flex-direction:column;gap:7px;font-size:12px;box-shadow:0 8px 20px rgba(0,0,0,.24)}
-.dg-sys-r{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.dg-sys-r span:first-child{color:#94a3b8}
+.dg-sys-r{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.dg-sys-r span:first-child{color:#94a3b8;flex-shrink:0}
+.dg-sys-r code,.dg-sys-r span:last-child{min-width:0;text-align:right}
 .rv-chev{display:inline-block;margin-left:5px;font-size:15px;opacity:.7;vertical-align:middle}
 .sum-unit{font-size:13.5px!important;font-weight:600!important;color:#94a3b8!important;margin-left:4px}
 .cmg-list.in-view{overflow:visible;padding:0;gap:9px}

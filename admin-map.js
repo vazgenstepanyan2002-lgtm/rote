@@ -11,7 +11,7 @@
     SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
     OCR_CAT_NAMES, SUB_EMAIL, isSubAdm, admRawName, admTag,
     admVib, toast, showErr, denied,
-    parseDev, accByUid, profName, dispName, dispHtml, devs, aggMonths,
+    parseDev, accByUid, profName, dispName, dispHtml, srvNow, isLive, devs, aggMonths,
     downloadCsv, exportCrewMonthCsv, exportCarDetailCsv, copyReport, detail,
     openDialog, ask, askInput
   } = Adm;
@@ -28,17 +28,17 @@
 function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}if(S._map){try{S._map.remove()}catch(e){}S._map=null}S._markers={};S._baseMk=null;S._subMk=null;S._subFit=null;S._subRouteTok++;S._didFit=false;S._applyAdmSat=null}
  function fitAllDrivers(){
   if(!S._map||!window.maplibregl)return;
-  const now=Date.now(),baseLL=[BASE_PT.lon,BASE_PT.lat],pts=[baseLL];
-  devs().forEach(d=>{if(typeof d.u.lat!=="number"||typeof d.u.lon!=="number")return;if(S.MAP_ONLY_ONLINE&&!(now-(d.u.t||0)<TTL))return;pts.push([d.u.lon,d.u.lat])});
+  const baseLL=[BASE_PT.lon,BASE_PT.lat],pts=[baseLL];
+  devs().forEach(d=>{if(typeof d.u.lat!=="number"||typeof d.u.lon!=="number")return;if(S.MAP_ONLY_ONLINE&&!isLive(d))return;pts.push([d.u.lon,d.u.lat])});
   if(pts.length===1)S._map.easeTo({center:baseLL,zoom:13,duration:300});
   else{const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend(p));S._map.fitBounds(b,{padding:44,maxZoom:15,duration:350})}
  }
  function syncMapMarkers(){
   if(!S._map||!window.maplibregl)return;
-  const now=Date.now(),seen={};
+  const seen={};
   devs().forEach(d=>{
    if(typeof d.u.lat!=="number"||typeof d.u.lon!=="number")return;
-   const live=now-(d.u.t||0)<TTL;if(S.MAP_ONLY_ONLINE&&!live)return;
+   const live=isLive(d);if(S.MAP_ONLY_ONLINE&&!live)return;
    seen[d.id]=true;
    const title=dispName(d),spd=typeof d.u.spd==="number"&&d.u.spd>2?" · "+d.u.spd+" км/ч":"";
    const popHtml='<div class="pop-t" data-no-i18n="1">'+esc(title)+'</div><div class="pop-s">'+(live?"🟢 В сети":"⚪ Был(а) "+ago(d.u.gt||d.u.t))+esc(spd)+'</div>';
@@ -351,8 +351,8 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
 
  async function drawMap(){
   if(isSubAdm()){return drawSubMap()}
-  const Llist=devs(),now=Date.now();
-  const withGeo=Llist.filter(d=>typeof d.u.lat==="number"&&typeof d.u.lon==="number"&&(!S.MAP_ONLY_ONLINE||(now-(d.u.t||0)<TTL)));
+  const Llist=devs();
+  const withGeo=Llist.filter(d=>typeof d.u.lat==="number"&&typeof d.u.lon==="number"&&(!S.MAP_ONLY_ONLINE||isLive(d)));
   if(!g("admMap")){
    g("view").innerHTML='<div class="map-wrap"><div id="admMap"></div><div class="map-bar"><button type="button" id="admSatBtn" class="map-btn" data-act="mapsat"></button><button type="button" id="mapFilterBtn" class="map-btn" data-act="mapfilter">⚪ Все водители</button></div></div><div id="mapCards"></div>';
    try{
@@ -410,7 +410,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
   try{syncMapMarkers()}catch(e){}
   let ch='<div class="sec">'+(S.MAP_ONLY_ONLINE?'Сейчас на линии (':'На карте (')+withGeo.length+')</div>';
   if(!withGeo.length)ch+='<div class="empty-box">'+(S.MAP_ONLY_ONLINE?'Сейчас нет водителей в сети с активной геолокацией.':'Пока ни одно устройство не передало координаты.')+'</div>';
-  else ch+=withGeo.map(d=>{const live=now-(d.u.t||0)<TTL,spd=typeof d.u.spd==="number"&&d.u.spd>2?" · "+d.u.spd+" км/ч":"";return'<div class="row" data-act="focus" data-id="'+esc(d.id)+'"><span class="dot'+(live?" on":"")+'"></span><div class="rm"><div class="rt" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="rs">'+(live?"сейчас на линии":"обновлено "+ago(d.u.gt||d.u.t))+esc(spd)+'</div></div></div>'}).join("");
+  else ch+=withGeo.map(d=>{const live=isLive(d),spd=typeof d.u.spd==="number"&&d.u.spd>2?" · "+d.u.spd+" км/ч":"";return'<div class="row" data-act="focus" data-id="'+esc(d.id)+'"><span class="dot'+(live?" on":"")+'"></span><div class="rm"><div class="rt" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="rs">'+(live?"сейчас на линии":"обновлено "+ago(d.u.gt||d.u.t))+esc(spd)+'</div></div></div>'}).join("");
   if(g("mapCards"))g("mapCards").innerHTML=ch;
  }
 

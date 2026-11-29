@@ -12,12 +12,19 @@
   window._fbAuthDone = false;
   window._fbAuthReady = new Promise(r => { _authReadyRes = r; });
 
-  function loadScript(src){
+  function loadScript(src, timeoutMs){
     return new Promise((res, rej) => {
+      let done = false;
       const s = document.createElement('script');
+      const tm = setTimeout(() => {
+        if (done) return;
+        done = true;
+        try { s.remove(); } catch(e){}
+        rej(new Error('timeout:' + src));
+      }, timeoutMs || 12000);
       s.src = src;
-      s.onload = () => res();
-      s.onerror = () => rej(new Error(src));
+      s.onload = () => { if (done) return; done = true; clearTimeout(tm); res(); };
+      s.onerror = () => { if (done) return; done = true; clearTimeout(tm); try { s.remove(); } catch(e){} rej(new Error(src)); };
       document.head.appendChild(s);
     });
   }
@@ -66,9 +73,17 @@
     const auth = firebase.auth();
     return new Promise((resolve, reject) => {
       let settled = false;
+      let unsub = null;
+      const tm = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        try { if (unsub) unsub(); } catch(e){}
+        reject(new Error('auth-timeout'));
+      }, 12000);
       const done = u => {
         if (settled) return;
         settled = true;
+        clearTimeout(tm);
         let savedUid = '', savedKey = '';
         try { savedUid = localStorage.getItem('ADM_UID') || ''; savedKey = localStorage.getItem('USER_KEY') || ''; } catch(e){}
         const finish = () => {
@@ -82,16 +97,19 @@
           finish();
         }
       };
-      const unsub = auth.onAuthStateChanged(u => {
+      unsub = auth.onAuthStateChanged(u => {
         if (u) {
-          try { unsub(); } catch(e){}
+          try { if (unsub) unsub(); } catch(e){}
           done(u);
         } else {
           auth.signInAnonymously().then(cred => {
-            try { unsub(); } catch(e){}
+            try { if (unsub) unsub(); } catch(e){}
             done(cred && cred.user ? cred.user : auth.currentUser);
           }).catch(err => {
-            try { unsub(); } catch(e){}
+            if (settled) return;
+            settled = true;
+            clearTimeout(tm);
+            try { if (unsub) unsub(); } catch(e){}
             reject(err);
           });
         }
@@ -105,8 +123,9 @@
     b = document.createElement('span');
     b.id = 'onlineBadge';
     b.className = 'online-badge';
-    b.title = 'Сейчас в приложении';
-    b.innerHTML = '<i class="on-dot"></i><b id="onCnt">-</b>';
+    const initCls = !navigator.onLine ? 'on-dot off' : (window._firebaseConnected === true ? 'on-dot' : 'on-dot connecting');
+    b.title = !navigator.onLine ? 'Офлайн (нет интернета)' : 'Подключение к серверу...';
+    b.innerHTML = '<i class="' + initCls + '"></i><b id="onCnt">-</b>';
     const h = document.querySelector('h2 .badge');
     if (h) h.after(b);
     else document.querySelector('h2')?.appendChild(b);
@@ -115,16 +134,26 @@
 
   function setCount(n){
     const b = ensureBadge();
-    const connState = window._firebaseConnected !== false && navigator.onLine;
-    const dotClass = !navigator.onLine ? "on-dot off" : (window._firebaseConnected === false ? "on-dot connecting" : "on-dot");
-    b.innerHTML = '<i class="' + dotClass + '"></i><b id="onCnt">' + n + '</b>';
+    const dotClass = !navigator.onLine ? 'on-dot off' : (window._firebaseConnected === true ? 'on-dot' : 'on-dot connecting');
+    const dot = b.querySelector('.on-dot');
+    const cnt = b.querySelector('#onCnt');
+    if (dot && cnt) {
+      if (dot.className !== dotClass) dot.className = dotClass;
+      const txt = String(n);
+      if (cnt.textContent !== txt) cnt.textContent = txt;
+    } else {
+      b.innerHTML = '<i class="' + dotClass + '"></i><b id="onCnt">' + n + '</b>';
+    }
     b.dataset.n = n;
   }
 
   let db = null, ref = null, hbTimer = null, renderTimer = null;
-  let bgOffTimer = null, bgGoOffTimer = null, isBgOffline = false;
+  let bgOffTimer = null, bgGoOffTimer = null, reconnTimer = null, isBgOffline = false;
+  let serverOffset = 0, armedUid = '', lastSessFix = 0;
   const TTL = 60 * 1000, HB = 20 * 1000, BG_OFFLINE_MS = 45 * 1000;
   let last = {};
+  const srvNow = () => Date.now() + serverOffset;
+  const serverTs = () => (window.firebase && firebase.database && firebase.database.ServerValue && firebase.database.ServerValue.TIMESTAMP) || Date.now();
 
   function syncConnStatus(connected){
     window._firebaseConnected = connected;
@@ -133,15 +162,38 @@
     const dot = b.querySelector('.on-dot');
     if (!dot) return;
     if (!navigator.onLine){
-      dot.className = 'on-dot off';
+      if (dot.className !== 'on-dot off') dot.className = 'on-dot off';
       b.title = 'Офлайн (нет интернета)';
     } else if (!connected){
-      dot.className = 'on-dot connecting';
+      if (dot.className !== 'on-dot connecting') dot.className = 'on-dot connecting';
       b.title = 'Подключение к серверу...';
     } else {
-      dot.className = 'on-dot';
+      if (dot.className !== 'on-dot') dot.className = 'on-dot';
       b.title = 'Сейчас в приложении: ' + (b.dataset.n || '1');
     }
+  }
+
+  function armDisconnect(aid){
+    if (!ref || !aid) return;
+    if (armedUid && armedUid !== aid) {
+      try { ref.child(armedUid).onDisconnect().cancel().catch(()=>{}); } catch(e){}
+    }
+    armedUid = aid;
+    try { ref.child(aid).onDisconnect().set({ t: 0 }).catch(()=>{}); } catch(e){}
+  }
+
+  function scheduleStuckReconnect(){
+    clearTimeout(reconnTimer);
+    if (!db || document.hidden || isBgOffline || !navigator.onLine || window._firebaseConnected === true) return;
+    reconnTimer = setTimeout(() => {
+      reconnTimer = null;
+      if (!db || document.hidden || isBgOffline || !navigator.onLine || window._firebaseConnected === true) return;
+      try { db.goOffline(); } catch(e){}
+      setTimeout(() => {
+        if (!db || document.hidden || isBgOffline) return;
+        try { db.goOnline(); } catch(e){}
+      }, 250);
+    }, 3500);
   }
 
   function start(){
@@ -149,27 +201,94 @@
     try { firebase.initializeApp(FIREBASE_CONFIG); } catch(e){ }
     db = firebase.database();
     ref = db.ref('online');
+    db.ref('.info/serverTimeOffset').on('value', snap => {
+      serverOffset = Number(snap.val()) || 0;
+      render();
+    });
     ref.on('value', snap => { last = snap.val() || {}; render(); });
 
-    db.ref('.info/connected').on('value', snap => {
-      syncConnStatus(!!snap.val());
-    });
-    window.addEventListener('online', () => syncConnStatus(true));
-    window.addEventListener('offline', () => syncConnStatus(false));
-
     const beat = () => {
-      if (document.hidden || isBgOffline) return;
-      let u = "", aid = ""; try { u = localStorage.getItem("USER_NAME") || ""; aid = localStorage.getItem("ADM_UID") || ""; } catch(e){}
+      if (document.hidden || isBgOffline || !ref) return;
+      let u = '', aid = '', ukey = '';
+      try { u = localStorage.getItem('USER_NAME') || ''; aid = localStorage.getItem('ADM_UID') || ''; ukey = localStorage.getItem('USER_KEY') || ''; } catch(e){}
       if (!u || !aid) return;
-      ref.child(aid).set({ t: Date.now() }).catch(()=>{});
+      armDisconnect(aid);
+      ref.child(aid).set({ t: serverTs() }).catch(err => {
+        const msg = String((err && (err.code || err.message)) || '');
+        if (/permission/i.test(msg) && ukey && Date.now() - lastSessFix > 8000) {
+          lastSessFix = Date.now();
+          syncFbSession(aid, ukey).then(ok => {
+            if (ok && !document.hidden && !isBgOffline) {
+              armDisconnect(aid);
+              ref.child(aid).set({ t: serverTs() }).catch(()=>{});
+            }
+          });
+        }
+      });
     };
     window._onlineBeatNow = beat;
+    window._onlineGoOfflineNow = uid => {
+      const target = String(uid || '').trim();
+      if (!ref || !target) return Promise.resolve(false);
+      try { ref.child(target).onDisconnect().cancel().catch(()=>{}); } catch(e){}
+      if (armedUid === target) armedUid = '';
+      return ref.child(target).set({ t: 0 }).then(() => true).catch(() => false);
+    };
+
+    db.ref('.info/connected').on('value', snap => {
+      const ok = !!snap.val();
+      syncConnStatus(ok);
+      if (ok) {
+        clearTimeout(reconnTimer); reconnTimer = null;
+        if (!document.hidden && !isBgOffline) beat();
+      } else if (!document.hidden && !isBgOffline && navigator.onLine) {
+        scheduleStuckReconnect();
+      }
+      render();
+    });
+
+    const wakeUp = () => {
+      if (document.hidden) return;
+      clearTimeout(bgOffTimer); bgOffTimer = null;
+      clearTimeout(bgGoOffTimer); bgGoOffTimer = null;
+      if (isBgOffline && db) {
+        isBgOffline = false;
+        try { db.goOnline(); } catch(e){}
+      }
+      if (navigator.onLine && window._firebaseConnected !== true) {
+        syncConnStatus(false);
+        scheduleStuckReconnect();
+      }
+      beat();
+      render();
+    };
+
+    window.addEventListener('online', () => {
+      syncConnStatus(window._firebaseConnected === true);
+      if (isBgOffline && !document.hidden && db) {
+        isBgOffline = false;
+        try { db.goOnline(); } catch(e){}
+      }
+      if (!document.hidden && db && window._firebaseConnected !== true) {
+        try { db.goOffline(); } catch(e){}
+        setTimeout(() => { if (!document.hidden && !isBgOffline) { try { db.goOnline(); } catch(e){} } }, 180);
+      }
+      beat();
+      render();
+    });
+    window.addEventListener('offline', () => {
+      clearTimeout(reconnTimer); reconnTimer = null;
+      syncConnStatus(false);
+      render();
+    });
+
     beat();
     hbTimer = setInterval(beat, HB);
     renderTimer = setInterval(render, 5000);
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
+        clearTimeout(reconnTimer); reconnTimer = null;
         try { if (window._flushBonusPending) window._flushBonusPending(); } catch(e){}
         clearTimeout(bgOffTimer);
         clearTimeout(bgGoOffTimer);
@@ -192,23 +311,19 @@
           finishOff();
         }, BG_OFFLINE_MS);
       } else {
-        clearTimeout(bgOffTimer); bgOffTimer = null;
-        clearTimeout(bgGoOffTimer); bgGoOffTimer = null;
-        if (isBgOffline && db) {
-          isBgOffline = false;
-          try { db.goOnline(); } catch(e){}
-        }
-        beat();
+        wakeUp();
       }
     });
+    window.addEventListener('pageshow', wakeUp);
+    window.addEventListener('focus', wakeUp);
   }
 
   function render(){
-    const now = Date.now();
+    const now = srvNow();
     let n = 0;
     for (const k in last){
       const t = last[k] && last[k].t;
-      if (typeof t === 'number' && now - t < TTL) n++;
+      if (typeof t === 'number' && t > 0 && now - t < TTL) n++;
     }
     setCount(n);
   }
@@ -286,8 +401,9 @@
     const specPts = ls('SPEC') || '';
     let addr = 0;
     try { addr = typeof P !== 'undefined' && Array.isArray(P) ? P.length : 0; } catch(e){}
+    const srvTs = (window.firebase && firebase.database && firebase.database.ServerValue && firebase.database.ServerValue.TIMESTAMP) || Date.now();
     const out = {
-      t: Date.now(),
+      t: srvTs,
       v: ls('APP_V') || '',
       lang: ls('LANG') || 'ru',
       ua: (navigator.userAgent || '').slice(0, 160),
@@ -315,7 +431,7 @@
     if (curUid !== lastUid){ lastUid = curUid; lastSig = ""; }
     const p = payload();
     const sig = [p.devId, p.uname, p.ukey, p.cur, p.hist, p.specPts, p.v, p.lang, p.addr].join('|');
-    if (sig === lastSig){ ref.child('t').set(Date.now()).catch(() => {}); return; }
+    if (sig === lastSig){ ref.child('t').set(p.t).catch(() => {}); return; }
     lastSig = sig;
     ref.update(p).catch(() => { lastSig = ''; });
   }

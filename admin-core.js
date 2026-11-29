@@ -18,7 +18,7 @@
  const verFmt=v=>/^\d{14}$/.test(v||'')?v.slice(6,8)+'.'+v.slice(4,6)+'.'+v.slice(0,4)+' '+v.slice(8,10)+':'+v.slice(10,12):(v||'нет данных');
  function ago(ms){
   if(!ms)return 'давно';
-  const s=Math.max(0,Math.round((Date.now()-ms)/1000));
+  const s=Math.max(0,Math.round((srvNow()-ms)/1000));
   if(s<60)return 'только что';
   const m=Math.round(s/60);if(m<60)return m+' мин назад';
   const h=Math.round(m/60);if(h<48)return h+' ч назад';
@@ -57,7 +57,7 @@
  const S = {
   CARS_LIST: DEFAULT_CREWS.map(x => x.code),
   CREWS_META: DEFAULT_CREWS.reduce((m, x) => { m[x.code] = { off: x.off, note: x.note }; return m; }, {}),
-  USERS: {}, LABELS: {}, ACCOUNTS: {}, CARS: {}, OCR_MAP: {}, OCR_Q: '', TARIFFS: {}, MY_ROLE: null,
+  USERS: {}, ONLINE: {}, SRV_OFF: 0, LABELS: {}, ACCOUNTS: {}, CARS: {}, OCR_MAP: {}, OCR_Q: '', TARIFFS: {}, MY_ROLE: null,
   CHAT: [], CHAT_OPEN: false, DMS: {}, DM_UID: null, DM_TAB: 'adm',
   FU: 0, PUB: undefined, TAB: 'online', SEL: 'all', ONL_CAR: 'all', ONL_Q: '',
   ATT: {}, ATT_ERR: false, ATT_SCROLLED_YM: '',
@@ -236,7 +236,18 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
  const profName=d=>d.u.uname||(accByUid(d.id)&&accByUid(d.id).name)||"";
  const dispName=d=>{const lb=S.LABELS[d.id],pr=profName(d);return lb&&pr&&lb!==pr?lb+" ("+pr+")":(lb||pr||devName(d.u.ua))};
  const dispHtml=d=>{const lb=S.LABELS[d.id],pr=profName(d);return lb&&pr&&lb!==pr?'<span data-no-i18n="1">'+esc(lb)+'</span> <span style="font-size:12px;font-weight:500;color:#94a3b8">(<span>в профиле:</span> <span data-no-i18n="1">'+esc(pr)+'</span>)</span>':'<span data-no-i18n="1">'+esc(lb||pr||devName(d.u.ua))+'</span>'};
- const devs=()=>{const now=Date.now();return Object.keys(S.USERS).map(k=>parseDev(k,S.USERS[k])).sort((a,b)=>{const al=now-(a.u.t||0)<TTL?1:0,bl=now-(b.u.t||0)<TTL?1:0;return bl-al||(b.u.t||0)-(a.u.t||0)})};
+ const srvNow=()=>Date.now()+(S.SRV_OFF||0);
+ const isLive=d=>{
+  if(!d||!d.u)return false;
+  const now=srvNow();
+  const onRec=S.ONLINE&&S.ONLINE[d.id];
+  if(onRec&&typeof onRec.t==='number'){
+   if(onRec.t<=0)return false;
+   return now-onRec.t<TTL;
+  }
+  return now-(d.u.t||0)<TTL;
+ };
+ const devs=()=>Object.keys(S.USERS).map(k=>parseDev(k,S.USERS[k])).sort((a,b)=>{const al=isLive(a)?1:0,bl=isLive(b)?1:0;return bl-al||(b.u.t||0)-(a.u.t||0)});
  function aggMonths(list){
   const map={};
   list.forEach(d=>{
@@ -475,7 +486,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
   OCR_CAT_NAMES, SUB_EMAIL, isSubAdm, admRawName, admTag,
   admVib, toast, showErr, denied,
-  parseDev, accByUid, profName, dispName, dispHtml, devs, aggMonths,
+  parseDev, accByUid, profName, dispName, dispHtml, srvNow, isLive, devs, aggMonths,
   downloadCsv, exportCrewMonthCsv, exportCarDetailCsv, copyReport, detail,
   openDialog, ask, askInput
  });
