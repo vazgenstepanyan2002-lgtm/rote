@@ -5,7 +5,7 @@
   const {
     S, g, esc, CUR, TTL, admLoc, trAdm, fm, money, MN, EB_CAT, RU, nm, CAT_ICO_MAP,
     monthName, verFmt, ago, devName, devInfo, auth, db,
-    DEFAULT_CREWS, CREW_OFF, CREW_OFF_LBL, WD_SHORT,
+    DEFAULT_CREWS, CREW_OFF, WD_SHORT,
     isValidCrewCode, syncCrewsFromLabels, getCrewsConfigList, saveCrewsConfig,
     getCrewDefOff, getCrewOff, getCrewOffLbl, getCarsList,
     SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,

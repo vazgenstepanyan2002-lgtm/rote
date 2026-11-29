@@ -425,6 +425,15 @@
   }
   window.ocrClassifyByCode = classifyByCodeRules;
   window.ocrFixName = fixOcrName;
+  window.OCR_UTILS = {
+    GKEYS: Object.freeze(GKEYS.slice()),
+    COLOR_STOP_RX,
+    normText,
+    normModel,
+    fbKey,
+    stripColors,
+    ocrFold
+  };
 
   function classifyProduct(rawName){
     const clean = fixOcrName(String(rawName || '').replace(/\s+/g, ' ').trim());

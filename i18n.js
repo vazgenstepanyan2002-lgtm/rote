@@ -848,6 +848,7 @@
   'Система и кэш':['Համակարգ և քեշ','System & cache']
  };
 
+ const _tcCache={hy:new Map(),en:new Map()};
  // AUTO_I18N_TRANSLATIONS
  fetch('./auto-translations.json')
   .then(r => { if (!r.ok) throw new Error('translation file'); return r.json(); })
@@ -856,6 +857,7 @@
     Object.keys(extra).forEach(k => {
      if (!Object.prototype.hasOwnProperty.call(D, k)) D[k] = extra[k];
     });
+    _tcCache.hy.clear(); _tcCache.en.clear();
     if (L !== 'ru') { walk(document.body); updTitle(); }
    }
   })
@@ -1089,7 +1091,7 @@
   [/^(\d+) док\.$/,(m,l,i)=>[m[1]+' փաստ.',m[1]+' docs'][i]],
   [/^([^▾]+?)\s*▾$/,(m,l)=>{const r=tc(m[1],l);return r==null?null:r+' ▾'}]
  ];
- function tc(core,l){
+ function _tcCompute(core,l){
   const i=l==='hy'?0:1;
   if(Object.prototype.hasOwnProperty.call(D,core))return D[core][i];
   for(const p of PAT){const m=core.match(p[0]);if(m){const r=p[1](m,l,i);if(r!==null&&r!==undefined)return r;}}
@@ -1103,6 +1105,16 @@
    }
   }
   return null;
+ }
+ function tc(core,l){
+  const cache=_tcCache[l];
+  if(cache&&cache.has(core))return cache.get(core);
+  const res=_tcCompute(core,l);
+  if(cache){
+   if(cache.size>=2500)cache.clear();
+   cache.set(core,res);
+  }
+  return res;
  }
  function tx(raw,l){
   if(l==='ru')return null;
@@ -1183,10 +1195,16 @@
  new MutationObserver(ms=>{
   if(L==='ru')return;
   for(const m of ms){
-   if(m.type==='characterData'){if(m.target&&!isIgnored(m.target))_moText.add(m.target)}
+   if(m.type==='characterData'){
+    const t=m.target;
+    if(t&&OUT.get(t)!==t.data&&!isIgnored(t))_moText.add(t);
+   }
    else if(m.type==='attributes'){
-    const el=m.target;
-    if(el&&el.nodeType===1&&el.tagName!=='SCRIPT'&&el.tagName!=='STYLE'&&AT.includes(m.attributeName))_moAttr.add(el);
+    const el=m.target,an=m.attributeName;
+    if(el&&el.nodeType===1&&el.tagName!=='SCRIPT'&&el.tagName!=='STYLE'&&AT.includes(an)&&!(el.hasAttribute&&el.hasAttribute('data-no-i18n'))){
+     const am=AO.get(el);
+     if(!am||!am[an]||am[an].out!==el.getAttribute(an))_moAttr.add(el);
+    }
    }
    else{
     for(const n of m.addedNodes){

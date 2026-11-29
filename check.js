@@ -50,16 +50,46 @@ for (const f of fs.readdirSync(".").filter(x => x.endsWith(".html"))) {
   if (htmlOk) ok(`HTML (скрипты и стили): ${f}`);
 }
 
-// 4. Проверка баланса скобок в style.css
-if (fs.existsSync("style.css")) {
-  const css = fs.readFileSync("style.css", "utf8");
+// 4. Проверка баланса скобок во всех CSS-файлах корня
+for (const f of fs.readdirSync(".").filter(x => x.endsWith(".css")).sort()) {
+  const css = fs.readFileSync(f, "utf8");
   const open = (css.match(/\{/g) || []).length;
   const close = (css.match(/\}/g) || []).length;
-  if (open === close) ok("CSS: style.css");
-  else fail("CSS: style.css", `Не совпадают скобки: { = ${open}, } = ${close}`);
+  if (open === close) ok(`CSS: ${f}`);
+  else fail(`CSS: ${f}`, `Не совпадают скобки: { = ${open}, } = ${close}`);
 }
 
-// 5. Запуск автотестов (node:test)
+// 5. Проверка ASSETS в sw.js и синхронности PWA-версии
+if (fs.existsSync("sw.js") && fs.existsSync("version.json")) {
+  try {
+    const swSrc = fs.readFileSync("sw.js", "utf8");
+    const vJson = JSON.parse(fs.readFileSync("version.json", "utf8")).v;
+    const cacheMatch = swSrc.match(/CACHE_NAME\s*=\s*['"]eurobaza-v(\d{14})['"]/);
+    if (!cacheMatch) throw new Error("Не найден CACHE_NAME в sw.js");
+    const swVer = cacheMatch[1];
+    if (swVer !== vJson) throw new Error(`Рассинхрон версий: version.json=${vJson}, sw.js=${swVer}`);
+
+    const assetsMatch = swSrc.match(/const\s+ASSETS\s*=\s*\[([\s\S]*?)\];/);
+    if (!assetsMatch) throw new Error("Не найден массив ASSETS в sw.js");
+    const assets = [...assetsMatch[1].matchAll(/['"]([^'"]+)['"]/g)].map(m => m[1]);
+    const missing = assets.filter(a => a !== "./" && !fs.existsSync(a));
+    if (missing.length) throw new Error(`Отсутствуют файлы из sw.js ASSETS: ${missing.join(", ")}`);
+
+    for (const htmlFile of ["index.html", "admin.html"]) {
+      if (!fs.existsSync(htmlFile)) continue;
+      const html = fs.readFileSync(htmlFile, "utf8");
+      const vers = [...html.matchAll(/\?v=(\d{14})/g)].map(m => m[1]);
+      if (!vers.length) throw new Error(`Нет ?v=... в ${htmlFile}`);
+      const bad = [...new Set(vers.filter(v => v !== vJson))];
+      if (bad.length) throw new Error(`Устаревшие ?v= в ${htmlFile}: ${bad.join(", ")} (ожидалось ${vJson})`);
+    }
+    ok(`PWA кэш и версия (${vJson}, ${assets.length} ресурсов в sw.js)`);
+  } catch (e) {
+    fail("PWA кэш и синхронность версии", e);
+  }
+}
+
+// 6. Запуск автотестов (node:test)
 if (fs.existsSync("tests")) {
   const testFiles = fs.readdirSync("tests").filter(x => x.endsWith(".test.js")).sort();
   if (testFiles.length) {

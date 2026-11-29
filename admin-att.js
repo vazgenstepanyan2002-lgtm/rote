@@ -5,7 +5,7 @@
   const {
     S, g, esc, CUR, TTL, admLoc, trAdm, fm, money, MN, EB_CAT, RU, nm, CAT_ICO_MAP,
     monthName, verFmt, ago, devName, devInfo, auth, db,
-    DEFAULT_CREWS, CREW_OFF, CREW_OFF_LBL, WD_SHORT,
+    DEFAULT_CREWS, CREW_OFF, WD_SHORT,
     isValidCrewCode, syncCrewsFromLabels, getCrewsConfigList, saveCrewsConfig,
     getCrewDefOff, getCrewOff, getCrewOffLbl, getCarsList,
     SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
@@ -15,7 +15,6 @@
     downloadCsv, exportCrewMonthCsv, exportCarDetailCsv, copyReport, detail,
     openDialog, ask, askInput
   } = Adm;
- const ATT_WD=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
  function attCurYm(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
  function attShiftYm(ym,delta){
   const p=String(ym||attCurYm()).split('-');
@@ -220,7 +219,7 @@
   let thead='<tr><th class="att-nm-col">Экипаж / Сотрудник</th>';
   for(let d=1;d<=daysInMonth;d++){
    const wd=new Date(yr,mo,d).getDay(),isTd=d===todayDay;
-   thead+='<th class="att-dth'+(isTd?' td':'')+'"'+(isTd?' id="attTdCol"':'')+'>'+d+'<small>'+ATT_WD[wd]+'</small></th>';
+   thead+='<th class="att-dth'+(isTd?' td':'')+'"'+(isTd?' id="attTdCol"':'')+'>'+d+'<small>'+WD_SHORT[wd]+'</small></th>';
   }
   thead+='<th class="att-tot-col">Итог</th></tr>';
 

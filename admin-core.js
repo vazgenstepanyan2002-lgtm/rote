@@ -75,7 +75,6 @@
  };
 
  const CREW_OFF={BB:1,CC:2,VV:3,RR:4,EE:5,GG:6,XX:0,ZZ:0};
- const CREW_OFF_LBL={BB:'Пн',CC:'Вт',VV:'Ср',RR:'Чт',EE:'Пт',GG:'Сб',XX:'Вс',ZZ:'Вс'};
  const WD_SHORT=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
  window._crewsSet=new Set([...S.CARS_LIST,'ADMIN']);
  function isValidCrewCode(code){
@@ -469,7 +468,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
  Object.assign(Adm, {
   S, g, esc, CUR, TTL, admLoc, trAdm, fm, money, MN, EB_CAT, RU, nm, CAT_ICO_MAP,
   monthName, verFmt, ago, devName, devInfo, auth, db,
-  DEFAULT_CREWS, CREW_OFF, CREW_OFF_LBL, WD_SHORT,
+  DEFAULT_CREWS, CREW_OFF, WD_SHORT,
   isValidCrewCode, syncCrewsFromLabels, getCrewsConfigList, saveCrewsConfig,
   getCrewDefOff, getCrewOff, getCrewOffLbl, getCarsList,
   SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,

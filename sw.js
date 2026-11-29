@@ -1,10 +1,11 @@
-const CACHE_NAME = 'eurobaza-v20261128131242';
+const CACHE_NAME = 'eurobaza-v20261129140551';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const ASSETS = [
   './',
   'index.html',
   'admin.html',
   'style.css',
+  'admin.css',
   'storage.js',
   'geo.js',
   'zones.js',
@@ -94,42 +95,61 @@ self.addEventListener('fetch', e => {
   );
 });
 
+function showEuroNotification(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const ntf = src.notification && typeof src.notification === 'object' ? src.notification : {};
+  const d = src.data && typeof src.data === 'object' ? src.data : {};
+  const title = src.title || ntf.title || d.title || 'EuroBaza';
+  const body = src.body || ntf.body || d.body || '';
+  const tag = src.tag || ntf.tag || d.tag || 'eurobaza-chat';
+  const act = src.action || d.action || 'OPEN_CHAT';
+  const uid = src.uid || d.uid || '';
+  const url = src.url || d.url || './';
+  return self.registration.showNotification(title, {
+    body: body,
+    icon: src.icon || ntf.icon || 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: tag,
+    renotify: true,
+    vibrate: [180, 90, 180],
+    data: { url: url, action: act, uid: uid }
+  });
+}
+
 self.addEventListener('message', e => {
   if (e.data && e.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
     return;
   }
   if (e.data && e.data.type === 'NOTIFY') {
-    const title = e.data.title || 'EuroBaza';
-    const body = e.data.body || '';
-    const tag = e.data.tag || 'eurobaza-chat';
-    const act = e.data.action || 'OPEN_CHAT';
-    const uid = e.data.uid || '';
-    e.waitUntil(
-      self.registration.showNotification(title, {
-        body: body,
-        icon: 'icon-192.png',
-        badge: 'icon-192.png',
-        tag: tag,
-        renotify: true,
-        vibrate: new Array(180, 90, 180),
-        data: { url: e.data.url || './', action: act, uid: uid }
-      })
-    );
+    e.waitUntil(showEuroNotification(e.data));
   }
+});
+
+self.addEventListener('push', e => {
+  let payload = {};
+  if (e.data) {
+    try {
+      payload = e.data.json();
+    } catch (_) {
+      try { payload = { body: e.data.text() }; } catch (__) {}
+    }
+  }
+  e.waitUntil(showEuroNotification(payload));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const d = e.notification.data || {};
   const targetUrl = d.url || './';
+  const wantAdmin = /admin\.html/i.test(targetUrl);
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-      for (const c of list) {
-        if ('focus' in c) {
-          c.postMessage({ type: d.action || 'OPEN_CHAT', uid: d.uid || '' });
-          return c.focus();
-        }
+      const preferred = list.find(c => 'focus' in c && wantAdmin === /admin\.html/i.test(c.url || ''));
+      const client = preferred || list.find(c => 'focus' in c);
+      if (client) {
+        client.postMessage({ type: d.action || 'OPEN_CHAT', uid: d.uid || '' });
+        return client.focus();
       }
       if (self.clients.openWindow) {
         return self.clients.openWindow(targetUrl);

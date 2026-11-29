@@ -5,7 +5,7 @@
   const {
     S, g, esc, CUR, TTL, admLoc, trAdm, fm, money, MN, EB_CAT, RU, nm, CAT_ICO_MAP,
     monthName, verFmt, ago, devName, devInfo, auth, db,
-    DEFAULT_CREWS, CREW_OFF, CREW_OFF_LBL, WD_SHORT,
+    DEFAULT_CREWS, CREW_OFF, WD_SHORT,
     isValidCrewCode, syncCrewsFromLabels, getCrewsConfigList, saveCrewsConfig,
     getCrewDefOff, getCrewOff, getCrewOffLbl, getCarsList,
     SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
@@ -28,12 +28,12 @@ function aggCarMonths(list){
  return Object.keys(map).map(k=>{const x=map[k];x.cars=Object.keys(x.byCar).map(id=>x.byCar[id]).sort((a,b)=>b.sum-a.sum);return x}).sort((a,b)=>a.m<b.m?1:a.m>b.m?-1:0);
 }
 
-const ADM_COLOR_STOP_RX=/(?:^|[\s_\/-]+)(?:դուբ|կրաֆտ|սանոմա|սոնոմա|վենգե|սպիտակ|սեվ|սև|գրաֆիտ|մոխրագույն|շագանակագույն|բեժ|կրեմ|կրեմագույն|շիմո|լայթ|դարկ|գոլդ|ոսկեգույն|անտրացիտ|կաշմիր|կապուչինո|բետոն|մարմար|փայլուն|մատ|գլյանց|սիլվեր|արծաթագույն|պողպատե|կաղնի|ընկույզ|օրեխ|յասեն|բալ|վարդագույն|կապույտ|կանաչ|դեղին|կարմիր|բորդո|մետաքս|շոկոլադ|լոֆթ|дуб|крафт|сонома|венге|белый|бел|черный|графит|серый|беж|крем|шимо|лайт|дарк|голд|антрацит|кашмир|капучино|бетон|мрамор|глянец|мат|орех|ясень|шоколад)(?=$|[\s_\/-]+)/gi;
-const admNormText=s=>String(s||'').toLowerCase().replace(/և|եւ/g,'եվ').replace(/ё/g,'е').replace(/[–—−]/g,'-').replace(/\s+/g,' ').trim();
-const admNormModel=s=>admNormText(s).replace(/[\"'«»().,]/g,' ').replace(/\s+/g,' ').trim();
-const admFbKey=k=>admNormModel(k).replace(/[.#$\[\]\/]+/g,'_').slice(0,120);
-const admStripColors=s=>admNormModel(s).replace(ADM_COLOR_STOP_RX,' ').replace(/\s+/g,' ').trim();
-const admOcrFold=s=>admNormModel(s).replace(/ռ/g,'ր').replace(/թ/g,'տ').replace(/փ/g,'պ').replace(/ք/g,'կ').replace(/օ/g,'ո').replace(/է/g,'ե').replace(/[ձծ]/g,'ց').replace(/ղ/g,'դ');
+const _ocrU=window.OCR_UTILS||{};
+const admNormText=_ocrU.normText||(s=>String(s||'').toLowerCase().replace(/և|եւ/g,'եվ').replace(/ё/g,'е').replace(/[–—−]/g,'-').replace(/\s+/g,' ').trim());
+const admNormModel=_ocrU.normModel||(s=>admNormText(s).replace(/[\"'«»().,]/g,' ').replace(/\s+/g,' ').trim());
+const admFbKey=_ocrU.fbKey||(k=>admNormModel(k).replace(/[.#$\[\]\/]+/g,'_').slice(0,120));
+const admStripColors=_ocrU.stripColors||(s=>admNormModel(s));
+const admOcrFold=_ocrU.ocrFold||(s=>admNormModel(s));
 function admNormDocItems(v){
  const arr=Array.isArray(v)?v:(v&&typeof v==='object'?Object.values(v):[]);
  return arr.filter(x=>x&&typeof x==='object'&&x.c&&(+x.q||0)>0).map(x=>({n:String(x.n||'').trim().slice(0,120),c:String(x.c),q:Math.max(1,Math.round(+x.q||1))}));

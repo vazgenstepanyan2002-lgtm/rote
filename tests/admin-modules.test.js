@@ -15,7 +15,7 @@ const ADMIN_MODULES = [
   'admin-main.js'
 ];
 
-function createMockEnv() {
+function createMockEnv(sharedLsData) {
   const els = {};
   const makeEl = id => {
     const el = {
@@ -71,7 +71,7 @@ function createMockEnv() {
       };
     }
   };
-  const lsData = {};
+  const lsData = sharedLsData || {};
   const ls = {
     getItem(k) { return Object.prototype.hasOwnProperty.call(lsData, k) ? lsData[k] : null; },
     setItem(k, v) { lsData[k] = String(v); },
@@ -127,7 +127,7 @@ function createMockEnv() {
     vm.runInContext(fs.readFileSync(path.join(ROOT, dep), 'utf8'), sandbox, { filename: dep });
   }
 
-  return { sandbox, els, authObj, listenedPaths, triggerAuth: u => { authObj.currentUser = u; if (authCb) authCb(u); } };
+  return { sandbox, els, authObj, listenedPaths, lsData, triggerAuth: u => { authObj.currentUser = u; if (authCb) authCb(u); } };
 }
 
 test('admin-*.js: все 7 модулей загружаются без ошибок и экспортируют полный API Adm', () => {
@@ -227,4 +227,53 @@ test('admin-*.js: нет системных alert/confirm/prompt', () => {
     const code = fs.readFileSync(path.join(ROOT, f), 'utf8');
     assert.ok(!/(^|[^\w.$])(alert|confirm|prompt)\s*\(/.test(code), `Найден системный диалог в ${f}`);
   }
+});
+
+test('admin-comms.js: метки прочитанного ADM_DM_SEEN_ADM, ADM_DM_SEEN_DLV и SUBADM_DM_SEEN_DLV строго изолированы', () => {
+  const sharedLs = {};
+  const dmFixture = {
+    u1: {
+      adm: { m1: { txt: 'Привет админ', t: 1000, adm: false }, m2: { txt: 'Ответ админа', t: 1100, adm: true } },
+      dlv: { d1: { txt: 'Вопрос по доставке', t: 2000, adm: false }, d2: { txt: 'Ещё вопрос', t: 2500, adm: false } }
+    }
+  };
+
+  // 1. Субадмин (Отдел доставки) читает свои сообщения
+  const envSub = createMockEnv(sharedLs);
+  envSub.triggerAuth({ isAnonymous: false, email: 'diannakirakosyan@gmail.com', uid: 'sub1' });
+  const AdmSub = envSub.sandbox.window.Adm;
+  AdmSub.onDmSnap(dmFixture);
+  assert.equal(AdmSub.dmUnread('u1'), 2, 'Субадмин должен видеть только 2 непрочитанных из dlv');
+  AdmSub.markAdmDmSeen('u1', 'dlv');
+  assert.equal(AdmSub.dmUnread('u1'), 0);
+  assert.ok(sharedLs.SUBADM_DM_SEEN_DLV && JSON.parse(sharedLs.SUBADM_DM_SEEN_DLV).u1 === 2500);
+  assert.equal(sharedLs.ADM_DM_SEEN_ADM, undefined, 'Субадмин не должен трогать ADM_DM_SEEN_ADM');
+  assert.equal(sharedLs.ADM_DM_SEEN_DLV, undefined, 'Субадмин не должен трогать ADM_DM_SEEN_DLV');
+
+  // 2. Главный админ на том же устройстве всё ещё видит все свои непрочитанные (1 adm + 2 dlv = 3)
+  const envMain = createMockEnv(sharedLs);
+  envMain.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+  const AdmMain = envMain.sandbox.window.Adm;
+  AdmMain.onDmSnap(dmFixture);
+  assert.equal(AdmMain.dmUnread('u1'), 3, 'Главный админ должен видеть непрочитанные adm (1) + dlv (2)');
+
+  // Главный админ читает adm — dlv остаётся непрочитанным, метка субадмина не задета
+  AdmMain.markAdmDmSeen('u1', 'adm');
+  assert.equal(AdmMain.dmUnread('u1'), 2);
+  assert.equal(JSON.parse(sharedLs.ADM_DM_SEEN_ADM).u1, 1100);
+  assert.equal(JSON.parse(sharedLs.SUBADM_DM_SEEN_DLV).u1, 2500);
+
+  // Главный админ читает dlv — обновляется ADM_DM_SEEN_DLV, SUBADM_DM_SEEN_DLV независима
+  AdmMain.markAdmDmSeen('u1', 'dlv');
+  assert.equal(AdmMain.dmUnread('u1'), 0);
+  assert.equal(JSON.parse(sharedLs.ADM_DM_SEEN_DLV).u1, 2500);
+});
+
+test('ocr.js + admin-bonuses.js: единый window.OCR_UTILS экспортирует ключи и нормализаторы без дублей', () => {
+  const { sandbox } = createMockEnv();
+  const U = sandbox.window.OCR_UTILS;
+  const Adm = sandbox.window.Adm;
+  assert.ok(U && Array.isArray(U.GKEYS) && U.GKEYS.length >= 1, 'OCR_UTILS.GKEYS должен быть массивом ключей');
+  assert.equal(Adm.admFbKey('Комод (Дуб) #1'), U.fbKey('Комод (Дуб) #1'));
+  assert.equal(U.stripColors('Կոմոդ Սպիտակ Դուբ'), 'կոմոդ');
 });

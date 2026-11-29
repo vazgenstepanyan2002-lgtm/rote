@@ -5,7 +5,7 @@
   const {
     S, g, esc, CUR, TTL, admLoc, trAdm, fm, money, MN, EB_CAT, RU, nm, CAT_ICO_MAP,
     monthName, verFmt, ago, devName, devInfo, auth, db,
-    DEFAULT_CREWS, CREW_OFF, CREW_OFF_LBL, WD_SHORT,
+    DEFAULT_CREWS, CREW_OFF, WD_SHORT,
     isValidCrewCode, syncCrewsFromLabels, getCrewsConfigList, saveCrewsConfig,
     getCrewDefOff, getCrewOff, getCrewOffLbl, getCarsList,
     SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
@@ -700,13 +700,8 @@
         probe('OSRM Основной', 'project-osrm', async () => { const r = await fetch(p4); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
         probe('OSRM Резервный', 'osm.de', async () => { const r = await fetch(p5); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
         (() => {
-          const gKeys = [
-            ['AQ.Ab8RN6KVD3rQhqif_rpH63J', '7DMFii0uhrCJaiUDMctTLCyM4nA'].join(''),
-            ['AQ.Ab8RN6LGMwUNQeArpxvkt08', 'quS-MMUNeUmPQRvZwgQty8jAXbA'].join(''),
-            ['AQ.Ab8RN6ITKD7FodUM3DIZ207', 'd5OmMHDy5opxiq7lvsDmqUtdEIg'].join(''),
-            ['AQ.Ab8RN6LmOuPHcuQEXtdmQkL', 'OkvBVlsT1TdUO89dR1f9aFfW71Q'].join(''),
-            ['AQ.Ab8RN6L9OP9rOzPirOerHs6', 'TRvN1988XjAAa6G284JWuqNzK7A'].join('')
-          ];
+          const gKeys = (window.OCR_UTILS && Array.isArray(window.OCR_UTILS.GKEYS)) ? window.OCR_UTILS.GKEYS : [];
+          if (!gKeys.length) return probe('Gemini OCR', 'не найден', async () => ({ ok: false, detail: 'Нет ключей' }));
           const curIdx = Math.max(0, Math.min(gKeys.length - 1, parseInt(localStorage.getItem('OCR_CUR_KEY') || '0', 10) || 0));
           return probe('Gemini OCR', maskKey(gKeys[curIdx]) + ' (×' + gKeys.length + ')', async () => {
             const gh = ['generativelanguage', 'googleapis', 'com'].join('.');

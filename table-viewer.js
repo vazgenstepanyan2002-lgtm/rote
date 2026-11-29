@@ -998,7 +998,8 @@
           </tr>
         `;
       }).join('');
-    }
+    },
+    _test: { makeZip, createXlsxBlob, trExcelVal, translitPersonName }
   };
 
   window.TableViewer = TableViewer;
