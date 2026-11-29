@@ -802,15 +802,6 @@ function openSelectModal(){
   else if(a==='submap-hdel'){e.stopPropagation();const idx=+b.dataset.idx;if(idx>=0&&idx<S._subHist.length){const rem=S._subHist.splice(idx,1)[0];if(S._subCurPt&&rem&&S._subCurPt.name===rem.name&&typeof window._subClearPt==='function')window._subClearPt();if(typeof window._subRenderHist==='function')window._subRenderHist()}}
   else if(a==='submap-hist'){const it=S._subHist[+b.dataset.idx];if(it&&typeof window._subShowPt==='function')window._subShowPt(it,false)}
   else if(a==='focus'){const mk=S._markers[b.dataset.id];if(mk&&S._map){S._map.easeTo({center:mk.getLngLat(),zoom:16,duration:400});const p=mk.getPopup();if(p&&!p.isOpen())mk.togglePopup()}}
-  else if(a==='ping-loc'){
-   e.stopPropagation();
-   const uid=b.dataset.id;if(!uid)return;
-   if(!window.EuroPush||!EuroPush.getWorkerUrl()){toast('Сначала настройте Push-сервер во вкладке API',true);return}
-   toast('Отправка запроса локации...');
-   const res=await EuroPush.send({type:'loc_ping',toUid:uid,title:'Запрос геолокации',body:'Нажмите, чтобы отправить текущие координаты',tag:'eurobaza-loc',action:'PING_LOC'});
-   if(res&&res.ok&&res.sent>0)toast('Запрос локации отправлен');
-   else toast('У водителя не включены фоновые уведомления',true);
-  }
   else if(a==='att-prev'){S.ATT_YM=Adm.attShiftYm(S.ATT_YM,-1);S.ATT_SCROLLED_YM='';Adm.drawAtt()}
   else if(a==='att-next'){S.ATT_YM=Adm.attShiftYm(S.ATT_YM,1);S.ATT_SCROLLED_YM='';Adm.drawAtt()}
   else if(a==='att-today'){S.ATT_YM=Adm.attCurYm();S.ATT_SCROLLED_YM='';Adm.drawAtt()}

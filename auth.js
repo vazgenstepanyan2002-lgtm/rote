@@ -862,10 +862,6 @@ let _blkBound = false, _blkRefs = [];
         if (e.data && ls("USER_NAME")) {
           if (e.data.type === "OPEN_DM") openDmChat();
           else if (e.data.type === "OPEN_CHAT") openChat();
-          else if (e.data.type === "PING_LOC") {
-            if (window._sendGeoNow) window._sendGeoNow(true);
-            window.toast && toast("Координаты обновлены");
-          }
         }
       });
     }
