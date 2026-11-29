@@ -147,7 +147,7 @@ test('admin-*.js: все 7 модулей загружаются без ошиб
     // att
     'attCurYm', 'attShiftYm', 'drawAtt', 'attAddWorker', 'attToggle', 'attMergeManualToApp', 'openAttWorkerModal', 'openCrewOffModal', 'attExportCsv', 'attCopyReport',
     // comms
-    'admNotify', 'dmUnread', 'markAdmDmSeen', 'updAdmDmTabBadges', 'onDmSnap', 'updAdmChatBdg', 'markAdmChatSeen', 'renderAdmChat', 'openAdmChat', 'openAdmDm', 'renderSubLog', 'drawSubLog', 'openSubLogModal', 'drawDiag', 'openAdmMenu',
+    'admNotify', 'dmUnread', 'markAdmDmSeen', 'updAdmDmTabBadges', 'onDmSnap', 'updAdmChatBdg', 'markAdmChatSeen', 'renderAdmChat', 'openAdmChat', 'openAdmDm', 'renderSubLog', 'drawSubLog', 'openSubLogModal', 'openPushMgrModal', 'drawDiag', 'openAdmMenu',
     // main
     'draw', 'scheduleDraw', 'drawOnline', 'drawVer', 'drawCrews', 'refreshCrewsMgr', 'openCrewsManagerModal', 'loadPub'
   ];

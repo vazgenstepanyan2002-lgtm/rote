@@ -149,9 +149,14 @@ test('push.js: полный цикл enable -> запись в pushSubs -> send 
   assert.equal(fetchCalls[0].url, 'https://eurobaza-push.example.workers.dev/push');
   assert.equal(fetchCalls[0].opts.headers.Authorization, 'Bearer mock_id_token_123');
 
-  // Отключение удаляет подписку из RTDB и ставит PUSH_OPT_OUT
+  // Отключение на устройстве админа ставит PUSH_OPT_OUT и удаляет подписку из RTDB
+  EuroPush.init({ role: 'admin', uid: 'admin', db, auth });
   await EuroPush.disable(true);
   assert.equal(dbStore[subKey], undefined);
   assert.equal(lsData.PUSH_OPT_OUT, '1');
   assert.equal(await EuroPush.isSubscribed(), false);
+
+  // Для водителя PUSH_OPT_OUT сбрасывается — водитель не может сам отключить автоподписку
+  EuroPush.init({ role: 'driver', uid: 'u42', db, auth });
+  assert.equal(lsData.PUSH_OPT_OUT, undefined);
 });

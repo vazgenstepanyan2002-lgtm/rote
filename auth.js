@@ -690,7 +690,6 @@ function openProfileMenu(){
     +'<div class="sh-meta"><span class="sh-dot"></span><span>В сети</span>'+(car&&car!=="ADMIN"?' · <b style="color:#6ee7b7"><span>Экипаж</span> <span data-no-i18n="1">'+esc(car)+'</span></b>':'')+'</div></div>'
     +'<div class="sh-group">'
     +'<button type="button" class="sh-row" id="pmDm"><span class="sh-ico" style="background:rgba(56,189,248,.16);color:#38bdf8">✉️</span><span class="sh-lbl">Личные сообщения</span><span id="pmDmBadge" class="pm-bdg" hidden>0</span><span class="sh-chev">›</span></button>'
-    +'<button type="button" class="sh-row" id="pmPush"><span class="sh-ico" style="background:rgba(16,185,129,.16);color:#34d399">🔔</span><span class="sh-lbl">Фоновые уведомления</span><span id="pmPushSt" style="font-size:12px;font-weight:700;color:#94a3b8;margin-right:4px">…</span><span class="sh-chev">›</span></button>'
     +'<button type="button" class="sh-row" id="pmSet"><span class="sh-ico" style="background:rgba(148,163,184,.16);color:#e2e8f0">⚙️</span><span class="sh-lbl">Настройки</span><span class="sh-chev">›</span></button>'
     +'<button type="button" class="sh-row" id="pmAdm"><span class="sh-ico" style="background:rgba(250,204,21,.15);color:#fde047">🛡️</span><span class="sh-lbl">Админ-панель</span><span class="sh-chev">›</span></button>'
     +'</div><div class="sh-group" style="margin-top:10px">'
@@ -701,34 +700,6 @@ function openProfileMenu(){
   m.onclick=ev=>{if(ev.target===m)close()};g("pmX").onclick=close;
   g("pmAvBtn").onclick=async()=>{const d=await pickLocalAvatar();if(!d)return;lsSet("USER_AVATAR",d);const b=g("pmAvBox");if(b)b.innerHTML='<img src="'+esc(d)+'">';window.toast&&toast("Фото сохранено")};
   g("pmDm").onclick=()=>{close();openDmChat()};
-  const updPushSt=async()=>{
-    const st=g("pmPushSt");if(!st)return;
-    if(!window.EuroPush||!EuroPush.isSupported()){st.textContent="Недоступно";st.style.color="#64748b";return}
-    const perm=EuroPush.getPermission();
-    if(perm==="denied"){st.textContent="Заблокировано";st.style.color="#f87171";return}
-    const on=await EuroPush.isSubscribed();
-    st.textContent=on?"Вкл":"Выкл";
-    st.style.color=on?"#34d399":"#94a3b8";
-  };
-  updPushSt();
-  g("pmPush").onclick=async()=>{
-    if(!window.EuroPush){window.toast&&toast("Функция недоступна","err");return}
-    const curUid=ls("ADM_UID")||"";
-    if(curUid)EuroPush.init({role:"driver",uid:curUid});
-    if(await EuroPush.isSubscribed()){
-      if(typeof askC==="function"&&!(await askC("Отключить фоновые уведомления на этом телефоне?","Отключить","🔔")))return;
-      await EuroPush.disable(true);
-      updPushSt();
-      window.toast&&toast("Фоновые уведомления отключены");
-      return;
-    }
-    const r=await EuroPush.enable();
-    updPushSt();
-    if(r&&r.ok){window.toast&&toast("Фоновые уведомления включены")}
-    else if(r&&r.reason==="ios_pwa"){window.toast&&toast("Добавьте сайт на экран Домой, чтобы включить Push на iOS","err")}
-    else if(r&&r.reason==="denied"){window.toast&&toast("Разрешите уведомления в настройках браузера","err")}
-    else{window.toast&&toast("Не удалось включить уведомления","err")}
-  };
   g("pmSet").onclick=()=>{close();openUserSettings()};
   g("pmAdm").onclick=()=>{close();location.href="admin.html"};
   if(window.getVerText)window.getVerText(v=>{const ve=g("pmVer");if(ve)ve.textContent=v});

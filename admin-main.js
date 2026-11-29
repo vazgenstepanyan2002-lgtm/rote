@@ -219,6 +219,10 @@
     pill('📦 '+esc(verFmt(d.u.v)),pBase)
    );
    if(d.u.addr!=null)row2.push(pill('📍 '+esc(d.u.addr),pAdr));
+   const pCfg=(S.LABELS&&S.LABELS.__push&&typeof S.LABELS.__push==='object')?S.LABELS.__push:null;
+   if(!sub&&pCfg&&(pCfg.enabled===false||(pCfg.off&&pCfg.off[d.id]))){
+    row2.push(pill('🔕 Push выкл','background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#fca5a5;'));
+   }
 
 
    const blkBadge=blk?' <span style="display:inline-block;background:rgba(239,68,68,.2);border:1px solid rgba(239,68,68,.45);color:#fca5a5;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;vertical-align:middle;margin-left:4px">🚫 БЛОК</span>':'';

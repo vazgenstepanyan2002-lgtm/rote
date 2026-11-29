@@ -126,7 +126,7 @@
 
   async function syncSubscription(force) {
     if (!isSupported()) return { ok: false, reason: isIosSafariBrowser() ? 'ios_pwa' : 'unsupported' };
-    if (!force) {
+    if (!force && _ctx.role !== 'driver') {
       try { if (localStorage.getItem(LS_OPT_OUT) === '1') return { ok: false, reason: 'opt_out' }; } catch (e) {}
     }
     if (getPermission() !== 'granted') return { ok: false, reason: getPermission() };
@@ -157,6 +157,9 @@
           return { ok: false, reason: 'bad_sub' };
         }
         const subId = hashEndpoint(json.endpoint);
+        if (!force && _ctx.role !== 'driver') {
+          try { if (localStorage.getItem(LS_OPT_OUT) === '1') return { ok: false, reason: 'opt_out' }; } catch (e) {}
+        }
         const rec = {
           endpoint: json.endpoint,
           keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
@@ -167,7 +170,9 @@
           t: Date.now()
         };
         await db.ref('pushSubs/' + user.uid + '/' + subId).set(rec);
-        try { localStorage.removeItem(LS_OPT_OUT); } catch (e) {}
+        if (force || _ctx.role === 'driver') {
+          try { localStorage.removeItem(LS_OPT_OUT); } catch (e) {}
+        }
         return { ok: true, subId };
       } catch (e) {
         return { ok: false, reason: (e && e.code) || (e && e.message) || 'error' };
@@ -211,7 +216,9 @@
 
   async function isSubscribed() {
     if (!isSupported() || getPermission() !== 'granted') return false;
-    try { if (localStorage.getItem(LS_OPT_OUT) === '1') return false; } catch (e) {}
+    if (_ctx.role !== 'driver') {
+      try { if (localStorage.getItem(LS_OPT_OUT) === '1') return false; } catch (e) {}
+    }
     try {
       const reg = await getRegistration();
       const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
@@ -225,6 +232,9 @@
     if (opts.uid !== undefined) _ctx.uid = String(opts.uid || '');
     if (opts.db) _ctx.db = opts.db;
     if (opts.auth) _ctx.auth = opts.auth;
+    if (_ctx.role === 'driver') {
+      try { localStorage.removeItem(LS_OPT_OUT); } catch (e) {}
+    }
     bindConfigUrl();
     if (getPermission() === 'granted') {
       syncSubscription(false).catch(() => {});
