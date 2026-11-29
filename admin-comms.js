@@ -698,6 +698,7 @@
  }
 
  function openAdmMenu(){
+  reqAdmNotify();
   const u=auth.currentUser;
   const curL=window.getLang?window.getLang():'ru';
   const lName=curL==='hy'?'Հայերեն':(curL==='en'?'English':'Русский');
@@ -706,48 +707,18 @@
   const offN=Object.keys(pCfg.off).filter(k=>pCfg.off[k]===true).length;
   const mgrSub=!pCfg.enabled?'Отключены для всех':(offN?'Отключено у водителей: '+offN:'Включены для всех');
   const pushMgrItem=isSubAdm()?'':'<div class="sel-it" data-op="push-mgr"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">📢</span><div><div class="sel-it-nm">Управление Push</div><div class="sel-it-sb">'+mgrSub+'</div></div></div></div>';
-  const items='<div class="sel-it" data-op="push"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🔔</span><div><div class="sel-it-nm">Фоновые уведомления</div><div class="sel-it-sb" id="admMenuPushSb">Проверка...</div></div></div></div>'
-   +pushMgrItem
+  const items=pushMgrItem
    +'<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'
    +'<div class="sel-it" data-op="pw"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.38);color:#fde047">🔑</span><div><div class="sel-it-nm">Сменить пароль</div><div class="sel-it-sb">'+(u&&u.email?'<span data-no-i18n="1">'+esc(u.email)+'</span>':'Безопасность аккаунта')+'</div></div></div></div>'
    +'<div class="sel-it" data-op="out" style="border-color:rgba(239,68,68,.3)"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.38);color:#f87171">🚪</span><div><div class="sel-it-nm" style="color:#fca5a5">Выйти из админки</div><div class="sel-it-sb">Завершить текущую сессию</div></div></div></div>';
   ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>⚙️ Меню управления</b><button type="button" class="sel-x">✕</button></div><div class="sel-list">'+items+'</div></div>';
   document.body.appendChild(ov);
   const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
-  const updMenuPush=()=>{
-   const sb=ov.querySelector('#admMenuPushSb');if(!sb)return;
-   if(!window.EuroPush||!EuroPush.isSupported()){sb.textContent='Недоступно в этом браузере';return}
-   if(EuroPush.getPermission()==='denied'){sb.textContent='Заблокировано в браузере';sb.style.color='#f87171';return}
-   EuroPush.isSubscribed().then(on=>{
-    if(!sb.isConnected)return;
-    sb.textContent=on?'Включены на этом устройстве':'Выключены · нажмите, чтобы включить';
-    sb.style.color=on?'#6ee7b7':'';
-   }).catch(()=>{});
-  };
-  updMenuPush();
   ov.querySelector('.sel-x').onclick=close;
   ov.onclick=async e=>{
    if(e.target===ov){close();return}
    const it=e.target.closest('.sel-it');if(!it)return;
    const op=it.dataset.op;
-   if(op==='push'){
-    if(!window.EuroPush){toast('Функция недоступна',true);return}
-    EuroPush.init({role:isSubAdm()?'subadmin':'admin',uid:isSubAdm()?'dlv':'admin',db,auth});
-    if(await EuroPush.isSubscribed()){
-     if(!await ask('Отключить фоновые уведомления на этом устройстве?',{title:'Фоновые уведомления',okText:'Отключить',danger:true}))return;
-     await EuroPush.disable(true);
-     updMenuPush();
-     toast('Фоновые уведомления отключены');
-     return;
-    }
-    const r=await EuroPush.enable();
-    updMenuPush();
-    if(r&&r.ok)toast('Фоновые уведомления включены');
-    else if(r&&r.reason==='ios_pwa')toast('Добавьте сайт на экран Домой, чтобы включить Push на iOS',true);
-    else if(r&&r.reason==='denied')toast('Разрешите уведомления в настройках браузера',true);
-    else toast('Не удалось включить уведомления',true);
-    return;
-   }
    close();
    if(op==='push-mgr'){openPushMgrModal()}
    else if(op==='lang'){openAdmLangModal()}
