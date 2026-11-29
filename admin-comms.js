@@ -16,7 +16,17 @@
     openDialog, ask, askInput
   } = Adm;
  function reqAdmNotify(){
-  try{if('Notification' in window && Notification.permission==='default')Notification.requestPermission().catch(()=>{})}catch(e){}
+  try{
+   if('Notification' in window){
+    if(Notification.permission==='default'){
+     Notification.requestPermission().then(p=>{
+      if(p==='granted'&&window.EuroPush)EuroPush.syncSubscription(false).catch(()=>{});
+     }).catch(()=>{});
+    }else if(Notification.permission==='granted'&&window.EuroPush){
+     EuroPush.syncSubscription(false).catch(()=>{});
+    }
+   }
+  }catch(e){}
  }
  function admNotify(title,body,opts){
   opts=opts||{};
@@ -190,6 +200,9 @@
    try{
     const cref=db.ref('chat');
     await cref.push({uid:admTag(),name:admRawName(),role:admTag(),adm:true,txt:txt,t:firebase.database.ServerValue.TIMESTAMP});
+    if(window.EuroPush){
+     EuroPush.send({type:'chat',title:admRawName(),body:txt.slice(0,140),tag:'eurobaza-chat',action:'OPEN_CHAT'});
+    }
     logSubAct('chat','chat_msg','Сообщение в общий чат',txt.slice(0,140));
     if(!isSubAdm()){
      const s=await cref.once('value'),av=s.val()||{},ks=Object.keys(av).sort((a,b)=>(+av[a].t||0)-(+av[b].t||0));
@@ -327,6 +340,17 @@
      txt:txt,
      t:firebase.database.ServerValue.TIMESTAMP
     });
+    if(window.EuroPush){
+     EuroPush.send({
+      type:'dm_to_drv',
+      toUid:uid,
+      channel:curCh,
+      title:admRawName()+' (лично)',
+      body:txt.slice(0,140),
+      tag:'eurobaza-dm-'+curCh,
+      action:'OPEN_DM'
+     });
+    }
     logSubAct('chat','dm_msg','Личное сообщение водителю',who+': '+txt.slice(0,140),{car:hdCar,target:who});
     if(!isSubAdm()){
      const s=await dref.once('value'),av=s.val()||{},ks=Object.keys(av).sort((a,b)=>(+av[a].t||0)-(+av[b].t||0));
@@ -339,7 +363,7 @@
   document.addEventListener('keydown',onK);
   requestAnimationFrame(()=>{ov.classList.add('show');renderAdmDm()});
  }
- if(navigator.serviceWorker){navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||g('panel').hidden)return;if(e.data.type==='OPEN_DM'&&e.data.uid)openAdmDm(e.data.uid);else if(e.data.type==='OPEN_CHAT')openAdmChat()})}
+ if(navigator.serviceWorker){navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||g('panel').hidden)return;if(e.data.type==='OPEN_DM'&&e.data.uid)openAdmDm(e.data.uid);else if(e.data.type==='OPEN_CHAT')openAdmChat();else if(e.data.type==='OPEN_OCR'){S.TAB='ocr';if(Adm.draw)Adm.draw()}})}
  function openChangePw(){
   const u=auth.currentUser;
   if(!u||!u.email){toast('Нет активной сессии',true);return}
@@ -592,21 +616,53 @@
   const curL=window.getLang?window.getLang():'ru';
   const lName=curL==='hy'?'Հայերեն':(curL==='en'?'English':'Русский');
   const ov=document.createElement('div');ov.className='ov';
-  const items='<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'
+  const items='<div class="sel-it" data-op="push"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🔔</span><div><div class="sel-it-nm">Фоновые уведомления</div><div class="sel-it-sb" id="admMenuPushSb">Проверка...</div></div></div></div>'
+   +'<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'
    +'<div class="sel-it" data-op="pw"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.38);color:#fde047">🔑</span><div><div class="sel-it-nm">Сменить пароль</div><div class="sel-it-sb">'+(u&&u.email?'<span data-no-i18n="1">'+esc(u.email)+'</span>':'Безопасность аккаунта')+'</div></div></div></div>'
    +'<div class="sel-it" data-op="out" style="border-color:rgba(239,68,68,.3)"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.38);color:#f87171">🚪</span><div><div class="sel-it-nm" style="color:#fca5a5">Выйти из админки</div><div class="sel-it-sb">Завершить текущую сессию</div></div></div></div>';
   ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>⚙️ Меню управления</b><button type="button" class="sel-x">✕</button></div><div class="sel-list">'+items+'</div></div>';
   document.body.appendChild(ov);
   const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
+  const updMenuPush=()=>{
+   const sb=ov.querySelector('#admMenuPushSb');if(!sb)return;
+   if(!window.EuroPush||!EuroPush.isSupported()){sb.textContent='Недоступно в этом браузере';return}
+   if(EuroPush.getPermission()==='denied'){sb.textContent='Заблокировано в браузере';sb.style.color='#f87171';return}
+   EuroPush.isSubscribed().then(on=>{
+    if(!sb.isConnected)return;
+    sb.textContent=on?'Включены на этом устройстве':'Выключены · нажмите, чтобы включить';
+    sb.style.color=on?'#6ee7b7':'';
+   }).catch(()=>{});
+  };
+  updMenuPush();
   ov.querySelector('.sel-x').onclick=close;
   ov.onclick=async e=>{
    if(e.target===ov){close();return}
    const it=e.target.closest('.sel-it');if(!it)return;
-   const op=it.dataset.op;close();
+   const op=it.dataset.op;
+   if(op==='push'){
+    if(!window.EuroPush){toast('Функция недоступна',true);return}
+    EuroPush.init({role:isSubAdm()?'subadmin':'admin',uid:isSubAdm()?'dlv':'admin',db,auth});
+    if(await EuroPush.isSubscribed()){
+     if(!await ask('Отключить фоновые уведомления на этом устройстве?',{title:'Фоновые уведомления',okText:'Отключить',danger:true}))return;
+     await EuroPush.disable(true);
+     updMenuPush();
+     toast('Фоновые уведомления отключены');
+     return;
+    }
+    const r=await EuroPush.enable();
+    updMenuPush();
+    if(r&&r.ok)toast('Фоновые уведомления включены');
+    else if(r&&r.reason==='ios_pwa')toast('Добавьте сайт на экран Домой, чтобы включить Push на iOS',true);
+    else if(r&&r.reason==='denied')toast('Разрешите уведомления в настройках браузера',true);
+    else toast('Не удалось включить уведомления',true);
+    return;
+   }
+   close();
    if(op==='lang'){openAdmLangModal()}
    else if(op==='pw'){openChangePw()}
    else if(op==='out'){
     if(await ask('Выйти из панели администратора?',{title:'Выход',okText:'Выйти',danger:true})){
+     if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(err){}}
      if(isSubAdm())await Promise.race([logSubAct('sys','logout','Выход из админ-панели',devInfo(navigator.userAgent)),new Promise(r=>setTimeout(r,600))]);
      auth.signOut();
     }
@@ -717,7 +773,21 @@
           if (d && d.v) srvVer = d.v;
           const proto = location.protocol === 'https:' ? 'HTTPS' : location.protocol.replace(':', '').toUpperCase();
           return { ok: r.ok, detail: r.ok ? proto + ' · OK' : 'HTTP ' + r.status };
-        })
+        }),
+        (() => {
+          const pUrl = (window.EuroPush && EuroPush.getWorkerUrl) ? EuroPush.getWorkerUrl() : '';
+          let hostInfo = 'не настроен';
+          if (pUrl) { try { hostInfo = new URL(pUrl).host; } catch (_) { hostInfo = pUrl; } }
+          return probe('Push-сервер', hostInfo, async () => {
+            if (!pUrl) return { ok: false, detail: 'Не настроен' };
+            const r = await fetch(pUrl + '/health', { cache: 'no-store' });
+            const d = r.ok ? await r.json().catch(() => null) : null;
+            const ok = Boolean(r.ok && d && d.ok && d.hasVapid && d.hasFirebase);
+            if (ok) return { ok: true, detail: 'OK · VAPID + DB' };
+            if (r.ok && d && d.ok) return { ok: false, detail: 'Нет секретов Worker' };
+            return { ok: false, detail: 'HTTP ' + r.status };
+          });
+        })()
       ]);
       if (runTok !== _dgRunTok || !document.getElementById('dgBody')) return;
       let swInfo = 'Нет', cacheList = 'пусто';
@@ -733,12 +803,30 @@
       if (eKpi) { eKpi.textContent = String(ERR_LOG.length); eKpi.style.color = ERR_LOG.length ? '#f87171' : '#6ee7b7'; }
       const grid = '<div class="sec">Сервисы и API</div><div class="dg-grid">' + checks.map(c => {
         const dot = c.ok ? '#10b981' : '#ef4444', stCol = c.ok ? '#6ee7b7' : '#fca5a5';
-        return '<div class="dg-card' + (c.ok ? '' : ' bad') + '"><div style="display:flex;align-items:center;gap:6px"><i style="width:7px;height:7px;border-radius:50%;background:' + dot + ';box-shadow:0 0 7px ' + dot + ';flex-shrink:0"></i><span style="font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.name) + '</span></div><div' + (c.keyInfo === 'не найден' ? '' : ' data-no-i18n="1"') + ' title="' + escD(c.keyInfo) + '" style="font-size:10.5px;color:#8b9bb4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.keyInfo) + '</div><div style="font-size:11px;font-weight:600;color:' + stCol + '">' + escD(c.detail) + '</div></div>';
+        return '<div class="dg-card' + (c.ok ? '' : ' bad') + '"><div style="display:flex;align-items:center;gap:6px"><i style="width:7px;height:7px;border-radius:50%;background:' + dot + ';box-shadow:0 0 7px ' + dot + ';flex-shrink:0"></i><span style="font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.name) + '</span></div><div' + (c.keyInfo === 'не найден' || c.keyInfo === 'не настроен' ? '' : ' data-no-i18n="1"') + ' title="' + escD(c.keyInfo) + '" style="font-size:10.5px;color:#8b9bb4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.keyInfo) + '</div><div style="font-size:11px;font-weight:600;color:' + stCol + '">' + escD(c.detail) + '</div></div>';
       }).join('') + '</div>';
       const errRow = ERR_LOG.length
         ? '<div class="dg-sys-r" style="padding-top:6px;border-top:1px solid rgba(255,255,255,.07)"><span style="color:#fca5a5">Ошибки (' + ERR_LOG.length + ')</span><span data-no-i18n="1" style="color:#fecaca;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(ERR_LOG[0] && ERR_LOG[0].msg) + '</span></div>'
         : '<div class="dg-sys-r" style="padding-top:6px;border-top:1px solid rgba(255,255,255,.07)"><span>Журнал ошибок JS</span><span style="color:#6ee7b7;font-weight:700">0 ошибок</span></div>';
-      curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>';
+      const isMainAdm = !(window.Adm && typeof window.Adm.isSubAdm === 'function' && window.Adm.isSubAdm());
+      const pushBtnHtml = isMainAdm
+        ? '<button type="button" id="dgPushCfg" class="ab-btn sky" style="width:100%;margin-top:10px">🔔 <span>Настроить Push-сервер</span></button>'
+        : '';
+      curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>' + pushBtnHtml;
+      const pCfg = document.getElementById('dgPushCfg');
+      if (pCfg) pCfg.onclick = async () => {
+        if (!window.Adm || typeof window.Adm.askInput !== 'function' || !window.EuroPush) return;
+        const cur = EuroPush.getWorkerUrl();
+        const val = await window.Adm.askInput('Push-сервер (Cloudflare Worker)', 'Укажите HTTPS-адрес вашего Cloudflare Worker (или оставьте пустым для отключения)', cur, 'https://eurobaza-push....workers.dev', 256);
+        if (val === null) return;
+        try {
+          const saved = await EuroPush.setWorkerUrl(val);
+          if (window.Adm.toast) window.Adm.toast(saved ? 'Адрес Push-сервера сохранён' : 'Push-сервер отключён');
+          run();
+        } catch (err) {
+          if (window.Adm.toast) window.Adm.toast((err && err.message) || 'Ошибка сохранения', true);
+        }
+      };
     };
     const reBtn = document.getElementById('dgRe');
     if (reBtn) reBtn.onclick = run;

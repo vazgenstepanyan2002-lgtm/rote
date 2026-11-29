@@ -416,7 +416,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   return h;
  }
  // ===== Кастомные модальные окна (без системных confirm/prompt) =====
- function openDialog({title, msg, okText, danger, inputVal, placeholder}){
+ function openDialog({title, msg, okText, danger, inputVal, placeholder, maxLen}){
   return new Promise(res => {
    const ov = g("cOv"), box = g("cBox"), ic = g("cIc"), inp = g("cIn"), ok = g("cOk"), no = g("cNo");
    const isInput = inputVal !== undefined;
@@ -428,6 +428,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
 
    if(isInput){
     inp.hidden = false;
+    inp.maxLength = maxLen || 40;
     inp.value = inputVal;
     inp.placeholder = placeholder || "";
     ic.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
@@ -460,7 +461,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   });
  }
  const ask = (msg, opts = {}) => openDialog({ ...opts, msg, danger: opts.danger ?? /удал|очист|сброс/i.test(msg) });
- const askInput = (title, msg, inputVal, placeholder) => openDialog({ title, msg, inputVal, placeholder });
+ const askInput = (title, msg, inputVal, placeholder, maxLen) => openDialog({ title, msg, inputVal, placeholder, maxLen });
 
  
  

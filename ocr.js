@@ -128,7 +128,11 @@
         const uid = (() => { try { return localStorage.getItem('ADM_UID') || ''; } catch (e) { return ''; } })();
         const who = (() => { try { return localStorage.getItem('USER_NAME') || 'Водитель'; } catch (e) { return 'Водитель'; } })();
         if (!uid) return;
-        db.ref('users/' + uid + '/ocrPending/' + fk).set({ raw: cleanRaw, code, from: fromCode || '', by: who, uid, t: Date.now() }).catch(() => {});
+        db.ref('users/' + uid + '/ocrPending/' + fk).set({ raw: cleanRaw, code, from: fromCode || '', by: who, uid, t: Date.now() }).then(() => {
+          if (window.EuroPush) {
+            EuroPush.send({ type: 'ocr_pending', title: 'Новая заявка OCR · ' + who, body: cleanRaw.slice(0, 140), tag: 'eurobaza-ocr', action: 'OPEN_OCR' });
+          }
+        }).catch(() => {});
       }
     };
     if (!isAdminRole) {

@@ -393,9 +393,20 @@
       }, () => {});
     };
 
+    let _pushedUid = "";
+    const syncPushCtx = () => {
+      const uCur = ls("ADM_UID") || "";
+      if (window.EuroPush && uCur && uCur !== _pushedUid) {
+        _pushedUid = uCur;
+        window.EuroPush.init({ role: 'driver', uid: uCur, db: db, auth: firebase.auth() });
+      }
+    };
     watchCar();
     watchName();
-    setInterval(() => { watchCar(); watchName(); }, 3000);
+    syncPushCtx();
+    setInterval(() => {
+      watchCar(); watchName(); syncPushCtx();
+    }, 3000);
 
     window._admPushNow = push;
     const initUid = ls("ADM_UID") || "";
@@ -457,16 +468,16 @@
     return false;
   }
 
-  async function sendGeo(){
-    if (document.hidden || !ls("USER_NAME")) return;
+  async function sendGeo(force){
+    if ((document.hidden && !force) || !ls("USER_NAME")) return;
     const now = Date.now();
-    if (now - lastGeo < 25000) return;
-    if (!(await canLocate())) return;
+    if (!force && now - lastGeo < 25000) return;
+    if (!force && !(await canLocate())) return;
     const aid = ls("ADM_UID");
     if (!aid || !window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone) return;
 
     if (window.GeoService) {
-      window.GeoService.getPosition({ timeout: 10000, maximumAge: 15000 }).then(g => {
+      window.GeoService.getPosition({ timeout: 10000, maximumAge: force ? 0 : 15000 }).then(g => {
         lastGeo = Date.now();
         firebase.database().ref("users/" + aid).update({
           lat: +g.lat.toFixed(6),
@@ -489,10 +500,23 @@
         spd: spd,
         gt: lastGeo
       }).catch(() => {});
-    }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+    }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: force ? 0 : 15000 });
   }
 
-  setInterval(sendGeo, 30000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(sendGeo, 1500); });
-  setTimeout(sendGeo, 4000);
+  window._sendGeoNow = force => {
+    if (force) lastGeo = 0;
+    return sendGeo(!!force);
+  };
+  setInterval(() => sendGeo(false), 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => sendGeo(false), 1500); });
+  setTimeout(() => sendGeo(false), 4000);
+  if (typeof location !== "undefined" && /[?&]ping_loc=1/.test(location.search || "")) {
+    const runPing = () => {
+      sendGeo(true);
+      try { history.replaceState(null, "", location.pathname); } catch(e){}
+      if (window.toast) window.toast("Координаты обновлены");
+    };
+    if (window._fbAuthReady) window._fbAuthReady.then(() => setTimeout(runPing, 600));
+    else setTimeout(runPing, 2000);
+  }
 })();

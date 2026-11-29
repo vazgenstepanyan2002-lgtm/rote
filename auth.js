@@ -139,6 +139,7 @@
           const uSnap = await db.ref("users/" + acc.uid).once("value");
           const uData = uSnap.val();
           if (uData && uData.blocked){
+            if (window.EuroPush) EuroPush.disable(false).catch(() => {});
             if (window._clearFbSession) window._clearFbSession();
             err.textContent = "Ваш профиль заблокирован администратором";
             btn.disabled = false;
@@ -342,7 +343,11 @@
         try { sessionStorage.removeItem("DRAFT_CHAT"); } catch(e){}
         try {
           const ref = firebase.database().ref("chat");
-          await ref.push({ uid: ls("ADM_UID") || "", name: ls("USER_NAME") || "Водитель", car: (ls("USER_CAR") || "").toUpperCase(), txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
+          const uname = ls("USER_NAME") || "Водитель", ucar = (ls("USER_CAR") || "").toUpperCase();
+          await ref.push({ uid: ls("ADM_UID") || "", name: uname, car: ucar, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
+          if (window.EuroPush) {
+            EuroPush.send({ type: "chat", title: uname + (ucar ? " · " + ucar : ""), body: txt.slice(0, 140), tag: "eurobaza-chat", action: "OPEN_CHAT" });
+          }
         } catch(e){ inp.value = txt; window.toast && toast("Не удалось отправить сообщение", "err"); }
         snd.disabled = false; inp.blur();
       };
@@ -483,7 +488,18 @@
       try {
         const path = "dm/" + myUid + (_dmActiveCh === "dlv" ? "/dlv" : "/adm");
         const ref = firebase.database().ref(path);
-        await ref.push({ uid: myUid, name: ls("USER_NAME") || "Водитель", car: (ls("USER_CAR") || "").toUpperCase(), adm: false, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
+        const uname = ls("USER_NAME") || "Водитель", ucar = (ls("USER_CAR") || "").toUpperCase();
+        await ref.push({ uid: myUid, name: uname, car: ucar, adm: false, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
+        if (window.EuroPush) {
+          EuroPush.send({
+            type: _dmActiveCh === "dlv" ? "dm_to_dlv" : "dm_to_adm",
+            title: uname + (ucar ? " · " + ucar : "") + " (лично)",
+            body: txt.slice(0, 140),
+            tag: "eurobaza-dm-" + myUid,
+            action: "OPEN_DM",
+            uid: myUid
+          });
+        }
       } catch(e){ inp.value = txt; window.toast && toast("Не удалось отправить сообщение", "err"); }
       snd.disabled = false; inp.blur();
     };
@@ -674,6 +690,7 @@ function openProfileMenu(){
     +'<div class="sh-meta"><span class="sh-dot"></span><span>В сети</span>'+(car&&car!=="ADMIN"?' · <b style="color:#6ee7b7"><span>Экипаж</span> <span data-no-i18n="1">'+esc(car)+'</span></b>':'')+'</div></div>'
     +'<div class="sh-group">'
     +'<button type="button" class="sh-row" id="pmDm"><span class="sh-ico" style="background:rgba(56,189,248,.16);color:#38bdf8">✉️</span><span class="sh-lbl">Личные сообщения</span><span id="pmDmBadge" class="pm-bdg" hidden>0</span><span class="sh-chev">›</span></button>'
+    +'<button type="button" class="sh-row" id="pmPush"><span class="sh-ico" style="background:rgba(16,185,129,.16);color:#34d399">🔔</span><span class="sh-lbl">Фоновые уведомления</span><span id="pmPushSt" style="font-size:12px;font-weight:700;color:#94a3b8;margin-right:4px">…</span><span class="sh-chev">›</span></button>'
     +'<button type="button" class="sh-row" id="pmSet"><span class="sh-ico" style="background:rgba(148,163,184,.16);color:#e2e8f0">⚙️</span><span class="sh-lbl">Настройки</span><span class="sh-chev">›</span></button>'
     +'<button type="button" class="sh-row" id="pmAdm"><span class="sh-ico" style="background:rgba(250,204,21,.15);color:#fde047">🛡️</span><span class="sh-lbl">Админ-панель</span><span class="sh-chev">›</span></button>'
     +'</div><div class="sh-group" style="margin-top:10px">'
@@ -684,10 +701,38 @@ function openProfileMenu(){
   m.onclick=ev=>{if(ev.target===m)close()};g("pmX").onclick=close;
   g("pmAvBtn").onclick=async()=>{const d=await pickLocalAvatar();if(!d)return;lsSet("USER_AVATAR",d);const b=g("pmAvBox");if(b)b.innerHTML='<img src="'+esc(d)+'">';window.toast&&toast("Фото сохранено")};
   g("pmDm").onclick=()=>{close();openDmChat()};
+  const updPushSt=async()=>{
+    const st=g("pmPushSt");if(!st)return;
+    if(!window.EuroPush||!EuroPush.isSupported()){st.textContent="Недоступно";st.style.color="#64748b";return}
+    const perm=EuroPush.getPermission();
+    if(perm==="denied"){st.textContent="Заблокировано";st.style.color="#f87171";return}
+    const on=await EuroPush.isSubscribed();
+    st.textContent=on?"Вкл":"Выкл";
+    st.style.color=on?"#34d399":"#94a3b8";
+  };
+  updPushSt();
+  g("pmPush").onclick=async()=>{
+    if(!window.EuroPush){window.toast&&toast("Функция недоступна","err");return}
+    const curUid=ls("ADM_UID")||"";
+    if(curUid)EuroPush.init({role:"driver",uid:curUid});
+    if(await EuroPush.isSubscribed()){
+      if(typeof askC==="function"&&!(await askC("Отключить фоновые уведомления на этом телефоне?","Отключить","🔔")))return;
+      await EuroPush.disable(true);
+      updPushSt();
+      window.toast&&toast("Фоновые уведомления отключены");
+      return;
+    }
+    const r=await EuroPush.enable();
+    updPushSt();
+    if(r&&r.ok){window.toast&&toast("Фоновые уведомления включены")}
+    else if(r&&r.reason==="ios_pwa"){window.toast&&toast("Добавьте сайт на экран Домой, чтобы включить Push на iOS","err")}
+    else if(r&&r.reason==="denied"){window.toast&&toast("Разрешите уведомления в настройках браузера","err")}
+    else{window.toast&&toast("Не удалось включить уведомления","err")}
+  };
   g("pmSet").onclick=()=>{close();openUserSettings()};
   g("pmAdm").onclick=()=>{close();location.href="admin.html"};
   if(window.getVerText)window.getVerText(v=>{const ve=g("pmVer");if(ve)ve.textContent=v});
-  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");location.replace(location.pathname)};
+  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");location.replace(location.pathname)};
   updBadges();
 }
 let _blkBound = false, _blkRefs = [];
@@ -706,6 +751,7 @@ let _blkBound = false, _blkRefs = [];
     const kick = (byDev) => {
       if (byDev) _devBlocked = true;
       try { if (uid) db.ref("online/" + uid).set({ t: 0 }).catch(() => {}); } catch(e){}
+      if (window.EuroPush) EuroPush.disable(false).catch(() => {});
       if (window._clearFbSession) window._clearFbSession();
       unbindBlockWatch();
       lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR");
@@ -735,8 +781,18 @@ let _blkBound = false, _blkRefs = [];
   let _chatInit = false, _lastNotifiedT = +(ls("CHAT_NOTIF_T") || 0);
   function reqNotifyPerm(){
     try {
-      if ("Notification" in window && Notification.permission === "default") {
-        Notification.requestPermission().catch(() => {});
+      if ("Notification" in window) {
+        const curUid = ls("ADM_UID") || "";
+        if (Notification.permission === "default") {
+          Notification.requestPermission().then(p => {
+            if (p === "granted" && window.EuroPush && curUid) {
+              EuroPush.init({ role: "driver", uid: curUid });
+              EuroPush.syncSubscription(false).catch(() => {});
+            }
+          }).catch(() => {});
+        } else if (Notification.permission === "granted" && window.EuroPush && curUid) {
+          EuroPush.init({ role: "driver", uid: curUid });
+        }
       }
     } catch(e){}
   }
@@ -832,7 +888,14 @@ let _blkBound = false, _blkRefs = [];
   function boot(){
     if (navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener("message", e => {
-        if (e.data && ls("USER_NAME")) { if (e.data.type === "OPEN_DM") openDmChat(); else if (e.data.type === "OPEN_CHAT") openChat(); }
+        if (e.data && ls("USER_NAME")) {
+          if (e.data.type === "OPEN_DM") openDmChat();
+          else if (e.data.type === "OPEN_CHAT") openChat();
+          else if (e.data.type === "PING_LOC") {
+            if (window._sendGeoNow) window._sendGeoNow(true);
+            window.toast && toast("Координаты обновлены");
+          }
+        }
       });
     }
 

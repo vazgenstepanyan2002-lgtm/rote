@@ -44,7 +44,7 @@ test('sw.js: все файлы из ASSETS существуют, а обязат
 
   const required = [
     'index.html', 'admin.html', 'style.css', 'admin.css',
-    'catalog.js', 'zones.js', 'i18n.js', 'auto-translations.json',
+    'catalog.js', 'zones.js', 'i18n.js', 'push.js', 'auto-translations.json',
     'admin-core.js', 'admin-map.js', 'admin-bonuses.js', 'admin-ocr.js',
     'admin-att.js', 'admin-comms.js', 'admin-main.js', 'manifest.json'
   ];
