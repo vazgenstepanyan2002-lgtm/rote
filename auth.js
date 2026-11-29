@@ -493,7 +493,7 @@
         if (window.EuroPush) {
           EuroPush.send({
             type: _dmActiveCh === "dlv" ? "dm_to_dlv" : "dm_to_adm",
-            title: uname + (ucar ? " · " + ucar : "") + " (лично)",
+            title: uname + (ucar ? " · " + ucar : "") + (_dmActiveCh === "dlv" ? " (доставка)" : " (лично)"),
             body: txt.slice(0, 140),
             tag: "eurobaza-dm-" + myUid,
             action: "OPEN_DM",
@@ -540,7 +540,8 @@
           if (!_dmOpen || document.hidden) {
             const msgDlv = isDlv || lastMsg.role === "delivery" || lastMsg.name === "Доставка";
             alertNewDm(msgDlv);
-            pushSysNotify(msgDlv ? "👩‍💼 Отдел доставки" : "👑 Админ (лично)", String(lastMsg.txt || "").slice(0, 140), { tag: "eurobaza-dm", action: "OPEN_DM" });
+            const dmCh = msgDlv ? "dlv" : "adm";
+            pushSysNotify(msgDlv ? "👩‍💼 Отдел доставки" : "👑 Админ (лично)", String(lastMsg.txt || "").slice(0, 140), { tag: "eurobaza-dm-" + dmCh, action: "OPEN_DM", uid: dmCh });
           }
         }
       } else if (list.length) {
@@ -860,7 +861,7 @@ let _blkBound = false, _blkRefs = [];
     if (navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener("message", e => {
         if (e.data && ls("USER_NAME")) {
-          if (e.data.type === "OPEN_DM") openDmChat();
+          if (e.data.type === "OPEN_DM") openDmChat(e.data.uid === "dlv" || e.data.uid === "adm" ? e.data.uid : undefined);
           else if (e.data.type === "OPEN_CHAT") openChat();
         }
       });

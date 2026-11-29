@@ -341,14 +341,16 @@
      t:firebase.database.ServerValue.TIMESTAMP
     });
     if(window.EuroPush){
+     const isDlvCh=curCh==='dlv';
      EuroPush.send({
       type:'dm_to_drv',
       toUid:uid,
       channel:curCh,
-      title:admRawName()+' (лично)',
+      title:isDlvCh?'👩‍💼 Отдел доставки':'👑 Админ (лично)',
       body:txt.slice(0,140),
       tag:'eurobaza-dm-'+curCh,
-      action:'OPEN_DM'
+      action:'OPEN_DM',
+      uid:curCh
      });
     }
     logSubAct('chat','dm_msg','Личное сообщение водителю',who+': '+txt.slice(0,140),{car:hdCar,target:who});
