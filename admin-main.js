@@ -16,10 +16,37 @@
     openDialog, ask, askInput
   } = Adm;
  let offs=[],tick=null;
+ let _attMonthOff=null,_attMonthYm='';
+ let _carQtyOffs={},_carDocsOffs={},_carDocsModalCounts={},_carHistInFlight={};
+ let _dmChOffs={};
  function listen(path,cb){
   const r=db.ref(path);
   const fn=r.on('value',s=>cb(s.val()),e=>denied(e,path));
   offs.push(()=>r.off('value',fn));
+ }
+ function listenMap(path,handlers,errCb){
+  const r=db.ref(path);
+  const onErr=errCb||(e=>denied(e,path));
+  const onAdd=r.on('child_added',s=>{if(handlers.add)handlers.add(s.key,s.val())},onErr);
+  const onChg=r.on('child_changed',s=>{if(handlers.chg)handlers.chg(s.key,s.val())},onErr);
+  const onRem=r.on('child_removed',s=>{if(handlers.rem)handlers.rem(s.key)},onErr);
+  offs.push(()=>{
+   r.off('child_added',onAdd);
+   r.off('child_changed',onChg);
+   r.off('child_removed',onRem);
+  });
+ }
+ function pruneOlderByKey(path,firstKeptKey){
+  if(isSubAdm()||!firstKeptKey)return;
+  const r=db.ref(path);
+  if(typeof r.orderByKey!=='function')return;
+  const q=r.orderByKey().endAt(firstKeptKey).limitToFirst(100);
+  q.once('value').then(snap=>{
+   const obj=snap.val()||{};
+   const del={};let cnt=0;
+   Object.keys(obj).forEach(k=>{if(k!==firstKeptKey){del[k]=null;cnt++}});
+   if(cnt>0)db.ref(path).update(del).catch(()=>{});
+  }).catch(()=>{});
  }
  let _drawT=null,_lastSlPrune=0,_lastChatPrune=0,_lastUsersCrewSig='';
  function scheduleDraw(delay){
@@ -29,15 +56,222 @@
  function calcUsersCrewSig(uObj){
   return Object.keys(uObj||{}).sort().map(id=>{const u=uObj[id]||{};return id+':'+(u.car||'')+':'+(u.uname||'')+':'+(u.blocked?1:0)}).join('|');
  }
- function stop(){offs.forEach(f=>{try{f()}catch(e){}});offs=[];clearInterval(tick);tick=null;clearTimeout(_drawT);_drawT=null}
+ function ensureCarBucket(code){
+  if(!S.CARS||typeof S.CARS!=='object')S.CARS={};
+  if(!S.CARS[code]||typeof S.CARS[code]!=='object')S.CARS[code]={qty:{},t:0,docs:{},hist:{}};
+  return S.CARS[code];
+ }
+ function getActiveCarCodes(){
+  const set=new Set(getCarsList());
+  const sub=isSubAdm();
+  Object.keys(S.USERS||{}).forEach(uid=>{
+   const c=String((S.USERS[uid]&&S.USERS[uid].car)||'').trim().toUpperCase();
+   if(c&&(!sub||c!=='ADMIN'))set.add(c);
+  });
+  return Array.from(set);
+ }
+ function onCarHotUpdate(code){
+  if(S.TAB==='online'||S.TAB==='totals'||S.TAB==='crews')scheduleDraw(120);
+  refreshCrewsMgr();
+  const sumOv=g('admSumOv');
+  if(sumOv&&sumOv.classList.contains('show')&&typeof sumOv._refresh==='function'&&(!sumOv.dataset.car||sumOv.dataset.car===code))sumOv._refresh();
+ }
+ function syncCarQtySubs(){
+  const desired=new Set(getActiveCarCodes());
+  Object.keys(_carQtyOffs).forEach(code=>{
+   if(!desired.has(code)){
+    try{_carQtyOffs[code]()}catch(e){}
+    delete _carQtyOffs[code];
+   }
+  });
+  desired.forEach(code=>{
+   if(_carQtyOffs[code])return;
+   const qRef=db.ref('cars/'+code+'/qty');
+   const tRef=db.ref('cars/'+code+'/t');
+   const qFn=qRef.on('value',s=>{
+    ensureCarBucket(code).qty=s.val()||{};
+    onCarHotUpdate(code);
+   },e=>denied(e,'cars/'+code+'/qty'));
+   const tFn=tRef.on('value',s=>{
+    ensureCarBucket(code).t=+s.val()||0;
+   },e=>denied(e,'cars/'+code+'/t'));
+   _carQtyOffs[code]=()=>{qRef.off('value',qFn);tRef.off('value',tFn)};
+  });
+ }
+ function syncCarDocsSubs(){
+  const desired=new Set();
+  if(S.TAB==='totals'){
+   const cl=getCarsList();
+   if(S.SEL!=='all'&&cl.includes(S.SEL))desired.add(S.SEL);
+   else cl.forEach(c=>desired.add(c));
+  }
+  Object.keys(_carDocsModalCounts).forEach(code=>{
+   if(_carDocsModalCounts[code]>0)desired.add(code);
+  });
+  Object.keys(_carDocsOffs).forEach(code=>{
+   if(!desired.has(code)){
+    try{_carDocsOffs[code]()}catch(e){}
+    delete _carDocsOffs[code];
+   }
+  });
+  desired.forEach(code=>{
+   if(_carDocsOffs[code])return;
+   const dRef=db.ref('cars/'+code+'/docs');
+   const dFn=dRef.on('value',s=>{
+    ensureCarBucket(code).docs=s.val()||{};
+    if(S.TAB==='totals')scheduleDraw(120);
+    const sumOv=g('admSumOv');
+    if(sumOv&&sumOv.classList.contains('show')&&typeof sumOv._refresh==='function'&&(!sumOv.dataset.car||sumOv.dataset.car===code))sumOv._refresh();
+   },e=>denied(e,'cars/'+code+'/docs'));
+   _carDocsOffs[code]=()=>dRef.off('value',dFn);
+  });
+ }
+ function watchCarDocs(code){
+  if(!code)return()=>{};
+  _carDocsModalCounts[code]=(_carDocsModalCounts[code]||0)+1;
+  syncCarDocsSubs();
+  let stopped=false;
+  return()=>{
+   if(stopped)return;
+   stopped=true;
+   _carDocsModalCounts[code]=(_carDocsModalCounts[code]||1)-1;
+   if(_carDocsModalCounts[code]<=0)delete _carDocsModalCounts[code];
+   syncCarDocsSubs();
+  };
+ }
+ async function ensureCarsDocsLoaded(codes){
+  const list=(Array.isArray(codes)&&codes.length)?codes:getCarsList();
+  const need=list.filter(code=>code&&!_carDocsOffs[code]);
+  if(!need.length)return;
+  await Promise.all(need.map(code=>db.ref('cars/'+code+'/docs').once('value').then(s=>{
+   ensureCarBucket(code).docs=s.val()||{};
+  }).catch(e=>denied(e,'cars/'+code+'/docs'))));
+ }
+ async function ensureCarsHistLoaded(codes,opts){
+  const force=!!(opts&&opts.force);
+  const ttl=(opts&&opts.ttl)||60000;
+  const list=(Array.isArray(codes)&&codes.length)?codes:getCarsList();
+  const now=Date.now();
+  const need=list.filter(code=>{
+   if(!code)return false;
+   if(_carHistInFlight[code])return true;
+   if(force)return true;
+   const at=S._carsHistAt&&S._carsHistAt[code];
+   return !(at&&(now-at<ttl));
+  });
+  if(!need.length)return;
+  S._carsHistLoading=true;
+  const tasks=need.map(code=>{
+   if(_carHistInFlight[code])return _carHistInFlight[code];
+   const p=db.ref('cars/'+code+'/hist').once('value').then(s=>{
+    ensureCarBucket(code).hist=s.val()||{};
+    if(!S._carsHistAt)S._carsHistAt={};
+    S._carsHistAt[code]=Date.now();
+   }).catch(e=>denied(e,'cars/'+code+'/hist')).finally(()=>{
+    delete _carHistInFlight[code];
+   });
+   _carHistInFlight[code]=p;
+   return p;
+  });
+  try{
+   await Promise.all(tasks);
+  }finally{
+   if(!Object.keys(_carHistInFlight).length){
+    S._carsHistLoading=false;
+    if(S.TAB==='totals'||S.TAB==='crews'){scheduleDraw(60);refreshCrewsMgr()}
+   }
+  }
+ }
+ function syncAttMonthSub(forceYm){
+  if(S.TAB!=='att'){
+   if(_attMonthOff){try{_attMonthOff()}catch(e){}_attMonthOff=null;_attMonthYm=''}
+   S.ATT_LOADING=false;
+   return;
+  }
+  const ym=forceYm||S.ATT_YM;
+  if(_attMonthOff&&_attMonthYm===ym)return;
+  if(_attMonthOff){try{_attMonthOff()}catch(e){}_attMonthOff=null}
+  _attMonthYm=ym;
+  const hasCached=!!(S.ATT&&S.ATT.months&&Object.prototype.hasOwnProperty.call(S.ATT.months,ym));
+  S.ATT_LOADING=!hasCached;
+  const mRef=db.ref('attendance/months/'+ym);
+  const mFn=mRef.on('value',s=>{
+   if(!S.ATT||typeof S.ATT!=='object')S.ATT={};
+   if(!S.ATT.months||typeof S.ATT.months!=='object')S.ATT.months={};
+   S.ATT.months[ym]=s.val()||{};
+   S.ATT_ERR=false;
+   S.ATT_LOADING=false;
+   if(S.TAB==='att'&&S.ATT_YM===ym)scheduleDraw(80);
+  },e=>{
+   S.ATT_ERR=true;
+   S.ATT_LOADING=false;
+   if(window._admPushErr)window._admPushErr('FB_DENIED','attendance/months/'+ym+': '+((e&&e.message)||e));
+   if(S.TAB==='att')scheduleDraw(120);
+  });
+  _attMonthOff=()=>mRef.off('value',mFn);
+ }
+ function syncDmSubs(){
+  const uids=new Set(Object.keys(S.USERS||{}));
+  if(S.DM_UID)uids.add(S.DM_UID);
+  const channels=isSubAdm()?['dlv']:['adm','dlv'];
+  const desired=new Set();
+  uids.forEach(uid=>{channels.forEach(ch=>desired.add(uid+':'+ch))});
+  Object.keys(_dmChOffs).forEach(key=>{
+   if(!desired.has(key)){
+    try{_dmChOffs[key]()}catch(e){}
+    delete _dmChOffs[key];
+    if(S._admDmChInit)delete S._admDmChInit[key];
+    const uid=key.split(':')[0];
+    if(!uids.has(uid)&&S.DMS)delete S.DMS[uid];
+   }
+  });
+  const lim=isSubAdm()?50:55;
+  uids.forEach(uid=>{
+   channels.forEach(ch=>{
+    const key=uid+':'+ch;
+    if(_dmChOffs[key])return;
+    const baseRef=db.ref('dm/'+uid+'/'+ch);
+    const q=typeof baseRef.limitToLast==='function'?baseRef.limitToLast(lim):baseRef;
+    const fn=q.on('value',s=>{
+     if(typeof Adm.onDmChannelSnap==='function')Adm.onDmChannelSnap(uid,ch,s.val());
+    },e=>denied(e,'dm/'+uid+'/'+ch));
+    _dmChOffs[key]=()=>q.off('value',fn);
+   });
+  });
+ }
+ function syncTabSubscriptions(){
+  syncAttMonthSub();
+  syncCarDocsSubs();
+  if(S.TAB==='totals'){
+   const cl=getCarsList();
+   ensureCarsHistLoaded((S.SEL!=='all'&&cl.includes(S.SEL))?[S.SEL]:cl);
+  }else if(S.TAB==='crews'&&!isSubAdm()){
+   ensureCarsHistLoaded(S.CARS_LIST);
+  }
+ }
+ function stop(){
+  offs.forEach(f=>{try{f()}catch(e){}});offs=[];
+  if(_attMonthOff){try{_attMonthOff()}catch(e){}_attMonthOff=null;_attMonthYm=''}
+  Object.keys(_carQtyOffs).forEach(k=>{try{_carQtyOffs[k]()}catch(e){}});_carQtyOffs={};
+  Object.keys(_carDocsOffs).forEach(k=>{try{_carDocsOffs[k]()}catch(e){}});_carDocsOffs={};
+  _carDocsModalCounts={};_carHistInFlight={};
+  Object.keys(_dmChOffs).forEach(k=>{try{_dmChOffs[k]()}catch(e){}});_dmChOffs={};
+  clearInterval(tick);tick=null;clearTimeout(_drawT);_drawT=null;
+ }
  function start(){
   stop();
   _lastUsersCrewSig='';
-  listen('users',v=>{
-   S.USERS=v||{};showErr('');
+  S.USERS={};S.ONLINE={};S.DMS={};S._admDmChInit={};S._admDmLegacyLoaded={};
+  S._carsHistAt={};S._carsHistLoading=false;S.ATT_LOADING=false;
+  if(!S.ATT||typeof S.ATT!=='object')S.ATT={};
+  const onUsersPatch=(uid,val,type)=>{
+   if(type==='rem'){delete S.USERS[uid]}
+   else{S.USERS[uid]=val||{};showErr('')}
    const cSig=calcUsersCrewSig(S.USERS);
    const crewChanged=cSig!==_lastUsersCrewSig;
    _lastUsersCrewSig=cSig;
+   if(type==='add'||type==='rem')syncDmSubs();
+   if(crewChanged)syncCarQtySubs();
    Adm.updOcrTabBdg();
    if(S.TAB==='online')scheduleDraw(250);
    else if(S.TAB==='map'){if(!isSubAdm())scheduleDraw(350)}
@@ -46,6 +280,11 @@
    else if(S.TAB==='totals'){if(crewChanged)scheduleDraw(200)}
    else if(S.TAB==='ver'){scheduleDraw(400)}
    if(crewChanged)refreshCrewsMgr();
+  };
+  listenMap('users',{
+   add:(k,v)=>onUsersPatch(k,v,'add'),
+   chg:(k,v)=>onUsersPatch(k,v,'chg'),
+   rem:k=>onUsersPatch(k,null,'rem')
   });
   {
    const offRef=db.ref('.info/serverTimeOffset');
@@ -55,19 +294,32 @@
    const connFn=connRef.on('value',s=>{if(typeof Adm.setLiveConn==='function')Adm.setLiveConn(!!s.val())},()=>{});
    offs.push(()=>connRef.off('value',connFn));
   }
-  listen('online',v=>{
-   S.ONLINE=v||{};
+  const onOnlinePatch=(uid,val,type)=>{
+   if(type==='rem')delete S.ONLINE[uid];
+   else S.ONLINE[uid]=val||{};
    if(S.TAB==='online')scheduleDraw(200);
    else if(S.TAB==='map'&&!isSubAdm())scheduleDraw(350);
+  };
+  listenMap('online',{
+   add:(k,v)=>onOnlinePatch(k,v,'add'),
+   chg:(k,v)=>onOnlinePatch(k,v,'chg'),
+   rem:k=>onOnlinePatch(k,null,'rem')
   });
-  listen('cars',v=>{S.CARS=v||{};scheduleDraw(120);refreshCrewsMgr()});
-  listen('labels',v=>{S.LABELS=v||{};syncCrewsFromLabels();scheduleDraw(120);refreshCrewsMgr()});
+  syncCarQtySubs();
+  listen('labels',v=>{
+   S.LABELS=v||{};
+   syncCrewsFromLabels();
+   syncCarQtySubs();
+   if(S.TAB==='totals')syncCarDocsSubs();
+   scheduleDraw(120);
+   refreshCrewsMgr();
+  });
   if(!isSubAdm()){
    listen('accounts',v=>{S.ACCOUNTS=v||{};scheduleDraw(120)});
   }else{
    S.ACCOUNTS={};
   }
-  listen('dm',Adm.onDmSnap);
+  syncDmSubs();
   listen('config/forceUpdate',v=>{S.FU=+v||0;if(S.TAB==='ver')scheduleDraw(120)});
   listen('config/ocrMap',v=>{S.OCR_MAP=v||{};Adm.updOcrTabBdg();if(S.TAB==='ocr')scheduleDraw(120)});
   listen('config/tariffs',v=>{
@@ -86,35 +338,33 @@
    if(window.EuroPush){
     EuroPush.init({role:isSubAdm()?'subadmin':'admin',uid:isSubAdm()?'dlv':'admin',db,auth});
    }
-   const roleRef=db.ref('roles/'+auth.currentUser.uid);
-   const roleFn=roleRef.on('value',s=>{
-    const rv=s.val();
-    const nextRole=(rv==='admin'||rv==='subadmin')?rv:null;
-    if(nextRole!==S.MY_ROLE){
-     const wasSub=isSubAdm();
-     S.MY_ROLE=nextRole;
-     const nowSub=isSubAdm();
-     if(wasSub!==nowSub){
-      showErr('');
-      if(g('who')&&auth.currentUser)g('who').innerHTML=(nowSub?'<span>Доставка</span> · ':'')+'<span data-no-i18n="1">'+esc(auth.currentUser.email||'')+'</span>';
-      if(window.EuroPush)EuroPush.init({role:nowSub?'subadmin':'admin',uid:nowSub?'dlv':'admin',db,auth});
-      start();draw();
-      if(nowSub&&!S._subLoginLogged){
-       S._subLoginLogged=true;
-       logSubAct('sys','login','Вход в админ-панель',devInfo(navigator.userAgent));
-      }
-     }
-    }
-   },()=>{});
-   offs.push(()=>roleRef.off('value',roleFn));
   }
   {
-   const attRef=db.ref('attendance');
-   const attFn=attRef.on('value',s=>{S.ATT=s.val()||{};S.ATT_ERR=false;if(S.TAB==='att')scheduleDraw(120);refreshCrewsMgr()},e=>{S.ATT_ERR=true;if(window._admPushErr)window._admPushErr('FB_DENIED','attendance: '+((e&&e.message)||e));if(S.TAB==='att')scheduleDraw(120)});
-   offs.push(()=>attRef.off('value',attFn));
+   const onAttErr=(path,e)=>{
+    S.ATT_ERR=true;
+    if(window._admPushErr)window._admPushErr('FB_DENIED',path+': '+((e&&e.message)||e));
+    if(S.TAB==='att')scheduleDraw(120);
+   };
+   const wRef=db.ref('attendance/workers');
+   const wFn=wRef.on('value',s=>{
+    if(!S.ATT||typeof S.ATT!=='object')S.ATT={};
+    S.ATT.workers=s.val()||{};S.ATT_ERR=false;
+    if(S.TAB==='att')scheduleDraw(120);
+    refreshCrewsMgr();
+   },e=>onAttErr('attendance/workers',e));
+   offs.push(()=>wRef.off('value',wFn));
+   const oRef=db.ref('attendance/crewOff');
+   const oFn=oRef.on('value',s=>{
+    if(!S.ATT||typeof S.ATT!=='object')S.ATT={};
+    S.ATT.crewOff=s.val()||{};S.ATT_ERR=false;
+    if(S.TAB==='att')scheduleDraw(120);
+    refreshCrewsMgr();
+   },e=>onAttErr('attendance/crewOff',e));
+   offs.push(()=>oRef.off('value',oFn));
   }
   if(!isSubAdm()){
-   const slRef=db.ref('subadminLog');
+   const slBase=db.ref('subadminLog');
+   const slRef=typeof slBase.limitToLast==='function'?slBase.limitToLast(305):slBase;
    const slFn=slRef.on('value',s=>{
     S.SUB_LOG_ERR=false;
     const obj=s.val()||{};
@@ -125,6 +375,7 @@
       _lastSlPrune=Date.now();
       const del={};all.slice(300).forEach(x=>{del[x.k]=null});
       db.ref('subadminLog').update(del).catch(()=>{});
+      if(all.length>=305&&S.SUB_LOG.length)pruneOlderByKey('subadminLog',S.SUB_LOG[S.SUB_LOG.length-1].k);
      }
     }else{
      S.SUB_LOG=all;
@@ -146,35 +397,66 @@
   }else{
    S.SUB_LOG=[];S.SUB_LOG_ERR=false;updSubLogBdg();
   }
-  listen('chat',v=>{
-   const obj=v||{};
-   const all=Object.keys(obj).map(k=>Object.assign({k:k},obj[k])).sort((a,b)=>(+a.t||0)-(+b.t||0));
-   let list=all;
-   if(all.length>50){
-    list=all.slice(-50);
-    if(!isSubAdm()&&Date.now()-_lastChatPrune>10000){
-     _lastChatPrune=Date.now();
-     const del={};all.slice(0,all.length-50).forEach(x=>{del[x.k]=null});
-     db.ref('chat').update(del).catch(()=>{});
+  {
+   const chatBase=db.ref('chat');
+   const chatRef=typeof chatBase.limitToLast==='function'?chatBase.limitToLast(55):chatBase;
+   const chatFn=chatRef.on('value',s=>{
+    const obj=s.val()||{};
+    const all=Object.keys(obj).map(k=>Object.assign({k:k},obj[k])).sort((a,b)=>(+a.t||0)-(+b.t||0));
+    let list=all;
+    if(all.length>50){
+     list=all.slice(-50);
+     if(!isSubAdm()&&Date.now()-_lastChatPrune>10000){
+      _lastChatPrune=Date.now();
+      const del={};all.slice(0,all.length-50).forEach(x=>{del[x.k]=null});
+      db.ref('chat').update(del).catch(()=>{});
+      if(all.length>=55&&list.length)pruneOlderByKey('chat',list[0].k);
+     }
     }
-   }
-   if(S._admChatInit){
-    const fresh=list.filter(m=>(+m.t||0)>S._admLastNotifT&&!m.adm);
-    if(fresh.length){
-     const lm=fresh[fresh.length-1];
-     S._admLastNotifT=+lm.t||Date.now();
-     localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT));
-     if(!S.CHAT_OPEN||document.hidden)Adm.admNotify((lm.name||'Водитель'),String(lm.txt||'').slice(0,140));
+    if(S._admChatInit){
+     const fresh=list.filter(m=>(+m.t||0)>S._admLastNotifT&&!m.adm);
+     if(fresh.length){
+      const lm=fresh[fresh.length-1];
+      S._admLastNotifT=+lm.t||Date.now();
+      localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT));
+      if(!S.CHAT_OPEN||document.hidden)Adm.admNotify((lm.name||'Водитель'),String(lm.txt||'').slice(0,140));
+     }
+    }else if(list.length){
+     const mx=Math.max.apply(null,list.map(m=>+m.t||0));
+     if(mx>S._admLastNotifT){S._admLastNotifT=mx;localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT))}
     }
-   }else if(list.length){
-    const mx=Math.max.apply(null,list.map(m=>+m.t||0));
-    if(mx>S._admLastNotifT){S._admLastNotifT=mx;localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT))}
-   }
-   S._admChatInit=true;S.CHAT=list;
-   if(S.CHAT_OPEN&&!document.hidden){Adm.markAdmChatSeen();Adm.renderAdmChat()}else Adm.updAdmChatBdg();
-  });
+    S._admChatInit=true;S.CHAT=list;
+    if(S.CHAT_OPEN&&!document.hidden){Adm.markAdmChatSeen();Adm.renderAdmChat()}else Adm.updAdmChatBdg();
+   },e=>denied(e,'chat'));
+   offs.push(()=>chatRef.off('value',chatFn));
+  }
   loadPub();
   tick=setInterval(()=>{if(document.hidden)return;if(S.TAB==='online'||S.TAB==='ver'||(S.TAB==='map'&&!isSubAdm()))draw()},15000);
+  if(auth.currentUser&&auth.currentUser.uid){
+   const roleRef=db.ref('roles/'+auth.currentUser.uid);
+   const roleFn=roleRef.on('value',s=>{
+    const rv=s.val();
+    const nextRole=(rv==='admin'||rv==='subadmin')?rv:null;
+    if(nextRole!==S.MY_ROLE){
+     const wasSub=isSubAdm();
+     S.MY_ROLE=nextRole;
+     const nowSub=isSubAdm();
+     if(wasSub!==nowSub){
+      showErr('');
+      S.DM_UID=null;S.CHAT_OPEN=false;
+      document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv'||o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
+      if(g('who')&&auth.currentUser)g('who').innerHTML=(nowSub?'<span>Доставка</span> · ':'')+'<span data-no-i18n="1">'+esc(auth.currentUser.email||'')+'</span>';
+      if(window.EuroPush)EuroPush.init({role:nowSub?'subadmin':'admin',uid:nowSub?'dlv':'admin',db,auth});
+      start();draw();
+      if(nowSub&&!S._subLoginLogged){
+       S._subLoginLogged=true;
+       logSubAct('sys','login','Вход в админ-панель',devInfo(navigator.userAgent));
+      }
+     }
+    }
+   },()=>{});
+   offs.push(()=>roleRef.off('value',roleFn));
+  }
  }
  async function loadPub(){
   try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});S.PUB=(await r.json()).v||''}catch(e){S.PUB=null}
@@ -331,6 +613,7 @@
   if(diagTab)diagTab.hidden=false;
   if(admAttBtn){admAttBtn.hidden=true;}
   if(sub&&S.SEL==='ADMIN')S.SEL='all';
+  if(auth.currentUser&&!auth.currentUser.isAnonymous&&!g('panel').hidden)syncTabSubscriptions();
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',!!b.dataset.tab&&b.dataset.tab===S.TAB));
   const st=window.scrollY;
   const keepAttScroll=S.TAB==='att'&&!!g('attWrap');
@@ -639,6 +922,8 @@ function openSelectModal(){
       await db.ref('cars/'+newCode).set(oldSnap);
       await db.ref('cars/'+oldCode).remove();
      }
+     if(S._carsHistAt){delete S._carsHistAt[oldCode];delete S._carsHistAt[newCode]}
+     if(S.CARS){delete S.CARS[oldCode];if(oldSnap)S.CARS[newCode]=oldSnap}
      const wObj=(S.ATT&&S.ATT.workers)||{};
      const wOps=[];
      Object.keys(wObj).forEach(wid=>{
@@ -683,10 +968,14 @@ function openSelectModal(){
   };
   requestAnimationFrame(()=>{ov.classList.add('show');if(!isEdit)codeInp.focus()});
  }
+ let _delCrewBusy=false;
  async function deleteCrew(carCode){
-  if(isSubAdm())return;
+  if(isSubAdm()||_delCrewBusy)return;
   const code=String(carCode||'').trim().toUpperCase();
   if(!code||!S.CARS_LIST.includes(code))return;
+  _delCrewBusy=true;
+  try{
+  await ensureCarsHistLoaded([code]);
   const drvIds=devs().filter(d=>String(d.u.car||'').toUpperCase()===code).map(d=>d.id);
   const wObj=(S.ATT&&S.ATT.workers)||{};
   const manIds=Object.keys(wObj).filter(wid=>wObj[wid]&&String(wObj[wid].car||'').toUpperCase()===code);
@@ -716,10 +1005,13 @@ function openSelectModal(){
    ops.push(db.ref('attendance/crewOff/'+code).remove().catch(()=>{}));
    ops.push(db.ref('cars/'+code).remove().catch(()=>{}));
    await Promise.all(ops);
+   if(S._carsHistAt)delete S._carsHistAt[code];
+   if(S.CARS)delete S.CARS[code];
    if(S.SEL===code)S.SEL='all';
    if(S.ONL_CAR===code)S.ONL_CAR='all';
    toast('Экипаж '+code+' удалён');
   }catch(err){toast('Ошибка удаления',true)}
+  }finally{_delCrewBusy=false}
  }
  // ===== Действия =====
  async function force(){
@@ -803,15 +1095,15 @@ function openSelectModal(){
    if(mObj)exportCrewMonthCsv(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum);
    else toast('Нет данных за этот месяц',true);
   }
-  else if(a==='ocr-ok'){e.stopPropagation();const uid=b.dataset.uid,k=b.dataset.k,cd=b.dataset.code;if(!uid||!k||!cd)return;try{const rawP=S.USERS[uid]&&S.USERS[uid].ocrPending&&S.USERS[uid].ocrPending[k];const fixedRaw=rawP&&rawP.raw&&typeof window.ocrFixName==='function'?window.ocrFixName(rawP.raw):(typeof window.ocrFixName==='function'?window.ocrFixName(k):k);const mapK=Adm.admFbKey(fixedRaw)||k;await db.ref('config/ocrMap/'+mapK).set(cd);const pendDels=[];Object.keys(S.USERS).forEach(u=>{const op=S.USERS[u]&&S.USERS[u].ocrPending;if(!op)return;if(op[k])pendDels.push(db.ref('users/'+u+'/ocrPending/'+k).remove());if(mapK!==k&&op[mapK])pendDels.push(db.ref('users/'+u+'/ocrPending/'+mapK).remove());});if(!pendDels.length)pendDels.push(db.ref('users/'+uid+'/ocrPending/'+k).remove());await Promise.all(pendDels);const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):uid;logSubAct('ocr','ocr_ok','Одобрена заявка OCR',mapK+' → '+(OCR_CAT_NAMES[cd]||cd)+' (от '+who+')',{target:mapK});toast('Правило добавлено для всех');if(!isSubAdm()){const plan=Adm.findAffectedDocsByRule(mapK,cd);if(plan.length)Adm.openRecalcModal(plan,'Найдены накладные с этим товаром')}}catch(err){toast('Ошибка сохранения',true)}}
-  else if(a==='ocr-recalc'){e.stopPropagation();if(isSubAdm())return;const plan=Adm.findAffectedDocsByAllRules();if(!plan.length)toast('Все накладные уже актуальны');else Adm.openRecalcModal(plan,'Сверка накладных со словарём OCR и правилами кода')}
+  else if(a==='ocr-ok'){e.stopPropagation();const uid=b.dataset.uid,k=b.dataset.k,cd=b.dataset.code;if(!uid||!k||!cd)return;try{const rawP=S.USERS[uid]&&S.USERS[uid].ocrPending&&S.USERS[uid].ocrPending[k];const fixedRaw=rawP&&rawP.raw&&typeof window.ocrFixName==='function'?window.ocrFixName(rawP.raw):(typeof window.ocrFixName==='function'?window.ocrFixName(k):k);const mapK=Adm.admFbKey(fixedRaw)||k;await db.ref('config/ocrMap/'+mapK).set(cd);const pendDels=[];Object.keys(S.USERS).forEach(u=>{const op=S.USERS[u]&&S.USERS[u].ocrPending;if(!op)return;if(op[k])pendDels.push(db.ref('users/'+u+'/ocrPending/'+k).remove());if(mapK!==k&&op[mapK])pendDels.push(db.ref('users/'+u+'/ocrPending/'+mapK).remove());});if(!pendDels.length)pendDels.push(db.ref('users/'+uid+'/ocrPending/'+k).remove());await Promise.all(pendDels);const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):uid;logSubAct('ocr','ocr_ok','Одобрена заявка OCR',mapK+' → '+(OCR_CAT_NAMES[cd]||cd)+' (от '+who+')',{target:mapK});toast('Правило добавлено для всех');if(!isSubAdm()){await ensureCarsDocsLoaded();const plan=Adm.findAffectedDocsByRule(mapK,cd);if(plan.length)Adm.openRecalcModal(plan,'Найдены накладные с этим товаром')}}catch(err){toast('Ошибка сохранения',true)}}
+  else if(a==='ocr-recalc'){e.stopPropagation();if(isSubAdm())return;await ensureCarsDocsLoaded();const plan=Adm.findAffectedDocsByAllRules();if(!plan.length)toast('Все накладные уже актуальны');else Adm.openRecalcModal(plan,'Сверка накладных со словарём OCR и правилами кода')}
   else if(a==='ocr-add'){e.stopPropagation();Adm.openOcrRuleModal('','',true)}
   else if(a==='ocr-edit'){e.stopPropagation();const k=b.dataset.k;if(k)Adm.openOcrRuleModal(k,S.OCR_MAP[k]||'',false)}
   else if(a==='ocr-del'){e.stopPropagation();const k=b.dataset.k;if(!k)return;if(!(await ask('Удалить правило «'+k+'» из общего словаря?',{title:'Удаление правила',okText:'Удалить',danger:true})))return;try{await db.ref('config/ocrMap/'+k).remove();logSubAct('ocr','ocr_del','Удалено правило OCR',k,{target:k,danger:true});toast('Правило удалено')}catch(err){toast('Ошибка удаления',true)}}
   else if(a==='ocr-no'){e.stopPropagation();const uid=b.dataset.uid,k=b.dataset.k;if(!uid||!k)return;try{await db.ref('users/'+uid+'/ocrPending/'+k).remove();const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):uid;logSubAct('ocr','ocr_no','Отклонена заявка OCR',k+' (от '+who+')',{target:k,danger:true});toast('Запрос отклонён')}catch(err){toast('Ошибка удаления',true)}}
   else if(a==='onlcar'){S.ONL_CAR=b.dataset.c||'all';drawOnline()}
   else if(a==='open-onl-flt'){openOnlCrewModal()}
-  else if(a==='del-car-hist'){e.stopPropagation();if(isSubAdm())return;const car=b.dataset.car,hk=b.dataset.hk,rec=S.CARS[car]&&S.CARS[car].hist&&S.CARS[car].hist[hk];if(!car||!hk)return;if(!await ask('Удалить сохранённый итог за «'+monthName(rec&&rec.m||hk)+'» у экипажа '+car+'?',{title:'Удаление итога',okText:'Удалить',danger:true}))return;try{await db.ref('cars/'+car+'/hist/'+hk).remove();toast('Итог удалён')}catch(err){toast('Ошибка удаления',true)}}
+  else if(a==='del-car-hist'){e.stopPropagation();if(isSubAdm())return;const car=b.dataset.car,hk=b.dataset.hk,rec=S.CARS[car]&&S.CARS[car].hist&&S.CARS[car].hist[hk];if(!car||!hk)return;if(!await ask('Удалить сохранённый итог за «'+monthName(rec&&rec.m||hk)+'» у экипажа '+car+'?',{title:'Удаление итога',okText:'Удалить',danger:true}))return;try{await db.ref('cars/'+car+'/hist/'+hk).remove();if(S.CARS[car]&&S.CARS[car].hist)delete S.CARS[car].hist[hk];draw();toast('Итог удалён')}catch(err){toast('Ошибка удаления',true)}}
   else if(a==='csv-single-cur'){e.stopPropagation();const car=b.dataset.car||S.SEL,c=Adm.parseCar(car);exportCarDetailCsv(car,'Текущий_месяц',c.rows,c.qty,c.sum)}
   else if(a==='mapfilter'){S.MAP_ONLY_ONLINE=!S.MAP_ONLY_ONLINE;S._didFit=false;Adm.drawMap()}
   else if(a==='mapsat'){S.ADM_SAT=!S.ADM_SAT;try{localStorage.setItem('ADM_MAP_SAT',S.ADM_SAT?'1':'0')}catch(e){}if(S._applyAdmSat)S._applyAdmSat(S.ADM_SAT);const sb=g('admSatBtn');if(sb){sb.classList.toggle('on',S.ADM_SAT);sb.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span>'+(S.ADM_SAT?'Спутник':'Схема')+'</span>'}}
@@ -821,9 +1113,9 @@ function openSelectModal(){
   else if(a==='submap-hdel'){e.stopPropagation();const idx=+b.dataset.idx;if(idx>=0&&idx<S._subHist.length){const rem=S._subHist.splice(idx,1)[0];if(S._subCurPt&&rem&&S._subCurPt.name===rem.name&&typeof window._subClearPt==='function')window._subClearPt();if(typeof window._subRenderHist==='function')window._subRenderHist()}}
   else if(a==='submap-hist'){const it=S._subHist[+b.dataset.idx];if(it&&typeof window._subShowPt==='function')window._subShowPt(it,false)}
   else if(a==='focus'){const mk=S._markers[b.dataset.id];if(mk&&S._map){S._map.easeTo({center:mk.getLngLat(),zoom:16,duration:400});const p=mk.getPopup();if(p&&!p.isOpen())mk.togglePopup()}}
-  else if(a==='att-prev'){S.ATT_YM=Adm.attShiftYm(S.ATT_YM,-1);S.ATT_SCROLLED_YM='';Adm.drawAtt()}
-  else if(a==='att-next'){S.ATT_YM=Adm.attShiftYm(S.ATT_YM,1);S.ATT_SCROLLED_YM='';Adm.drawAtt()}
-  else if(a==='att-today'){S.ATT_YM=Adm.attCurYm();S.ATT_SCROLLED_YM='';Adm.drawAtt()}
+  else if(a==='att-prev'){S.ATT_YM=Adm.attShiftYm(S.ATT_YM,-1);S.ATT_SCROLLED_YM='';syncAttMonthSub();Adm.drawAtt()}
+  else if(a==='att-next'){S.ATT_YM=Adm.attShiftYm(S.ATT_YM,1);S.ATT_SCROLLED_YM='';syncAttMonthSub();Adm.drawAtt()}
+  else if(a==='att-today'){S.ATT_YM=Adm.attCurYm();S.ATT_SCROLLED_YM='';syncAttMonthSub();Adm.drawAtt()}
   else if(a==='att-add'){Adm.attAddWorker(b.dataset.car)}
   else if(a==='att-off'){e.stopPropagation();Adm.openCrewOffModal(b.dataset.car)}
   else if(a==='att-tog'){Adm.attToggle(b.dataset.w,+b.dataset.d)}
@@ -879,7 +1171,7 @@ function openSelectModal(){
   }else{
    stop();
    if(S._map)Adm.destroyMap();
-   S.USERS={};S.ONLINE={};S.LABELS={};syncCrewsFromLabels();S.ACCOUNTS={};S.ATT={};S.ATT_ERR=false;S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S._subLoginLogged=false;updSubLogBdg();S.CARS={};S.OCR_MAP={};S.TARIFFS={};S.MY_ROLE=null;if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();S.TAB='online';S.CHAT=[];S.DMS={};S.DM_UID=null;S.CHAT_OPEN=false;S._admChatInit=false;S._admDmInit=false;S.SEL='all';
+   S.USERS={};S.ONLINE={};S.LABELS={};syncCrewsFromLabels();S.ACCOUNTS={};S.ATT={};S.ATT_ERR=false;S.ATT_LOADING=false;S._carsHistAt={};S._carsHistLoading=false;S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S._subLoginLogged=false;updSubLogBdg();S.CARS={};S.OCR_MAP={};S.TARIFFS={};S.MY_ROLE=null;if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();S.TAB='online';S.CHAT=[];S.DMS={};S.DM_UID=null;S.CHAT_OPEN=false;S._admChatInit=false;S._admDmInit=false;S._admDmChInit={};S._admDmLegacyLoaded={};S.SEL='all';
    document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv'||o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
    g('panel').hidden=true;g('login').hidden=false;
   }
@@ -893,7 +1185,8 @@ function openSelectModal(){
  });
 
  Object.assign(Adm, {
-  draw, scheduleDraw, drawOnline, drawVer, drawCrews, refreshCrewsMgr, openCrewsManagerModal, loadPub
+  draw, scheduleDraw, drawOnline, drawVer, drawCrews, refreshCrewsMgr, openCrewsManagerModal, loadPub,
+  ensureCarsDocsLoaded, ensureCarsHistLoaded, watchCarDocs, syncAttMonthSub, syncDmSubs, syncTabSubscriptions, pruneOlderByKey
  });
 })(window.Adm);
 

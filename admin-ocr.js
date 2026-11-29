@@ -193,6 +193,7 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
     toast('Правило успешно сохранено');
     if (typeof drawOcr === 'function') drawOcr();
     if (!isSubAdm()) {
+     if (typeof Adm.ensureCarsDocsLoaded === 'function') await Adm.ensureCarsDocsLoaded();
      const plan = Adm.findAffectedDocsByRule(cleanKey, selectedCd);
      if (plan.length) Adm.openRecalcModal(plan, 'Найдены накладные с этим товаром');
     }

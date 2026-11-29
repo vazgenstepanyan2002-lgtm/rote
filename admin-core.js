@@ -60,8 +60,9 @@
   USERS: {}, ONLINE: {}, SRV_OFF: 0, LABELS: {}, ACCOUNTS: {}, CARS: {}, OCR_MAP: {}, OCR_Q: '', TARIFFS: {}, MY_ROLE: null,
   CHAT: [], CHAT_OPEN: false, DMS: {}, DM_UID: null, DM_TAB: 'adm',
   FU: 0, PUB: undefined, TAB: 'online', SEL: 'all', ONL_CAR: 'all', ONL_Q: '',
-  ATT: {}, ATT_ERR: false, ATT_SCROLLED_YM: '',
+  ATT: {}, ATT_ERR: false, ATT_LOADING: false, ATT_SCROLLED_YM: '',
   ATT_YM: (() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); })(),
+  _carsHistAt: {}, _carsHistLoading: false,
   SUB_LOG: [], SUB_LOG_ERR: false, SUB_LOG_OPEN: false, SUB_LOG_CAT: 'all', SUB_LOG_Q: '', SUB_LOG_PREV_SEEN: 0, _subLoginLogged: false,
   OPEN: {},
   _lfProm: null, _map: null, _markers: {}, _baseMk: null, _didFit: false, MAP_ONLY_ONLINE: true, _applyAdmSat: null,
@@ -70,6 +71,8 @@
   _admChatInit: false,
   _admLastNotifT: +(localStorage.getItem('ADM_CHAT_NOTIF_T') || 0),
   _admDmInit: false,
+  _admDmChInit: {},
+  _admDmLegacyLoaded: {},
   _admDmSeenAdm: (() => { try { return JSON.parse(localStorage.getItem('ADM_DM_SEEN_ADM') || '{}'); } catch (e) { return {}; } })(),
   _admDmNotif: (() => { try { return JSON.parse(localStorage.getItem('ADM_DM_NOTIF') || '{}'); } catch (e) { return {}; } })()
  };

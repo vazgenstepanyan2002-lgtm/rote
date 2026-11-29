@@ -100,6 +100,7 @@
 
   // Точечное обновление без пересоздания DOM (ноль дёрганий и сбросов скролла)
   if(!S.ATT_ERR&&exWrap&&exWrap.dataset.sk===structKey){
+   const lb=g('attLoadBar');if(lb)lb.hidden=!S.ATT_LOADING;
    const s1=g('attStatCnt'),s2=g('attStatTot'),s3=g('attStatTd');
    if(s1&&s1.textContent!==String(allMembers.length))s1.textContent=String(allMembers.length);
    if(s2&&s2.textContent!==String(totalAbs))s2.textContent=String(totalAbs);
@@ -179,6 +180,7 @@
 
   // Если изменился только состав рабочих в том же месяце — обновляем только tbody/tfoot без сброса скролла
   if(!S.ATT_ERR&&exWrap&&exWrap.dataset.ym===S.ATT_YM&&g('attBody')&&g('attFoot')){
+   const lb=g('attLoadBar');if(lb)lb.hidden=!S.ATT_LOADING;
    const s1=g('attStatCnt'),s2=g('attStatTot'),s3=g('attStatTd');
    if(s1)s1.textContent=String(allMembers.length);
    if(s2)s2.textContent=String(totalAbs);
@@ -215,6 +217,8 @@
    g('view').innerHTML=h;
    return;
   }
+
+  h+='<div id="attLoadBar" class="mut" style="text-align:center;padding:4px 0 8px"'+(S.ATT_LOADING?'':' hidden')+'>Загрузка табеля...</div>';
 
   let thead='<tr><th class="att-nm-col">Экипаж / Сотрудник</th>';
   for(let d=1;d<=daysInMonth;d++){

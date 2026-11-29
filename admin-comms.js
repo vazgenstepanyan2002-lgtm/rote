@@ -95,26 +95,80 @@
   setB('admDmTabAdmBdg', uAdm);
   setB('admDmTabDlvBdg', uDlv);
  }
+ const _lastDmPrune={};
+ function parseDmChannelRaw(data){
+  if(!data||typeof data!=='object')return[];
+  return Object.keys(data)
+   .filter(k=>k!=='adm'&&k!=='dlv'&&data[k]&&typeof data[k]==='object'&&('txt' in data[k]||'t' in data[k]))
+   .map(k=>Object.assign({k:k},data[k]))
+   .sort((a,b)=>(+a.t||0)-(+b.t||0));
+ }
+ function parseDmChannel(data){return parseDmChannelRaw(data).slice(-50)}
+ function onDmChannelSnap(uid,ch,v){
+  if(!uid||(ch!=='adm'&&ch!=='dlv'))return;
+  if(isSubAdm()&&ch!=='dlv')return;
+  const all=parseDmChannelRaw(v);
+  const msgs=all.slice(-50);
+  if(!isSubAdm()&&all.length>50){
+   const pKey=uid+':'+ch,now=Date.now();
+   if(now-(_lastDmPrune[pKey]||0)>10000){
+    _lastDmPrune[pKey]=now;
+    const del={};all.slice(0,all.length-50).forEach(x=>{del[x.k]=null});
+    const chPath='dm/'+uid+'/'+ch;
+    db.ref(chPath).update(del).catch(()=>{});
+    if(all.length>=55&&msgs.length&&typeof Adm.pruneOlderByKey==='function')Adm.pruneOlderByKey(chPath,msgs[0].k);
+   }
+  }
+  if(!S.DMS[uid]||typeof S.DMS[uid]!=='object')S.DMS[uid]={adm:[],dlv:[]};
+  let finalMsgs=msgs;
+  if(ch==='adm'&&!isSubAdm()&&S._admDmLegacyLoaded&&Array.isArray(S._admDmLegacyLoaded[uid])&&S._admDmLegacyLoaded[uid].length){
+   const byKey={};
+   S._admDmLegacyLoaded[uid].forEach(m=>{byKey[m.k]=m});
+   msgs.forEach(m=>{byKey[m.k]=m});
+   finalMsgs=Object.keys(byKey).map(k=>byKey[k]).sort((a,b)=>(+a.t||0)-(+b.t||0)).slice(-50);
+  }
+  S.DMS[uid][ch]=finalMsgs;
+  if(!S._admDmChInit)S._admDmChInit={};
+  const initKey=uid+':'+ch;
+  if(S._admDmChInit[initKey]){
+   const prevN=+(S._admDmNotif[uid]||0);
+   const fresh=msgs.filter(m=>(+m.t||0)>prevN&&!m.adm);
+   if(fresh.length){
+    const lm=fresh[fresh.length-1];
+    S._admDmNotif[uid]=+lm.t||Date.now();
+    try{localStorage.setItem('ADM_DM_NOTIF',JSON.stringify(S._admDmNotif))}catch(e){}
+    if(S.DM_UID!==uid||document.hidden){
+     const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):(lm.name||trAdm('Водитель'));
+     admNotify(who,String(lm.txt||'').slice(0,140),{tag:'eurobaza-dm-'+uid,action:'OPEN_DM',uid:uid});
+    }
+   }
+  }else if(msgs.length){
+   const mx=Math.max.apply(null,msgs.map(m=>+m.t||0));
+   if(mx>(+(S._admDmNotif[uid]||0))){S._admDmNotif[uid]=mx;try{localStorage.setItem('ADM_DM_NOTIF',JSON.stringify(S._admDmNotif))}catch(e){}}
+  }
+  S._admDmChInit[initKey]=true;
+  if(S.DM_UID===uid){
+   if(!document.hidden)markAdmDmSeen(S.DM_UID,S.DM_TAB);
+   updAdmDmTabBadges();
+   renderAdmDm();
+  }
+  if(S.TAB==='online'){
+   if(typeof Adm.scheduleDraw==='function')Adm.scheduleDraw(120);
+   else if(typeof Adm.drawOnline==='function')Adm.drawOnline();
+  }
+ }
  function onDmSnap(v){
   const raw=v||{},next={};
   Object.keys(raw).forEach(uid=>{
    const obj=raw[uid]||{};
-   const parseCh=data=>{
-    if(!data||typeof data!=='object')return[];
-    const all=Object.keys(data)
-     .filter(k=>k!=='adm'&&k!=='dlv'&&data[k]&&typeof data[k]==='object'&&('txt' in data[k]||'t' in data[k]))
-     .map(k=>Object.assign({k:k},data[k]))
-     .sort((a,b)=>(+a.t||0)-(+b.t||0));
-    return all.slice(-50);
-   };
    let admMsgs=[],dlvMsgs=[];
    if(obj.dlv&&typeof obj.dlv==='object'){
-    dlvMsgs=parseCh(obj.dlv);
-    admMsgs=obj.adm&&typeof obj.adm==='object'?parseCh(obj.adm):parseCh(obj);
+    dlvMsgs=parseDmChannel(obj.dlv);
+    admMsgs=obj.adm&&typeof obj.adm==='object'?parseDmChannel(obj.adm):parseDmChannel(obj);
    }else if(obj.adm&&typeof obj.adm==='object'){
-    admMsgs=parseCh(obj.adm);
+    admMsgs=parseDmChannel(obj.adm);
    }else{
-    admMsgs=parseCh(obj);
+    admMsgs=parseDmChannel(obj);
    }
    next[uid]={adm:admMsgs,dlv:dlvMsgs};
    const relevant=isSubAdm()?dlvMsgs:[...admMsgs,...dlvMsgs];
@@ -205,8 +259,15 @@
     }
     logSubAct('chat','chat_msg','Сообщение в общий чат',txt.slice(0,140));
     if(!isSubAdm()){
-     const s=await cref.once('value'),av=s.val()||{},ks=Object.keys(av).sort((a,b)=>(+av[a].t||0)-(+av[b].t||0));
-     if(ks.length>50)ks.slice(0,ks.length-50).forEach(k=>cref.child(k).remove().catch(()=>{}));
+     try{
+      const q=typeof cref.limitToLast==='function'?cref.limitToLast(55):cref;
+      const s=await q.once('value'),av=s.val()||{},ks=Object.keys(av).filter(k=>av[k]&&typeof av[k]==='object').sort((a,b)=>(+(av[a]&&av[a].t)||0)-(+(av[b]&&av[b].t)||0));
+      if(ks.length>50){
+       const del={};ks.slice(0,ks.length-50).forEach(k=>{del[k]=null});
+       cref.update(del).catch(()=>{});
+       if(ks.length>=55&&typeof Adm.pruneOlderByKey==='function')Adm.pruneOlderByKey('chat',ks[ks.length-50]);
+      }
+     }catch(pe){}
     }
    }catch(e){inp.value=txt;toast('Не удалось отправить',true)}
    snd.disabled=false;inp.blur();
@@ -241,6 +302,31 @@
   reqAdmNotify();
   const old=g('admDmOv');if(old){if(typeof old._close==='function')old._close();else old.remove()}
   S.DM_UID=uid;
+  if(typeof Adm.syncDmSubs==='function')Adm.syncDmSubs();
+  if(!isSubAdm()){
+   if(!S._admDmLegacyLoaded)S._admDmLegacyLoaded={};
+   if(!S._admDmLegacyLoaded[uid]){
+    S._admDmLegacyLoaded[uid]=[];
+    const baseRef=db.ref('dm/'+uid);
+    const lq=typeof baseRef.limitToLast==='function'?baseRef.limitToLast(50):baseRef;
+    lq.once('value').then(snap=>{
+     const val=snap.val();
+     if(!val||typeof val!=='object')return;
+     const legacy=parseDmChannel(val);
+     S._admDmLegacyLoaded[uid]=legacy;
+     if(!legacy.length)return;
+     const cur=(S.DMS[uid]&&S.DMS[uid].adm)||[];
+     const byKey={};
+     legacy.forEach(m=>{byKey[m.k]=m});
+     cur.forEach(m=>{byKey[m.k]=m});
+     const merged=Object.keys(byKey).map(k=>byKey[k]).sort((a,b)=>(+a.t||0)-(+b.t||0)).slice(-50);
+     if(!S.DMS[uid])S.DMS[uid]={adm:[],dlv:[]};
+     S.DMS[uid].adm=merged;
+     if(S.DM_UID===uid){updAdmDmTabBadges();renderAdmDm()}
+     if(S.TAB==='online'&&typeof Adm.scheduleDraw==='function')Adm.scheduleDraw(120);
+    }).catch(()=>{});
+   }
+  }
   if(isSubAdm()){
    S.DM_TAB='dlv';
   } else {
@@ -265,7 +351,7 @@
   document.body.appendChild(ov);
   updAdmDmTabBadges();
   let closed=false;
-  const close=()=>{if(closed)return;closed=true;if(S.DM_UID===uid)S.DM_UID=null;ov.classList.remove('show');document.removeEventListener('keydown',onK);setTimeout(()=>ov.remove(),180)};
+  const close=()=>{if(closed)return;closed=true;if(S.DM_UID===uid){S.DM_UID=null;if(typeof Adm.syncDmSubs==='function')Adm.syncDmSubs();}ov.classList.remove('show');document.removeEventListener('keydown',onK);setTimeout(()=>ov.remove(),180)};
   ov._close=close;
   const onK=e=>{if(e.key==='Escape'&&(!g('cOv')||g('cOv').hidden)){e.preventDefault();close()}};
   g('admDmX').onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
@@ -305,6 +391,7 @@
        const patch={adm:null};
        Object.keys(val).forEach(k=>{if(k!=='dlv'&&k!=='adm')patch[k]=null});
        await db.ref('dm/'+uid).update(patch);
+       if(S._admDmLegacyLoaded)S._admDmLegacyLoaded[uid]=[];
       }
       toast('Переписка очищена');
      }catch(err){toast('Ошибка',true)}
@@ -321,6 +408,13 @@
     }else{
      db.ref('dm/'+uid+'/adm/'+dk).remove().catch(()=>{});
      if(dk!=='dlv'&&dk!=='adm')db.ref('dm/'+uid+'/'+dk).remove().catch(()=>{});
+     if(S._admDmLegacyLoaded&&Array.isArray(S._admDmLegacyLoaded[uid])){
+      S._admDmLegacyLoaded[uid]=S._admDmLegacyLoaded[uid].filter(m=>m.k!==dk);
+      if(S.DMS[uid]&&Array.isArray(S.DMS[uid].adm)){
+       S.DMS[uid].adm=S.DMS[uid].adm.filter(m=>m.k!==dk);
+       renderAdmDm();
+      }
+     }
     }
    }
   };
@@ -355,8 +449,15 @@
     }
     logSubAct('chat','dm_msg','Личное сообщение водителю',who+': '+txt.slice(0,140),{car:hdCar,target:who});
     if(!isSubAdm()){
-     const s=await dref.once('value'),av=s.val()||{},ks=Object.keys(av).sort((a,b)=>(+av[a].t||0)-(+av[b].t||0));
-     if(ks.length>50)ks.slice(0,ks.length-50).forEach(k=>dref.child(k).remove().catch(()=>{}));
+     try{
+      const q=typeof dref.limitToLast==='function'?dref.limitToLast(55):dref;
+      const s=await q.once('value'),av=s.val()||{},ks=Object.keys(av).filter(k=>av[k]&&typeof av[k]==='object').sort((a,b)=>(+(av[a]&&av[a].t)||0)-(+(av[b]&&av[b].t)||0));
+      if(ks.length>50){
+       const del={};ks.slice(0,ks.length-50).forEach(k=>{del[k]=null});
+       dref.update(del).catch(()=>{});
+       if(ks.length>=55&&typeof Adm.pruneOlderByKey==='function')Adm.pruneOlderByKey(chPath,ks[ks.length-50]);
+      }
+     }catch(pe){}
     }
    }catch(e){inp.value=txt;toast('Не удалось отправить',true)}
    snd.disabled=false;inp.blur();
@@ -739,7 +840,7 @@
  if(g('admChatBtn'))g('admChatBtn').onclick=openAdmChat;
 
  Object.assign(Adm, {
-  admNotify, dmUnread, markAdmDmSeen, updAdmDmTabBadges, onDmSnap,
+  admNotify, dmUnread, markAdmDmSeen, updAdmDmTabBadges, onDmSnap, onDmChannelSnap,
   updAdmChatBdg, markAdmChatSeen, renderAdmChat, openAdmChat, openAdmDm,
   renderSubLog, drawSubLog, openSubLogModal, openPushMgrModal, openAdmMenu
  });

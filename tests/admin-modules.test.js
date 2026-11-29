@@ -53,22 +53,59 @@ function createMockEnv(sharedLsData) {
 
   let authCb = null;
   const listenedPaths = [];
+  const activeListeners = [];
+  const onceCalls = [];
+  const onceData = {};
   const authObj = {
     currentUser: null,
     onAuthStateChanged(cb) { authCb = cb; return () => {}; },
     signOut() { authObj.currentUser = null; if (authCb) authCb(null); return Promise.resolve(); }
   };
+  const makeQuery = (p, meta = {}) => {
+    const q = {
+      _path: p,
+      _meta: meta,
+      limitToLast(n) { return makeQuery(p, Object.assign({}, meta, { limitToLast: n })); },
+      limitToFirst(n) { return makeQuery(p, Object.assign({}, meta, { limitToFirst: n })); },
+      orderByKey() { return makeQuery(p, Object.assign({}, meta, { orderByKey: true })); },
+      endAt(k) { return makeQuery(p, Object.assign({}, meta, { endAt: k })); },
+      on(ev, cb, errCb) {
+        listenedPaths.push(p);
+        activeListeners.push({ path: p, ev, cb, errCb, meta: Object.assign({}, meta) });
+        return cb;
+      },
+      off(ev, cb) {
+        for (let i = activeListeners.length - 1; i >= 0; i--) {
+          const it = activeListeners[i];
+          if (it.path === p && (!ev || it.ev === ev) && (!cb || it.cb === cb)) {
+            activeListeners.splice(i, 1);
+          }
+        }
+      },
+      once() {
+        onceCalls.push(Object.assign({ path: p }, meta));
+        const v = Object.prototype.hasOwnProperty.call(onceData, p) ? onceData[p] : {};
+        return Promise.resolve({ val: () => v });
+      },
+      set() { return Promise.resolve(); },
+      update() { return Promise.resolve(); },
+      remove() { return Promise.resolve(); },
+      push() { return Promise.resolve(); },
+      child(c) { return makeQuery(p + '/' + c); }
+    };
+    return q;
+  };
   const dbObj = {
-    ref(p) {
-      return {
-        on(ev, cb) { listenedPaths.push(p); return cb; },
-        off() {},
-        once() { return Promise.resolve({ val: () => ({}) }); },
-        set() { return Promise.resolve(); },
-        update() { return Promise.resolve(); },
-        remove() { return Promise.resolve(); },
-        push() { return Promise.resolve(); }
-      };
+    ref(p) { return makeQuery(p); }
+  };
+  const emit = (p, ev, keyOrVal, val) => {
+    const list = activeListeners.filter(it => it.path === p && it.ev === ev);
+    for (const it of list) {
+      if (ev === 'value') {
+        it.cb({ key: null, val: () => keyOrVal });
+      } else {
+        it.cb({ key: keyOrVal, val: () => val });
+      }
     }
   };
   const lsData = sharedLsData || {};
@@ -127,7 +164,10 @@ function createMockEnv(sharedLsData) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, dep), 'utf8'), sandbox, { filename: dep });
   }
 
-  return { sandbox, els, authObj, listenedPaths, lsData, triggerAuth: u => { authObj.currentUser = u; if (authCb) authCb(u); } };
+  return {
+    sandbox, els, authObj, listenedPaths, activeListeners, onceCalls, onceData, emit, lsData,
+    triggerAuth: u => { authObj.currentUser = u; if (authCb) authCb(u); }
+  };
 }
 
 test('admin-*.js: все 7 модулей загружаются без ошибок и экспортируют полный API Adm', () => {
@@ -147,9 +187,10 @@ test('admin-*.js: все 7 модулей загружаются без ошиб
     // att
     'attCurYm', 'attShiftYm', 'drawAtt', 'attAddWorker', 'attToggle', 'attMergeManualToApp', 'openAttWorkerModal', 'openCrewOffModal', 'attExportCsv', 'attCopyReport',
     // comms
-    'admNotify', 'dmUnread', 'markAdmDmSeen', 'updAdmDmTabBadges', 'onDmSnap', 'updAdmChatBdg', 'markAdmChatSeen', 'renderAdmChat', 'openAdmChat', 'openAdmDm', 'renderSubLog', 'drawSubLog', 'openSubLogModal', 'openPushMgrModal', 'drawDiag', 'openAdmMenu',
+    'admNotify', 'dmUnread', 'markAdmDmSeen', 'updAdmDmTabBadges', 'onDmSnap', 'onDmChannelSnap', 'updAdmChatBdg', 'markAdmChatSeen', 'renderAdmChat', 'openAdmChat', 'openAdmDm', 'renderSubLog', 'drawSubLog', 'openSubLogModal', 'openPushMgrModal', 'drawDiag', 'openAdmMenu',
     // main
-    'draw', 'scheduleDraw', 'drawOnline', 'drawVer', 'drawCrews', 'refreshCrewsMgr', 'openCrewsManagerModal', 'loadPub'
+    'draw', 'scheduleDraw', 'drawOnline', 'drawVer', 'drawCrews', 'refreshCrewsMgr', 'openCrewsManagerModal', 'loadPub',
+    'ensureCarsDocsLoaded', 'ensureCarsHistLoaded', 'watchCarDocs', 'syncAttMonthSub', 'syncDmSubs', 'syncTabSubscriptions', 'pruneOlderByKey'
   ];
   for (const fn of expectedFns) {
     assert.equal(typeof Adm[fn], 'function', `Adm.${fn} должна быть функцией`);
@@ -194,7 +235,9 @@ test('admin-*.js: субадмин изолирован от accounts и subadmi
   assert.equal(envSub.sandbox.window.Adm.isSubAdm(), true);
   assert.ok(!envSub.listenedPaths.includes('accounts'), 'Субадмин не должен подписываться на accounts');
   assert.ok(!envSub.listenedPaths.includes('subadminLog'), 'Субадмин не должен подписываться на subadminLog');
-  assert.ok(envSub.listenedPaths.includes('attendance'), 'Субадмин должен видеть attendance');
+  assert.ok(!envSub.listenedPaths.includes('attendance'), 'Корневой attendance больше не должен слушаться целиком');
+  assert.ok(envSub.listenedPaths.includes('attendance/workers'), 'Субадмин должен видеть attendance/workers');
+  assert.ok(envSub.listenedPaths.includes('attendance/crewOff'), 'Субадмин должен видеть attendance/crewOff');
   assert.ok(envSub.listenedPaths.includes('config/tariffs'), 'Субадмин должен получать актуальные тарифы для расчётов');
   envSub.sandbox.window.Adm.drawTariffs();
   assert.equal(envSub.sandbox.window.Adm.S.TAB, 'online', 'Субадмин не должен попадать на вкладку тарифов');
@@ -289,4 +332,160 @@ test('ocr.js + admin-bonuses.js: единый window.OCR_UTILS экспорти�
     assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(src), `Обнаружен UUID API-ключ в ${f}`);
     assert.ok(!/x-goog-api-key/i.test(src), `Обнаружен прямой заголовок Gemini API в ${f}`);
   }
+});
+
+test('admin-main.js: оптимизированные стартовые подписки (без корней cars/dm/attendance, с limitToLast и дельтами)', () => {
+  const env = createMockEnv();
+  env.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+
+  // Корневые тяжёлые ветки не слушаются целиком
+  assert.ok(!env.listenedPaths.includes('cars'), 'Не должно быть корневой подписки на cars');
+  assert.ok(!env.listenedPaths.includes('dm'), 'Не должно быть корневой подписки на dm');
+  assert.ok(!env.listenedPaths.includes('attendance'), 'Не должно быть корневой подписки на attendance');
+  assert.ok(!env.activeListeners.some(x => x.path.startsWith('attendance/months/')), 'Месяц табеля не грузится на вкладке online');
+  assert.ok(!env.activeListeners.some(x => /\/(docs|hist)$/.test(x.path)), 'На online не слушаются docs и hist машин');
+
+  // users и online используют дельта-события child_* вместо value
+  assert.ok(!env.activeListeners.some(x => x.path === 'users' && x.ev === 'value'), 'users не должен слушать value');
+  assert.ok(env.activeListeners.some(x => x.path === 'users' && x.ev === 'child_added'));
+  assert.ok(env.activeListeners.some(x => x.path === 'users' && x.ev === 'child_changed'));
+  assert.ok(env.activeListeners.some(x => x.path === 'users' && x.ev === 'child_removed'));
+  assert.ok(!env.activeListeners.some(x => x.path === 'online' && x.ev === 'value'), 'online не должен слушать value');
+  assert.ok(env.activeListeners.some(x => x.path === 'online' && x.ev === 'child_added'));
+
+  // chat и subadminLog подписаны с limitToLast
+  const chatSub = env.activeListeners.find(x => x.path === 'chat' && x.ev === 'value');
+  assert.ok(chatSub && chatSub.meta.limitToLast === 55, 'chat должен слушаться с limitToLast(55)');
+  const slSub = env.activeListeners.find(x => x.path === 'subadminLog' && x.ev === 'value');
+  assert.ok(slSub && slSub.meta.limitToLast === 305, 'subadminLog должен слушаться с limitToLast(305)');
+
+  // Для экипажей на старте слушаются только горячие qty и t
+  assert.ok(env.activeListeners.some(x => x.path === 'cars/BB/qty' && x.ev === 'value'));
+  assert.ok(env.activeListeners.some(x => x.path === 'cars/BB/t' && x.ev === 'value'));
+});
+
+test('admin-main.js + admin-comms.js: канальные подписки dm изолируют субадмина на уровне сети и отписываются при удалении водителя', () => {
+  const sharedLs = {};
+
+  // Субадмин
+  const envSub = createMockEnv(sharedLs);
+  envSub.triggerAuth({ isAnonymous: false, email: 'diannakirakosyan@gmail.com', uid: 'sub1' });
+  envSub.emit('users', 'child_added', 'u1', { uname: 'Иван', car: 'BB' });
+
+  const subDlv = envSub.activeListeners.find(x => x.path === 'dm/u1/dlv');
+  const subAdm = envSub.activeListeners.find(x => x.path === 'dm/u1/adm');
+  assert.ok(subDlv && subDlv.meta.limitToLast === 50, 'Субадмин должен слушать dm/u1/dlv с limitToLast(50)');
+  assert.equal(subAdm, undefined, 'Субадмин НЕ должен подписываться на dm/u1/adm');
+
+  envSub.emit('dm/u1/dlv', 'value', { d1: { txt: 'Срочно', t: 3000, adm: false } });
+  assert.equal(envSub.sandbox.window.Adm.dmUnread('u1'), 1);
+  envSub.sandbox.window.Adm.markAdmDmSeen('u1', 'dlv');
+  assert.equal(envSub.sandbox.window.Adm.dmUnread('u1'), 0);
+
+  // Удаление водителя снимает подписку dm/u1/dlv
+  envSub.emit('users', 'child_removed', 'u1', null);
+  assert.ok(!envSub.activeListeners.some(x => x.path.startsWith('dm/u1/')), 'После удаления водителя подписка dm должна сняться');
+
+  // Главный админ на том же устройстве подписывается на оба канала и видит все свои непрочитанные
+  const envMain = createMockEnv(sharedLs);
+  envMain.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+  envMain.emit('users', 'child_added', 'u1', { uname: 'Иван', car: 'BB' });
+
+  const mAdm = envMain.activeListeners.find(x => x.path === 'dm/u1/adm');
+  const mDlv = envMain.activeListeners.find(x => x.path === 'dm/u1/dlv');
+  assert.ok(mAdm && mAdm.meta.limitToLast === 55, 'Админ должен слушать dm/u1/adm с limitToLast(55)');
+  assert.ok(mDlv && mDlv.meta.limitToLast === 55, 'Админ должен слушать dm/u1/dlv с limitToLast(55)');
+
+  envMain.emit('dm/u1/adm', 'value', { a1: { txt: 'Привет админ', t: 2000, adm: false } });
+  envMain.emit('dm/u1/dlv', 'value', { d1: { txt: 'Срочно', t: 3000, adm: false } });
+  assert.equal(envMain.sandbox.window.Adm.dmUnread('u1'), 2, 'Метка субадмина не должна влиять на непрочитанные главного админа');
+});
+
+test('admin-main.js: ленивая помесячная подписка табеля attendance/months/$ym', () => {
+  const env = createMockEnv();
+  const Adm = env.sandbox.window.Adm;
+  env.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+
+  const ym1 = Adm.S.ATT_YM;
+  assert.ok(!env.activeListeners.some(x => x.path.startsWith('attendance/months/')));
+
+  // Открытие вкладки Табель подключает ровно выбранный месяц
+  Adm.S.TAB = 'att';
+  Adm.draw();
+  assert.deepEqual(
+    env.activeListeners.filter(x => x.path.startsWith('attendance/months/')).map(x => x.path),
+    ['attendance/months/' + ym1]
+  );
+
+  // Переключение на прошлый месяц отписывает старый и подключает новый
+  const ym2 = Adm.attShiftYm(ym1, -1);
+  Adm.S.ATT_YM = ym2;
+  Adm.syncAttMonthSub();
+  assert.deepEqual(
+    env.activeListeners.filter(x => x.path.startsWith('attendance/months/')).map(x => x.path),
+    ['attendance/months/' + ym2]
+  );
+
+  // Уход с вкладки Табель полностью снимает подписку на месяц
+  Adm.S.TAB = 'online';
+  Adm.draw();
+  assert.equal(env.activeListeners.filter(x => x.path.startsWith('attendance/months/')).length, 0);
+});
+
+test('admin-main.js: ленивая загрузка cars docs/hist, ensureCarsDocsLoaded для OCR и полная отписка при выходе', async () => {
+  const env = createMockEnv();
+  const Adm = env.sandbox.window.Adm;
+  env.onceData['cars/BB/docs'] = {
+    doc1: { doc: '101', by: 'Иван', t: 1000, z: 1, sum: 3000, qty: 1, it: [{ n: 'Комод люкс', c: 'other_a', q: 1 }] }
+  };
+  env.onceData['cars/BB/hist'] = {
+    h1: { m: '2026-10', t: 1000, sum: 50000, qty: 20, rows: [] }
+  };
+  env.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+
+  // На online docs и hist ещё не запрашивались
+  assert.equal(env.activeListeners.filter(x => /cars\/.*\/docs$/.test(x.path)).length, 0);
+  assert.equal(env.onceCalls.filter(x => /cars\/.*\/hist$/.test(x.path)).length, 0);
+
+  // Сверка OCR без открытия totals подгружает docs через ensureCarsDocsLoaded
+  await Adm.ensureCarsDocsLoaded(['BB']);
+  const plan = Adm.findAffectedDocsByRule(Adm.admFbKey('Комод люкс'), 'other_d');
+  assert.equal(plan.length, 1, 'ensureCarsDocsLoaded должен загрузить docs для пересчёта OCR');
+
+  // Переход на totals вешает подписки docs и запрашивает hist
+  Adm.S.TAB = 'totals';
+  Adm.draw();
+  assert.ok(env.activeListeners.some(x => x.path === 'cars/BB/docs'), 'На totals должна быть активна подписка cars/BB/docs');
+  assert.ok(env.onceCalls.some(x => x.path === 'cars/BB/hist'), 'На totals должен подгружаться архив cars/BB/hist');
+
+  // Уход на online отписывает docs
+  Adm.S.TAB = 'online';
+  Adm.draw();
+  assert.equal(env.activeListeners.filter(x => /cars\/.*\/docs$/.test(x.path)).length, 0);
+
+  // Выход из админки снимает ВСЕ активные подписки без утечек
+  await env.authObj.signOut();
+  assert.equal(env.activeListeners.length, 0, 'После signOut не должно остаться ни одной активной подписки');
+});
+
+test('admin-bonuses.js + admin-comms.js: защита от утечки watchCarDocs и сохранение legacy-сообщений dm при апдейте adm', () => {
+  const env = createMockEnv();
+  const Adm = env.sandbox.window.Adm;
+  env.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+
+  // 1. watchCarDocs корректно считает вложенные открытия и снимает подписку при закрытии
+  const stop1 = Adm.watchCarDocs('BB');
+  const stop2 = Adm.watchCarDocs('BB');
+  assert.equal(env.activeListeners.filter(x => x.path === 'cars/BB/docs').length, 1);
+  stop1();
+  assert.equal(env.activeListeners.filter(x => x.path === 'cars/BB/docs').length, 1);
+  stop2();
+  assert.equal(env.activeListeners.filter(x => x.path === 'cars/BB/docs').length, 0);
+
+  // 2. Legacy-сообщения в S._admDmLegacyLoaded не исчезают после обновления dm/u1/adm
+  Adm.S._admDmLegacyLoaded = { u1: [{ k: 'leg1', txt: 'Старое сообщение', t: 500, adm: false }] };
+  Adm.onDmChannelSnap('u1', 'adm', { a1: { txt: 'Новое сообщение', t: 1500, adm: true } });
+  assert.equal(Adm.S.DMS.u1.adm.length, 2);
+  assert.equal(Adm.S.DMS.u1.adm[0].k, 'leg1');
+  assert.equal(Adm.S.DMS.u1.adm[1].k, 'a1');
 });

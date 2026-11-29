@@ -274,6 +274,7 @@ async function openAdmDocEditModal(code,dk){
    const sumOv=g('admSumOv');if(sumOv&&sumOv._refresh)sumOv._refresh();
    toast(savedRules.length?'Накладная обновлена · словарь OCR обновлён':'Накладная обновлена');
    if(savedRules.length){
+    if(typeof Adm.ensureCarsDocsLoaded==='function')await Adm.ensureCarsDocsLoaded();
     const rMap={};savedRules.forEach(x=>{rMap[x.key]=x.code});
     const plan=findAffectedDocsByRuleMap(rMap);
     if(plan.length)openRecalcModal(plan,'Найдены другие накладные с этим товаром');
@@ -475,7 +476,7 @@ async function cancelAdmDoc(code,dk,btn){
  }catch(e){if(btn)btn.disabled=false;toast('Ошибка отмены',true)}
 }
 function openAdmSumModal(code,subKey,openDocs){
- if(!getCarsList().includes(code))return;const old=g("admSumOv");if(old)old.remove();
+ if(!getCarsList().includes(code))return;const old=g("admSumOv");if(old){if(typeof old._stopWatch==="function")old._stopWatch();old.remove()}
  const c=parseCar(code),isCur=subKey==="cur",rec=isCur?null:c.hist[subKey];if(!isCur&&!rec)return;
  const title=isCur?"Текущий месяц":monthName(rec.m||subKey),sub=isCur?"не сохранён":("сохранено "+ago(rec.t));
  let docQ="";
@@ -524,17 +525,20 @@ function openAdmSumModal(code,subKey,openDocs){
   return head+docsHtml+detail(rows);
  };
  const subHdHtml=c.crew.length?('<span>Экипаж</span>: <span data-no-i18n="1">'+esc(c.crew.join(", "))+'</span>'):'<span>Экипаж не назначен</span>';
- const ov=document.createElement("div");ov.id="admSumOv";ov.className="ov";
+ const ov=document.createElement("div");ov.id="admSumOv";ov.className="ov";ov.dataset.car=code;
+ const stopDocsWatch=(isCur&&typeof Adm.watchCarDocs==="function")?Adm.watchCarDocs(code):null;
  const delH=(!isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumDel\" class=\"ach-clr\" style=\"margin-right:6px\">🗑️ Удалить</button>":"";
  const expH="<button type=\"button\" id=\"admSumCsv\" class=\"ach-clr\" style=\"background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7;margin-right:6px\">📥 Excel</button>";
  ov.innerHTML="<div class=\"dlg ach-box\" style=\"max-width:440px;height:88vh\"><div class=\"ach-hd\"><div class=\"ach-hd-l\"><div class=\"ach-hd-ic\">🚚</div><div><b>Экипаж <span data-no-i18n=\"1\">"+esc(code)+"</span></b><small>"+subHdHtml+"</small></div></div><div class=\"ach-acts\">"+expH+delH+"<button type=\"button\" id=\"admSumX\" class=\"ach-x\">✕</button></div></div><div id=\"admSumB\" class=\"ach-list\" style=\"background-image:none;padding:12px;display:block\">"+build(openDocs)+"</div></div>";
  document.body.appendChild(ov);
- const close=()=>{ov.classList.remove("show");setTimeout(()=>ov.remove(),180)};
+ const close=()=>{if(stopDocsWatch)stopDocsWatch();ov.classList.remove("show");setTimeout(()=>ov.remove(),180)};
+ ov._stopWatch=()=>{if(stopDocsWatch)stopDocsWatch()};
+ ov._close=close;
  if(g("admSumCsv"))g("admSumCsv").onclick=()=>{
   const cNow=parseCar(code),rowsNow=isCur?cNow.rows:(rec.rows||[]),totSNow=isCur?cNow.sum:(+rec.sum||0),totQNow=isCur?cNow.qty:(+rec.qty||0);
   exportCarDetailCsv(code,title,rowsNow,totQNow,totSNow);
  };
- if(g("admSumDel"))g("admSumDel").onclick=async()=>{if(!await ask("Удалить сохранённый итог за «"+title+"» у экипажа "+code+"?",{title:"Удаление итога",okText:"Удалить",danger:true}))return;try{await db.ref("cars/"+code+"/hist/"+subKey).remove();close();toast("Итог удалён")}catch(e){toast("Ошибка удаления",true)}};
+ if(g("admSumDel"))g("admSumDel").onclick=async()=>{if(!await ask("Удалить сохранённый итог за «"+title+"» у экипажа "+code+"?",{title:"Удаление итога",okText:"Удалить",danger:true}))return;try{await db.ref("cars/"+code+"/hist/"+subKey).remove();if(S.CARS[code]&&S.CARS[code].hist)delete S.CARS[code].hist[subKey];close();if(typeof Adm.draw==="function")Adm.draw();toast("Итог удалён")}catch(e){toast("Ошибка удаления",true)}};
  g("admSumX").onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
  const root=g("admSumB");let flt="all",q="";
  const applyDocFilter=()=>{
@@ -606,14 +610,14 @@ function drawTotals(){
   h+="<div class=\"sum-dash\"><div class=\"sum-lbl\">Текущий месяц · по экипажам</div><div class=\"sum-top\"><div class=\"sum-val\">"+fm(sum)+" <span>"+CUR+"</span></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b>"+fm(qty)+"</b><span>штук</span></div><div class=\"sum-kpi\"><b>"+curList.length+"</b><span>экипажей</span></div></div></div>"+(curList.length?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:12px;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csvcur\">"+icDl+"<span>Скачать Excel по экипажам</span></button>":"")+"</div>";
   if(curList.length){h+="<div class=\"sec\">Экипажи в текущем месяце ("+curList.length+")</div>"+curList.map(x=>{const dc=Object.keys((S.CARS[x.code]&&S.CARS[x.code].docs)||{}).length;return"<div class=\"st-row\" data-act=\"open-car-sum\" data-id=\""+esc(x.code)+"\" data-sub=\"cur\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(x.code)+"<div style=\"min-width:0\"><div class=\"st-nm\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(x.code)+"</span></div><div class=\"st-qt\"><span>"+fm(x.qty)+" шт</span>"+(dc?" · "+dc+" док.":"")+(x.crew.length?" · <span data-no-i18n=\"1\">"+esc(x.crew.join(", "))+"</span>":"")+"</div></div></div><div class=\"rv\" style=\"font-size:13.5px\">"+money(x.sum)+"<span class=\"rv-chev\">›</span></div></div>"}).join("")}
   const ms=aggCarMonths(CL);h+="<div class=\"sec\">Архив сохранённых месяцев ("+ms.length+")</div>";
-  if(!ms.length)h+="<div class=\"empty-box\">Сохранённых итогов по экипажам пока нет.</div>";
+  if(!ms.length)h+="<div class=\"empty-box\">"+(S._carsHistLoading?"Загрузка архивов...":"Сохранённых итогов по экипажам пока нет.")+"</div>";
   h+=ms.map(x=>{const key="all|"+x.m,op=!!S.OPEN[key];return"<div class=\"mr col\" data-act=\"month\" data-key=\""+esc(key)+"\"><div class=\"mrt\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span> · <span>машин: "+x.cars.length+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div><span class=\"ar\">"+(op?"▾":"▸")+"</span></div>"+(op?"<div class=\"dt\" onclick=\"event.stopPropagation()\">"+x.cars.map(cv=>"<div class=\"st-row\" data-act=\"open-car-month\" data-id=\""+esc(cv.code)+"\" data-m=\""+esc(x.m)+"\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(cv.code)+"<div style=\"min-width:0\"><div class=\"st-nm\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(cv.code)+"</span></div><div class=\"st-qt\"><span>"+fm(cv.qty)+" шт</span>"+(cv.crew&&cv.crew.length?" · <span data-no-i18n=\"1\">"+esc(cv.crew.join(", "))+"</span>":"")+"</div></div></div><div class=\"rv\" style=\"font-size:13.5px\">"+money(cv.sum)+"<span class=\"rv-chev\">›</span></div></div>").join("")+"<button type=\"button\" class=\"cp-btn\" style=\"background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csvmonth\" data-m=\""+esc(x.m)+"\">"+icDl+"<span>Скачать Excel за "+esc(monthName(x.m))+"</span></button></div>":"")+"</div>"}).join("");
  }else{
   const c=parseCar(S.SEL);
   const curDocsCount=Object.keys((S.CARS[S.SEL]&&S.CARS[S.SEL].docs)||{}).length;
   h+="<div class=\"sum-dash sum-dash-btn\" data-act=\"subopen\" data-sub=\"cur\"><div class=\"sum-lbl\">Текущий месяц · открыть ›</div><div class=\"sum-top\"><div><div class=\"sum-val\">"+fm(c.sum)+" <span>"+CUR+"</span></div><div style=\"font-size:12px;color:#8b9bb4;margin-top:4px\">"+(c.crew.length?"<span>Экипаж</span>: <span data-no-i18n=\"1\">"+esc(c.crew.join(", "))+"</span>":"<span>Экипаж не назначен</span>")+"</div></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b>"+fm(c.qty)+"</b><span>штук</span></div>"+(curDocsCount?"<div class=\"sum-kpi\"><b style=\"color:#fde047\">"+curDocsCount+"</b><span>записей</span></div>":"")+"</div></div>"+(c.qty>0||c.sum>0||curDocsCount>0?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:12px;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csv-single-cur\" data-car=\""+esc(S.SEL)+"\">"+icDl+"<span>Открыть таблицу / Excel</span></button>":"")+"</div><div class=\"sec\">Сохранённые итоги</div>";
   const ks=Object.keys(c.hist).filter(k=>c.hist[k]).sort((a,b)=>{const x=c.hist[a],y=c.hist[b];return(y.m||"")<(x.m||"")?-1:(y.m||"")>(x.m||"")?1:(y.t||0)-(x.t||0)});
-  if(!ks.length)h+="<div class=\"empty-box\">У экипажа "+esc(S.SEL)+" нет сохранённых итогов.</div>";
+  if(!ks.length)h+="<div class=\"empty-box\">"+(S._carsHistLoading?"Загрузка архивов...":("У экипажа "+esc(S.SEL)+" нет сохранённых итогов."))+"</div>";
   h+=ks.map(k=>{const x=c.hist[k];const dBtn=!isSubAdm()?"<button type=\"button\" class=\"xb\" data-act=\"del-car-hist\" data-car=\""+esc(S.SEL)+"\" data-hk=\""+esc(k)+"\" aria-label=\"Удалить\">✕</button>":"";return"<div class=\"mr\" style=\"cursor:pointer\" data-act=\"subopen\" data-sub=\""+esc(k)+"\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span> · <span>сохранено</span> <span>"+esc(ago(x.t))+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div>"+dBtn+"<span class=\"ar\">›</span></div>"}).join("");
  }
  g("view").innerHTML=h;
@@ -651,6 +655,8 @@ function drawTotals(){
   }
   if (hasHist) {
    await db.ref("cars/" + carCode + "/hist").update(histObj);
+   if (S.CARS[carCode]) S.CARS[carCode].hist = Object.assign({}, S.CARS[carCode].hist || {}, histObj);
+   if (S._carsHistAt) delete S._carsHistAt[carCode];
   }
   await db.ref("users/" + uid).update({ bonRaw: "[]", cur: JSON.stringify({ sum: 0, qty: 0, cats: [] }), hist: "{}" });
   return true;
