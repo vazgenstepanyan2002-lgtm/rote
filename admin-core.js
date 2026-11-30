@@ -289,7 +289,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   setTimeout(()=>{link.remove();URL.revokeObjectURL(link.href)},500);
   toast('Таблица Excel скачана');
  }
- function exportCrewMonthCsv(title,items,totQty,totSum){
+ function exportCrewMonthCsv(title,items,totQty,totSum,isArchive){
   const data=[];
   let calcQty=0,calcSum=0;
   (items||[]).forEach(it=>{
@@ -301,7 +301,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
     const acc=accByUid(d.id);
     return !((acc&&acc.blocked)||d.u.blocked);
    });
-   if(!hasPeople)return;
+   if(!hasPeople&&!isArchive)return;
    const q=+it.qty||0,s=+it.sum||0;
    calcQty+=q;calcSum+=s;
    data.push([cd,q,s]);
