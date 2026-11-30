@@ -32,9 +32,11 @@
     return 'sub_' + (h1 >>> 0).toString(16).padStart(8, '0') + (h2 >>> 0).toString(16).padStart(8, '0');
   }
 
-  function makeSubId(endpoint, role) {
+  function makeSubId(endpoint, role, uid) {
     const pref = role === 'driver' ? 'drv_' : (role === 'subadmin' ? 'sub_' : 'adm_');
-    return pref + hashEndpoint(endpoint);
+    // Водитель: несколько профилей на одном телефоне (общий endpoint) — у каждого своя запись
+    const suf = (role === 'driver' && uid) ? '_' + String(uid).replace(/[.#$\[\]\/\s]/g, '_').slice(0, 40) : '';
+    return pref + hashEndpoint(endpoint) + suf;
   }
 
   function isIosSafariBrowser() {
@@ -162,7 +164,7 @@
           return { ok: false, reason: 'bad_sub' };
         }
         const legacyId = hashEndpoint(json.endpoint);
-        const subId = makeSubId(json.endpoint, _ctx.role);
+        const subId = makeSubId(json.endpoint, _ctx.role, _ctx.uid);
         if (!force && _ctx.role !== 'driver') {
           try { if (localStorage.getItem(LS_OPT_OUT) === '1') return { ok: false, reason: 'opt_out' }; } catch (e) {}
         }
@@ -203,7 +205,7 @@
     return syncSubscription(true);
   }
 
-  async function disable(keepOptOut = true) {
+  async function disable(keepOptOut = true, keepRecord = false) {
     if (keepOptOut) {
       try { localStorage.setItem(LS_OPT_OUT, '1'); } catch (e) {}
     }
@@ -213,9 +215,9 @@
       const reg = await getRegistration();
       const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
       const endpoint = sub && sub.endpoint;
-      if (user && user.uid && db && endpoint) {
+      if (!keepRecord && user && user.uid && db && endpoint) {
         const legacyId = hashEndpoint(endpoint);
-        const subId = _ctx.role ? makeSubId(endpoint, _ctx.role) : legacyId;
+        const subId = _ctx.role ? makeSubId(endpoint, _ctx.role, _ctx.uid) : legacyId;
         await db.ref('pushSubs/' + user.uid + '/' + subId).remove().catch(() => {});
         if (legacyId !== subId) {
           await db.ref('pushSubs/' + user.uid + '/' + legacyId).remove().catch(() => {});
