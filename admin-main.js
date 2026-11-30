@@ -186,6 +186,7 @@
   if(S.TAB!=='att'){
    if(_attMonthOff){try{_attMonthOff()}catch(e){}_attMonthOff=null;_attMonthYm=''}
    S.ATT_LOADING=false;
+   S.ATT_SCROLLED_YM='';
    return;
   }
   const ym=forceYm||S.ATT_YM;
@@ -1171,7 +1172,7 @@ function openSelectModal(){
   }else{
    stop();
    if(S._map)Adm.destroyMap();
-   S.USERS={};S.ONLINE={};S.LABELS={};syncCrewsFromLabels();S.ACCOUNTS={};S.ATT={};S.ATT_ERR=false;S.ATT_LOADING=false;S._carsHistAt={};S._carsHistLoading=false;S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S._subLoginLogged=false;updSubLogBdg();S.CARS={};S.OCR_MAP={};S.TARIFFS={};S.MY_ROLE=null;if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();S.TAB='online';S.CHAT=[];S.DMS={};S.DM_UID=null;S.CHAT_OPEN=false;S._admChatInit=false;S._admDmInit=false;S._admDmChInit={};S._admDmLegacyLoaded={};S.SEL='all';
+   S.USERS={};S.ONLINE={};S.LABELS={};syncCrewsFromLabels();S.ACCOUNTS={};S.ATT={};S.ATT_ERR=false;S.ATT_LOADING=false;S.ATT_SCROLLED_YM='';S._carsHistAt={};S._carsHistLoading=false;S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S._subLoginLogged=false;updSubLogBdg();S.CARS={};S.OCR_MAP={};S.TARIFFS={};S.MY_ROLE=null;if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();S.TAB='online';S.CHAT=[];S.DMS={};S.DM_UID=null;S.CHAT_OPEN=false;S._admChatInit=false;S._admDmInit=false;S._admDmChInit={};S._admDmLegacyLoaded={};S.SEL='all';
    document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv'||o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
    g('panel').hidden=true;g('login').hidden=false;
   }

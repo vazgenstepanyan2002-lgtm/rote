@@ -232,7 +232,7 @@
   g('view').innerHTML=h;
 
   const wrap=g('attWrap');
-  if(wrap&&S.ATT_SCROLLED_YM!==S.ATT_YM){
+  if(wrap&&(!exWrap||S.ATT_SCROLLED_YM!==S.ATT_YM)){
    S.ATT_SCROLLED_YM=S.ATT_YM;
    const tdEl=g('attTdCol');
    if(tdEl){

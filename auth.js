@@ -309,7 +309,7 @@
       const rn=adm?(dlv?"Доставка":"Админ"):(m.name||"Водитель");
       const dispRn=mine?(ls("USER_NAME")||rn):rn;
       const isAdmWord=/^(admin|админ|администратор)$/i.test(dispRn.trim());
-      const admCrewLabel=isAdmWord?"👑 Администратор":('👑 Админ · <span data-no-i18n="1">'+esc(dispRn)+'</span>');
+      const admCrewLabel=isAdmWord?"👑 Администратор":('👑 <span>Админ</span> · <span data-no-i18n="1">'+esc(dispRn)+'</span>');
       const cb=(!adm&&!isAdmCrew)?crewBadgeHtml(msgCar):"";
       const av=!mine?'<div class="ch-av" data-no-i18n="1" style="background:'+(adm?(dlv?"#0284c7":"#ca8a04"):(isAdmCrew?"#ca8a04":avColor(rn)))+'">'+(((adm&&!dlv)||isAdmCrew)?"👑":esc(rn.trim().slice(0,2).toUpperCase()))+'</div>':'';
       const au=adm?('<div class="ch-au">'+(dlv?'👩‍💼 Доставка':'👑 Администратор')+'</div>')
@@ -542,7 +542,9 @@
             const msgDlv = isDlv || lastMsg.role === "delivery" || lastMsg.name === "Доставка";
             alertNewDm(msgDlv);
             const dmCh = msgDlv ? "dlv" : "adm";
-            pushSysNotify(msgDlv ? "👩‍💼 Доставка" : "👑 Админ", String(lastMsg.txt || "").slice(0, 140), { tag: "eurobaza-dm-" + dmCh, action: "OPEN_DM", uid: dmCh });
+            const rawDmTitle = msgDlv ? "👩‍💼 Доставка" : "👑 Админ";
+            const dmTitle = window.i18nTranslateText ? window.i18nTranslateText(rawDmTitle) : rawDmTitle;
+            pushSysNotify(dmTitle, String(lastMsg.txt || "").slice(0, 140), { tag: "eurobaza-dm-" + dmCh, action: "OPEN_DM", uid: dmCh });
           }
         }
       } else if (list.length) {
@@ -818,7 +820,8 @@ let _blkBound = false, _blkRefs = [];
           _lastNotifiedT = +lastMsg.t || Date.now();
           lsSet("CHAT_NOTIF_T", String(_lastNotifiedT));
           if (!_chatOpen || document.hidden) {
-            const sender = lastMsg.adm ? ((lastMsg.role === "delivery" || lastMsg.name === "Доставка") ? "👩‍💼 Доставка" : "👑 Админ") : (lastMsg.name || "Водитель");
+            const rawSender = lastMsg.adm ? ((lastMsg.role === "delivery" || lastMsg.name === "Доставка") ? "👩‍💼 Доставка" : "👑 Админ") : (lastMsg.name || "Водитель");
+            const sender = (lastMsg.adm || !lastMsg.name) && window.i18nTranslateText ? window.i18nTranslateText(rawSender) : rawSender;
             pushSysNotify(sender, String(lastMsg.txt || "").slice(0, 140));
           }
         }
