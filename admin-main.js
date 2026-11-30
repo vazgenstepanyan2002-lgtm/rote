@@ -1092,9 +1092,11 @@ function openSelectModal(){
   else if(a==='cpmonth'){e.stopPropagation();const mObj=Adm.aggCarMonths(Adm.allCars()).find(x=>x.m===b.dataset.m);if(mObj)copyReport(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum)}
   else if(a==='csvmonth'){
    e.stopPropagation();
-   const mObj=Adm.aggCarMonths(Adm.allCars()).find(x=>x.m===b.dataset.m);
-   if(mObj)exportCrewMonthCsv(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum,true);
-   else toast('Нет данных за этот месяц',true);
+   try{
+    const mObj=Adm.aggCarMonths(Adm.allCars()).find(x=>x.m===b.dataset.m);
+    if(mObj)exportCrewMonthCsv(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum,true);
+    else toast('Нет данных за месяц '+b.dataset.m,true);
+   }catch(err){toast('Ошибка Excel: '+((err&&err.message)||err),true)}
   }
   else if(a==='ocr-ok'){e.stopPropagation();const uid=b.dataset.uid,k=b.dataset.k,cd=b.dataset.code;if(!uid||!k||!cd)return;try{const rawP=S.USERS[uid]&&S.USERS[uid].ocrPending&&S.USERS[uid].ocrPending[k];const fixedRaw=rawP&&rawP.raw&&typeof window.ocrFixName==='function'?window.ocrFixName(rawP.raw):(typeof window.ocrFixName==='function'?window.ocrFixName(k):k);const mapK=Adm.admFbKey(fixedRaw)||k;await db.ref('config/ocrMap/'+mapK).set(cd);const pendDels=[];Object.keys(S.USERS).forEach(u=>{const op=S.USERS[u]&&S.USERS[u].ocrPending;if(!op)return;if(op[k])pendDels.push(db.ref('users/'+u+'/ocrPending/'+k).remove());if(mapK!==k&&op[mapK])pendDels.push(db.ref('users/'+u+'/ocrPending/'+mapK).remove());});if(!pendDels.length)pendDels.push(db.ref('users/'+uid+'/ocrPending/'+k).remove());await Promise.all(pendDels);const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):uid;logSubAct('ocr','ocr_ok','Одобрена заявка OCR',mapK+' → '+(OCR_CAT_NAMES[cd]||cd)+' (от '+who+')',{target:mapK});toast('Правило добавлено для всех');if(!isSubAdm()){await ensureCarsDocsLoaded();const plan=Adm.findAffectedDocsByRule(mapK,cd);if(plan.length)Adm.openRecalcModal(plan,'Найдены накладные с этим товаром')}}catch(err){toast('Ошибка сохранения',true)}}
   else if(a==='ocr-recalc'){e.stopPropagation();if(isSubAdm())return;await ensureCarsDocsLoaded();const plan=Adm.findAffectedDocsByAllRules();if(!plan.length)toast('Все накладные уже актуальны');else Adm.openRecalcModal(plan,'Сверка накладных со словарём OCR и правилами кода')}
