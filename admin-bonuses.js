@@ -475,9 +475,20 @@ async function cancelAdmDoc(code,dk,btn){
   const ov=g('admSumOv');if(ov&&ov._refresh)ov._refresh();else openAdmSumModal(code,'cur',true);toast(isMan?'Изменение отменено':'Накладная отменена');
  }catch(e){if(btn)btn.disabled=false;toast('Ошибка отмены',true)}
 }
+function mergeHistRecs(recs){
+ const cats={},out={m:recs[0].m,sum:0,qty:0,t:0,rows:[]};
+ recs.forEach(r=>{out.sum+=+r.sum||0;out.qty+=+r.qty||0;out.t=Math.max(out.t,+r.t||0);
+  (r.rows||[]).forEach(c=>{const ck=c.name,cat=cats[ck]||(cats[ck]={name:c.name,sum:0,items:[],_im:{}});cat.sum+=+c.sum||0;
+   (c.items||[]).forEach(it=>{const im=cat._im[it.name]||(cat._im[it.name]={name:it.name,parts:[],_pm:{}});im.name=it.name;
+    (it.parts||[]).forEach(z=>{const lk=z.l||"",pm=im._pm[lk];if(pm){pm.n+=+z.n||0;pm.v+=+z.v||0}else{const np={l:z.l,n:+z.n||0,p:z.p,v:+z.v||0};im._pm[lk]=np;im.parts.push(np)}})})})});
+ Object.keys(cats).forEach(k=>{const c=cats[k];c.items=Object.keys(c._im).map(i=>{const im=c._im[i];return{name:im.name,parts:im.parts}});delete c._im;out.rows.push(c)});
+ return out;
+}
 function openAdmSumModal(code,subKey,openDocs){
  if(!getCarsList().includes(code))return;const old=g("admSumOv");if(old){if(typeof old._stopWatch==="function")old._stopWatch();old.remove()}
- const c=parseCar(code),isCur=subKey==="cur",rec=isCur?null:c.hist[subKey];if(!isCur&&!rec)return;
+ const c=parseCar(code),isCur=subKey==="cur",rec0=isCur?null:c.hist[subKey];if(!isCur&&!rec0)return;
+  const grpKeys=isCur?[]:(rec0.m?Object.keys(c.hist).filter(k=>c.hist[k]&&c.hist[k].m===rec0.m):[subKey]);
+  const rec=isCur?null:(grpKeys.length>1?mergeHistRecs(grpKeys.map(k=>c.hist[k])):rec0);
  const title=isCur?"Текущий месяц":monthName(rec.m||subKey),sub=isCur?"не сохранён":("сохранено "+ago(rec.t));
  let docQ="";
  const build=(op)=>{
@@ -538,7 +549,7 @@ function openAdmSumModal(code,subKey,openDocs){
   const cNow=parseCar(code),rowsNow=isCur?cNow.rows:(rec.rows||[]),totSNow=isCur?cNow.sum:(+rec.sum||0),totQNow=isCur?cNow.qty:(+rec.qty||0);
   exportCarDetailCsv(code,title,rowsNow,totQNow,totSNow);
  };
- if(g("admSumDel"))g("admSumDel").onclick=async()=>{if(!await ask("Удалить сохранённый итог за «"+title+"» у экипажа "+code+"?",{title:"Удаление итога",okText:"Удалить",danger:true}))return;try{await db.ref("cars/"+code+"/hist/"+subKey).remove();if(S.CARS[code]&&S.CARS[code].hist)delete S.CARS[code].hist[subKey];close();if(typeof Adm.draw==="function")Adm.draw();toast("Итог удалён")}catch(e){toast("Ошибка удаления",true)}};
+ if(g("admSumDel"))g("admSumDel").onclick=async()=>{if(!await ask("Удалить сохранённый итог за «"+title+"» у экипажа "+code+"?",{title:"Удаление итога",okText:"Удалить",danger:true}))return;try{for(const hk of (grpKeys.length?grpKeys:[subKey])){await db.ref("cars/"+code+"/hist/"+hk).remove();if(S.CARS[code]&&S.CARS[code].hist)delete S.CARS[code].hist[hk]}close();if(typeof Adm.draw==="function")Adm.draw();toast("Итог удалён")}catch(e){toast("Ошибка удаления",true)}};
  g("admSumX").onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
  const root=g("admSumB");let flt="all",q="";
  const applyDocFilter=()=>{
