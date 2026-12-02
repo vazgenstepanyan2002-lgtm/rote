@@ -1,6 +1,6 @@
-html{scroll-behavior:smooth;-webkit-overflow-scrolling:touch}
+html{scroll-behavior:smooth;-webkit-overflow-scrolling:touch;-webkit-text-size-adjust:100%;text-size-adjust:100%;width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
 *{-webkit-tap-highlight-color:transparent;box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-body{min-height:100vh;background:#0f1722;color:#f8fafc;padding:16px;max-width:540px;margin:0 auto 30px;touch-action:manipulation}
+body{width:100%;min-height:100vh;background:#0f1722;color:#f8fafc;padding:16px;max-width:540px;margin:0 auto 30px;position:relative;touch-action:manipulation;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.48),rgba(0,0,0,.65)),url(bg.webp) center/cover no-repeat;transform:translateZ(0);will-change:transform}
 h2{background:rgba(18,25,36,.75);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:14px 16px;font-size:19px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .badge{background:#fc0;color:#000;font-size:14px;padding:4px 10px;border-radius:20px;font-weight:700;display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -475,7 +475,7 @@ body.dock-hide .fab{
 .auth-sub{font-size:13px;color:#8b9bb4;line-height:1.45;margin:0 0 20px}
 .au-fld{position:relative;margin-bottom:12px}
 .au-ic{position:absolute;left:15px;top:50%;transform:translateY(-50%);color:#64748b;pointer-events:none;transition:.2s}
-.au-fld input{width:100%;height:52px;padding:0 16px 0 44px;border-radius:15px;border:1px solid rgba(255,255,255,.11);background:rgba(7,11,18,.82);color:#f8fafc;font-size:15.5px;font-weight:600;outline:none;transition:.2s}
+.au-fld input{width:100%;height:52px;padding:0 16px 0 44px;border-radius:15px;border:1px solid rgba(255,255,255,.11);background:rgba(7,11,18,.82);color:#f8fafc;font-size:16px;font-weight:600;outline:none;transition:.2s}
 .au-fld input::placeholder{color:#64748b;font-weight:500}
 .au-fld input:focus{border-color:#10b981;background:#070b12;box-shadow:0 0 0 4px rgba(16,185,129,.15)}
 .au-fld:has(input:focus) .au-ic{color:#34d399}
@@ -574,7 +574,7 @@ body.dock-hide .fab{
 .ch-tm{font-size:10.5px;font-weight:600;color:rgba(203,213,225,.62);white-space:nowrap;flex-shrink:0;margin-bottom:-1px}
 .ch-msg.mine .ch-tm{color:rgba(167,243,208,.78)}
 .ch-bar{display:flex;align-items:center;gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));background:rgba(13,19,31,.94);border-top:1px solid rgba(255,255,255,.1);flex-shrink:0}
-.ch-bar input{flex:1;height:46px;padding:0 16px;border-radius:23px;border:1px solid rgba(255,255,255,.16);background:rgba(7,11,18,.88);color:#fff;font-size:15px;outline:none;transition:.18s}
+.ch-bar input{flex:1;height:46px;padding:0 16px;border-radius:23px;border:1px solid rgba(255,255,255,.16);background:rgba(7,11,18,.88);color:#fff;font-size:16px;outline:none;transition:.18s}
 .ch-bar input:focus{border-color:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.16)}
 .ch-bar button{width:46px!important;height:46px!important;margin:0!important;padding:0!important;border-radius:50%!important;background:linear-gradient(135deg,#6ee7b7 0%,#10b981 55%,#059669 100%)!important;color:#042414!important;border:none!important;display:flex!important;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(16,185,129,.35)!important;flex-shrink:0;transition:.14s}
 .ch-bar button:active{transform:scale(.93)!important}
@@ -758,7 +758,7 @@ body{min-height:100dvh;padding:calc(clamp(10px, 3vw, 16px) + env(safe-area-inset
   .badge,.online-badge,#onlineBadge,.hdr-lg{height:30px!important;padding:0 8px!important;font-size:12px!important;border-radius:9px!important}
   .hdr-lg{width:30px!important;min-width:30px!important;padding:0!important}
   .grp{margin-top:12px!important;padding:10px!important;border-radius:16px!important}
-  .inp-w input{height:42px!important;font-size:15px!important}
+  .inp-w input{height:42px!important;font-size:16px!important}
   .inp-x,.inp-mic{top:5px!important}
   button{padding:10px!important;font-size:14px!important;margin-top:6px!important;border-radius:11px!important}
   .grp .ret-box{padding:9px 11px!important}
@@ -1156,3 +1156,4 @@ ol#l li.done .done-btn{background:#10b981;border-color:#10b981;color:#042414}
 .sh-ver{text-align:center;font-size:11.5px;color:#64748b;margin-top:12px}
 .l-tog{width:100%!important;height:40px!important;margin:12px 0 0!important;padding:0 14px!important;border-radius:14px!important;background:rgba(18,25,36,.72)!important;border:1px solid rgba(255,255,255,.14)!important;color:#cbd5e1!important;font-size:13.5px!important;font-weight:700!important;display:flex!important;align-items:center;justify-content:space-between;box-shadow:none!important}
 ol#l.col,#clrDoneBtn.col{display:none!important}
+@supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
