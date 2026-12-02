@@ -112,7 +112,7 @@
   function saveCloudModel(rawName, code, isAdminRole, fromCode){
     const cleanRaw = fixOcrName(String(rawName || '').replace(/\s+/g, ' ').trim());
     const fk = fbKey(cleanRaw);
-    if (!fk || !code || !BON_BY_CODE[code]) return false;
+    if (!fk || !code || !BON_BY_CODE[code] || isIgnoredItem(normModel(cleanRaw))) return false;
     if (fromCode && fromCode === code) return false;
     if (!fromCode && CLOUD_MAP[fk] === code) return false;
     _mapIdx = null;
@@ -154,8 +154,28 @@
     return false;
   }
 
+  const IGNORE_SERVICE_RX = /(?:տեղափոխ(?:ու[թտ]յուն|ման|ել|ում)|առաք(?:ում|ման|ել)|բեռնափոխադր(?:ում|ման)|բարձրաց(?:ում|ման)|հավա[քկգ](?:ում|ման|ել|ող|վող|ոիմ|ամ|ռւմ|ու(?=\s|$))|(?:ապա)?մոնտաժ|տեղադր(?:ում|ման|ել)|доставк|перевозк|подъ[её]м\s+на\s+этаж|сборк|собрать\s+мебел|(?:де)?монтаж|(?:^|\s)установк(?:а|и)(?=\s|$)|\bassembl(?:y|ing)?\b|\bdeliver(?:y|ing)?\b)/i;
+  const IGNORE_FUZZY_WORDS = ['հավաքում', 'հավաքման', 'մոնտաժում', 'տեղադրում', 'տեղափոխություն', 'առաքում', 'բարձրացում', 'сборка', 'доставка', 'перевозка'];
+  const FOLD_SET_WORD = ocrFold('հավաքածու');
+  function isIgnoredItem(norm){
+    if (!norm) return true;
+    const folded = ocrFold(norm);
+    if (IGNORE_SERVICE_RX.test(norm) || IGNORE_SERVICE_RX.test(folded)) return true;
+    const words = norm.split(/[\s\-_/]+/).filter(w => w.length >= 5);
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i], fw = ocrFold(w);
+      if (ocrEditDist(fw, FOLD_SET_WORD) <= 1) continue;
+      for (let j = 0; j < IGNORE_FUZZY_WORDS.length; j++) {
+        const kw = IGNORE_FUZZY_WORDS[j], fkw = ocrFold(kw);
+        const maxD = fkw.length >= 10 ? 2 : 1;
+        if (Math.min(ocrEditDist(w, kw), ocrEditDist(fw, fkw)) <= maxD) return true;
+      }
+    }
+    return false;
+  }
+
   const RULES = [
-    { ignore: true, rx: /(?:տեղափոխու[թտ]յուն|հավաքում|доставк|перевозк|сборк)/i },
+    { ignore: true, rx: IGNORE_SERVICE_RX },
 
     // Спальни: 0,9*2 и явное кол-во дверей, затем модели по категориям
     { code: 'bedroom_g', rx: /(?:^|\s)(?:ննջասենյ?ակ\w*|ննջարան\w*|(?:^|\s)ննջ(?=\s|$)|սենյակ\w*|спальн\w*|[տթ][ոա]սկանա|тоскана).*0[.,\s]+9\s*[*xх×]\s*2/i },
@@ -426,7 +446,7 @@
     const clean = fixOcrName(String(rawName || '').replace(/\s+/g, ' ').trim());
     if (!clean) return { ignore: true, code: '' };
     const norm = normModel(clean);
-    if (RULES[0].rx.test(norm)) return { ignore: true, code: '' };
+    if (isIgnoredItem(norm)) return { ignore: true, code: '' };
     for (let i = 1; i < RULES.length; i++) if (RULES[i].rx.test(norm)) return { ignore: false, code: RULES[i].code };
     const fz = fuzzyClassify(norm);
     return { ignore: false, code: fz || '' };
@@ -446,7 +466,7 @@
     const clean = fixOcrName(String(rawName || '').replace(/\s+/g, ' ').trim());
     if (!clean) return { ignore: true };
     const norm = normModel(clean);
-    if (RULES[0].rx.test(norm)) return { ignore: true };
+    if (isIgnoredItem(norm)) return { ignore: true };
     const mapped = lookupCustomMap(clean);
     if (mapped && BON_BY_CODE[mapped]) return { ignore: false, code: mapped };
     for (let i = 1; i < RULES.length; i++) if (RULES[i].rx.test(norm)) return { ignore: false, code: RULES[i].code };
@@ -605,7 +625,7 @@ async function askGemini(b64){
     };
     let idTok = await getAuthTok(false);
     if (!idTok) throw new Error('Нет авторизации Firebase');
-    const prompt = 'Накладная EuroBaza (HY/RU/EN).\nВАЖНО: Если на фото НЕТ накладной, если снимок пустой, черный, темный, смазанный или это не накладная — верни items: [], doc: "", addr: "". Категорически запрещено выдумывать или генерировать несуществующие товары!\ndoc=номер СТРОГО только из строки «Վաճառքի փաստաթուղթ №» или «Վաճառքի փաստաթուղթ:» (цифры и дефис, обычно 0000-XXXXX, если строки нет — пустая строка ""). КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО брать номер из Բեռնափոխադրման թերթիկ.\naddr=город, село, район или область из строки «Տեղափոխման հասցե» / «Հասցե» на языке оригинала HY/RU (1-3 слова, без номера дома и телефонов; если нет — пустая строка "", не писать none).\nitems=[{name:ТОЛЬКО РЕАЛЬНЫЙ ТЕКСТ из таблицы Ապրանքի անվանումը, qty:целое число СТРОГО из столбца Քանակ; если столбец Քանակ обрезан, скрыт, стёрт, размыт или цифра не читается — СТРОГО верни qty: 0, КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО угадывать или подставлять 1!}] без доставки (Տեղափոխություն), сборки (Հավաքում) и фурнитуры. Если таблица с товарами не видна — items=[].';
+    const prompt = 'Накладная EuroBaza (HY/RU/EN).\nВАЖНО: Если на фото НЕТ накладной, если снимок пустой, черный, темный, смазанный или это не накладная — верни items: [], doc: "", addr: "". Категорически запрещено выдумывать или генерировать несуществующие товары!\ndoc=номер СТРОГО только из строки «Վաճառքի փաստաթուղթ №» или «Վաճառքի փաստաթուղթ:» (цифры и дефис, обычно 0000-XXXXX, если строки нет — пустая строка ""). КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО брать номер из Բեռնափոխադրման թերթիկ.\naddr=город, село, район или область из строки «Տեղափոխման հասցե» / «Հասցե» на языке оригинала HY/RU (1-3 слова, без номера дома и телефонов; если нет — пустая строка "", не писать none).\nitems=[{name:ТОЛЬКО РЕАЛЬНЫЙ ТЕКСТ из таблицы Ապրանքի անվանումը, qty:целое число СТРОГО из столбца Քանակ; если столбец Քանակ обрезан, скрыт, стёрт, размыт или цифра не читается — СТРОГО верни qty: 0, КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО угадывать или подставлять 1!}] СТРОГО ИСКЛЮЧИ услуги доставки/перевозки (Տեղափոխություն, Առաքում, Доставка), сборки/монтажа/установки (Հավաքում, Կահույքի հավաքում, Հավաքման ծառայություն, Մոնտաժ, Տեղադրում, Сборка), подъёма (Բարձրացում) и фурнитуры. Если таблица с товарами не видна — items=[].';
     const schema = {
       type: 'OBJECT',
       properties: {
@@ -849,6 +869,8 @@ async function askGemini(b64){
     const cleanDoc = String(docNum || '').trim();
     const docKey = cleanDoc.replace(/[^0-9A-Za-z_-]+/g, '_').replace(/^_+|_+$/g, '');
     if (!Array.isArray(items) || !items.length) return;
+    items = items.filter(x => x && x.name && !classifyProduct(x.name).ignore);
+    if (!items.length) return;
     let m = g('ocrBonMdl'); if (m) m.remove();
     let isCity = defaultIsCity === 'reg' ? false : (defaultIsCity === 'city' ? true : !!defaultIsCity);
     const rows = items.map(x => {
