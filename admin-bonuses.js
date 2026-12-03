@@ -226,7 +226,8 @@ async function openAdmDocEditModal(code,dk){
    if(!pre||pre.type==='manual'){close();toast('Запись уже удалена',true);return}
    let prevP=null,nextDoc=null;
    const tr=await docRef.transaction(fresh=>{
-    if(!fresh||fresh.type==='manual')return;
+    if(fresh===null){prevP=null;nextDoc=null;return pre}
+    if(!fresh||fresh.type==='manual'){prevP=null;nextDoc=null;return}
     prevP=(fresh.p&&typeof fresh.p==='object')?Object.assign({},fresh.p):{};
     nextDoc={doc:fresh.doc||'\u2014',by:fresh.by||'Водитель',t:fresh.t||Date.now(),sum:calc.sum,qty:calc.qty,z:curZ,p:calc.p,ed:Date.now()};
     if(fresh.rep)nextDoc.rep=fresh.rep;
@@ -337,7 +338,8 @@ async function applyBatchRecalc(plan){
    if(!pre||pre.type==='manual')continue;
    let prevP=null,nextDoc=null,newP=null;
    const tr=await docRef.transaction(fresh=>{
-    if(!fresh||fresh.type==='manual')return;
+    if(fresh===null){prevP=null;nextDoc=null;newP=null;return pre}
+    if(!fresh||fresh.type==='manual'){prevP=null;nextDoc=null;newP=null;return}
     const curItems=admNormDocItems(fresh.it);if(!curItems.length)return;
     const z=(fresh.z===1||fresh.z===2)?fresh.z:1;
     let changed=false;

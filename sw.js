@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261202205348';
+const CACHE_NAME = 'eurobaza-v20261203113216';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const ASSETS = [
   './',
