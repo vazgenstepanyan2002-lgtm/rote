@@ -57,6 +57,51 @@ window.getVerText=function(cb){
  if(v)return cb(f(v));
  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json()).then(j=>cb(f(j.v))).catch(()=>cb(f('')));
 };
+window.openChangelogModal=async function(curVer){
+ const _e=s=>String(s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const fmtV=v=>/^\d{14}$/.test(v||'')?v.slice(6,8)+'.'+v.slice(4,6)+'.'+v.slice(0,4)+' '+v.slice(8,10)+':'+v.slice(10,12):(v||'');
+ const toMs=v=>/^\d{14}$/.test(v||'')?Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8),+v.slice(8,10),+v.slice(10,12),+v.slice(12,14)):0;
+ let list=window._ebChangelog;
+ if(!Array.isArray(list)){
+  try{const r=await fetch('changelog.json?t='+Date.now(),{cache:'no-store'});if(r.ok)list=await r.json()}catch(e){}
+  if(!Array.isArray(list)){try{const r2=await fetch('changelog.json');if(r2.ok)list=await r2.json()}catch(e){}}
+  if(Array.isArray(list))window._ebChangelog=list;else list=[];
+ }
+ let v=curVer||'';
+ if(!v){try{v=localStorage.getItem('APP_V')||''}catch(e){}}
+ let curIdx=-1;
+ if(v&&list.length){
+  curIdx=list.findIndex(x=>x&&x.v===v);
+  if(curIdx<0&&v.length>=12)curIdx=list.findIndex(x=>x&&x.v&&x.v.slice(0,12)===v.slice(0,12));
+  if(curIdx<0){const tv=toMs(v);let bd=300001;list.forEach((x,i)=>{const tx=toMs(x&&x.v);if(!tx)return;const d=Math.abs(tx-tv);if(d<bd){bd=d;curIdx=i}})}
+ }
+ const old=document.getElementById('verChMdl');if(old)old.remove();
+ const m=document.createElement('div');m.id='verChMdl';m.className='cm sheet-ov open';
+ let body='';
+ if(!list.length){
+  body='<div style="padding:14px;text-align:center;color:#94a3b8;font-size:13.5px">История обновлений пока недоступна</div>';
+ }else{
+  body=list.slice(0,6).map((it,idx)=>{
+   const isCur=idx===curIdx||(curIdx<0&&idx===0&&!v);
+   return '<div style="background:'+(isCur?'rgba(34,197,94,.08)':'rgba(255,255,255,.04)')+';border:1px solid '+(isCur?'rgba(34,197,94,.32)':'rgba(255,255,255,.08)')+';border-radius:14px;padding:12px 14px;margin-bottom:10px">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px">'
+    +'<span data-no-i18n="1" style="font-size:12px;font-weight:700;color:'+(isCur?'#4ade80':'#38bdf8')+'">'+_e(fmtV(it.v))+'</span>'
+    +(isCur?'<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:rgba(34,197,94,.16);color:#4ade80">Текущая</span>':'')
+    +'</div>'
+    +(it.title?'<div style="font-size:14.5px;font-weight:700;color:#f8fafc;margin-bottom:6px">'+_e(it.title)+'</div>':'')
+    +(Array.isArray(it.items)&&it.items.length?'<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.4;color:#cbd5e1">'+it.items.map(x=>'<li>'+_e(x)+'</li>').join('')+'</ul>':'')
+    +'</div>';
+  }).join('');
+ }
+ m.innerHTML='<div class="sheet-b"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="verChX">✕</button>'
+  +'<div style="font-size:18px;font-weight:800;color:#f8fafc;margin-bottom:4px">История обновлений</div>'
+  +(v?'<div style="font-size:12.5px;color:#94a3b8;margin-bottom:14px" data-no-i18n="1">'+_e(fmtV(v))+'</div>':'<div style="margin-bottom:12px"></div>')
+  +'<div style="max-height:60vh;overflow-y:auto;padding-right:2px">'+body+'</div></div>';
+ document.body.appendChild(m);
+ const close=()=>m.remove();
+ m.onclick=ev=>{if(ev.target===m)close()};
+ const xb=document.getElementById('verChX');if(xb)xb.onclick=close;
+};
 function gmapsUrl(h){
  const q=new URLSearchParams(h.split('?')[1]||''),via=[];
  for(let i=0;q.has('lat_via_'+i);i++)via.push(q.get('lat_via_'+i)+','+q.get('lon_via_'+i));
