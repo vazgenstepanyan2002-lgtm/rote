@@ -712,7 +712,6 @@ function drawTotals(){
  function resetTariffsDraft(){_tarState.draft=null;_tarState.savedSnap=null}
 
  function drawTariffs(){
-  if(isSubAdm()){S.TAB="online";if(Adm.drawOnline)Adm.drawOnline();return}
   _tarEnsureDraft();
   const cats=EB_CAT.CATEGORIES||[];
   const furnNm=EB_CAT.furnitureName||nm;
@@ -885,6 +884,7 @@ function drawTotals(){
     S.TARIFFS=cleanPayload;
     if(typeof EB_CAT.applyTariffs==="function")EB_CAT.applyTariffs(cleanPayload);
     Object.keys(draft).forEach(cd=>{const d=draft[cd];savedSnap[cd]={p1:d.p1,p2:d.p2}});
+    logSubAct("sys","tariffs_save","Обновлены тарифы бонусов",previewLines.join("; ").slice(0,220));
     toast("Тарифы обновлены для всех устройств");
     renderList();
     const b=g("tarTabBdg");
@@ -899,7 +899,6 @@ function drawTotals(){
  }
 
  function openTariffsModal(){
-  if(isSubAdm())return;
   S.TAB="tariffs";
   if(Adm.draw)Adm.draw();
  }

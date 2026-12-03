@@ -240,8 +240,7 @@ test('admin-*.js: субадмин изолирован от accounts и subadmi
   assert.ok(envSub.listenedPaths.includes('attendance/crewOff'), 'Субадмин должен видеть attendance/crewOff');
   assert.ok(envSub.listenedPaths.includes('config/tariffs'), 'Субадмин должен получать актуальные тарифы для расчётов');
   envSub.sandbox.window.Adm.drawTariffs();
-  assert.equal(envSub.sandbox.window.Adm.S.TAB, 'online', 'Субадмин не должен попадать на вкладку тарифов');
-  assert.ok(!envSub.els.view.innerHTML.includes('id="tarList"'), 'У субадмина не должен рендериться редактор тарифов');
+  assert.ok(envSub.els.view.innerHTML.includes('id="tarList"'), 'У субадмина должен рендериться редактор тарифов');
 
   const envMain = createMockEnv();
   envMain.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });

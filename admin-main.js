@@ -588,7 +588,7 @@
   updSubLogBdg();
   updTarTabBdg();
   const sub=isSubAdm();
-  if(sub&&(S.TAB==='crews'||S.TAB==='tariffs'||S.TAB==='sublog'))S.TAB='online';
+  if(sub&&(S.TAB==='crews'||S.TAB==='sublog'))S.TAB='online';
   if(S.TAB!=='sublog')S.SUB_LOG_OPEN=false;
   const tabsEl=document.querySelector('.tabs');
   if(tabsEl){
@@ -609,7 +609,7 @@
   if(verTab)verTab.hidden=false;
   if(ocrTab)ocrTab.hidden=false;
   if(crewsTab)crewsTab.hidden=sub;
-  if(tariffsTab)tariffsTab.hidden=sub;
+  if(tariffsTab)tariffsTab.hidden=false;
   if(sublogTab)sublogTab.hidden=sub;
   if(diagTab)diagTab.hidden=false;
   if(admAttBtn){admAttBtn.hidden=true;}
@@ -1082,7 +1082,7 @@ function openSelectModal(){
   else if(a==='open-car-sum'){e.stopPropagation();Adm.openAdmSumModal(b.dataset.id,b.dataset.sub||"cur")}
   else if(a==='open-car-month'){e.stopPropagation();const cv=Adm.parseCar(b.dataset.id);const hk=Object.keys(cv.hist).find(k=>cv.hist[k]&&cv.hist[k].m===b.dataset.m);if(hk)Adm.openAdmSumModal(b.dataset.id,hk);else{S.SEL=b.dataset.id;draw()}}
   else if(a==='opensel'){e.stopPropagation();openSelectModal()}
-  else if(a==='open-tariffs'){e.stopPropagation();if(!isSubAdm())Adm.openTariffsModal()}
+  else if(a==='open-tariffs'){e.stopPropagation();Adm.openTariffsModal()}
   else if(a==='cpcur'){e.stopPropagation();const curList=Adm.allCars().filter(c=>c.qty>0||c.sum>0).map(c=>({name:'Экипаж '+c.code+(c.crew.length?' ('+c.crew.join(', ')+')':''),sum:c.sum,qty:c.qty})).sort((a,b)=>b.sum-a.sum);copyReport('Текущий месяц (по экипажам)',curList,curList.reduce((a,x)=>a+x.qty,0),curList.reduce((a,x)=>a+x.sum,0))}
   else if(a==='csvcur'){
    e.stopPropagation();
@@ -1129,7 +1129,7 @@ function openSelectModal(){
  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=async ()=>{
   const nextTab=b.dataset.tab;
   if(!nextTab||nextTab===S.TAB)return;
-  if(isSubAdm()&&(nextTab==='crews'||nextTab==='tariffs'||nextTab==='sublog'))return;
+  if(isSubAdm()&&(nextTab==='crews'||nextTab==='sublog'))return;
   if(S.TAB==='tariffs'&&typeof Adm.hasUnsavedTariffs==='function'&&Adm.hasUnsavedTariffs()){
    const ok=await ask('Есть несохранённые изменения тарифов. Перейти без сохранения?',{title:'Несохранённые правки',okText:'Перейти',danger:true});
    if(!ok)return;
