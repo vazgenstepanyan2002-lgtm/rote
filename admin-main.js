@@ -563,18 +563,84 @@
   const L=devs(),by={};
   L.forEach(d=>{const v=d.u.v||'';by[v]=(by[v]||0)+1});
   const icRef='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
-  let h='<div class="hero" style="padding:14px 16px"><span>Опубликованная версия</span><div class="hero-row"><b style="font-size:22px;margin:0">'+(S.PUB===undefined?'…':S.PUB===null?'нет связи':esc(verFmt(S.PUB)))+'</b><a href="#" class="hero-re" data-act="pub">'+icRef+'<span>Проверить</span></a></div></div>';
+  let h='<div class="hero" style="padding:14px 16px"><span>Опубликованная версия</span><div class="hero-row"><b data-act="verInfo" data-ver="'+(S.PUB?esc(S.PUB):'')+'" style="font-size:22px;margin:0;'+(S.PUB?'cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.35)':'')+'">'+(S.PUB===undefined?'…':S.PUB===null?'нет связи':esc(verFmt(S.PUB)))+'</b><a href="#" class="hero-re" data-act="pub">'+icRef+'<span>Проверить</span></a></div></div>';
   h+='<div class="sec">Версии на устройствах</div>';
   if(!L.length)h+='<div class="empty-box">Данных пока нет.</div>';
   h+=Object.keys(by).sort().reverse().map(v=>{
    const old=S.PUB&&v!==S.PUB;
-   return '<div class="mr"><div class="rm"><div class="rt">'+esc(verFmt(v))+'</div><div class="rs">'+(old?'не последняя версия':'актуальная')+'</div></div><div class="rv'+(old?' warn':'')+'">'+by[v]+' устр.</div></div>';
+   return '<div class="mr" data-act="verInfo" data-ver="'+esc(v)+'" style="cursor:pointer"><div class="rm"><div class="rt">'+esc(verFmt(v))+'</div><div class="rs">'+(old?'не последняя версия':'актуальная')+'</div></div><div class="rv'+(old?' warn':'')+'">'+by[v]+' устр. <span style="opacity:.6;margin-left:4px">›</span></div></div>';
   }).join('');
   h+='<div class="sec">Принудительное обновление</div>'
    +'<div class="box"><span>Отправляет всем устройствам команду перезагрузить приложение с сервера. Устройство обновится, когда приложение открыто и в нём не заполняется форма.</span><br><br>'
    +'<span>Последняя команда:</span> '+(S.FU?'<b data-no-i18n="1">'+esc(new Date(S.FU).toLocaleString(admLoc()))+'</b> (<b>'+esc(ago(S.FU))+'</b>)':'<b>ещё не отправлялась</b>')+'</div>'
    +'<button class="btn" style="display:flex;align-items:center;justify-content:center;gap:7px" data-act="force">'+icRef+'<span>Обновить у всех</span></button>';
   g('view').innerHTML=h;
+ }
+ function parseVerMs(v){
+  if(!/^\d{14}$/.test(v||''))return 0;
+  return Date.UTC(+v.slice(0,4),+v.slice(4,6)-1,+v.slice(6,8),+v.slice(8,10),+v.slice(10,12),+v.slice(12,14));
+ }
+ async function loadChangelog(){
+  if(Array.isArray(S.CHANGELOG))return S.CHANGELOG;
+  try{
+   const r=await fetch('changelog.json?t='+Date.now(),{cache:'no-store'});
+   if(r.ok){S.CHANGELOG=await r.json();return S.CHANGELOG}
+  }catch(e){}
+  try{
+   const r2=await fetch('changelog.json');
+   if(r2.ok){S.CHANGELOG=await r2.json();return S.CHANGELOG}
+  }catch(e){}
+  return [];
+ }
+ function findChangelogEntry(list,v){
+  if(!Array.isArray(list)||!list.length||!v)return null;
+  let f=list.find(x=>x&&x.v===v);if(f)return f;
+  if(v.length>=12){f=list.find(x=>x&&x.v&&x.v.slice(0,12)===v.slice(0,12));if(f)return f;}
+  const tv=parseVerMs(v);if(!tv)return null;
+  let best=null,bestD=300001;
+  list.forEach(x=>{const tx=parseVerMs(x&&x.v);if(!tx)return;const d=Math.abs(tx-tv);if(d<bestD){bestD=d;best=x}});
+  return best;
+ }
+ async function openVerInfoModal(v){
+  if(!v)return;
+  const list=await loadChangelog();
+  const entry=findChangelogEntry(list,v);
+  const onThisVer=devs().filter(d=>(d.u.v||'')===v);
+  const isPub=S.PUB&&v===S.PUB;
+  const ov=document.createElement('div');ov.className='ov';
+  let body='<div style="padding:12px 14px">';
+  body+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px">'
+   +'<span style="font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:'+(isPub?'rgba(34,197,94,.16);color:#4ade80':'rgba(245,158,11,.16);color:#fbbf24')+'">'+(isPub?'Актуальная версия':'Не последняя версия')+'</span>'
+   +'<span style="font-size:12px;color:#94a3b8">'+(onThisVer.length?onThisVer.length+' устр.':'На устройствах не найдена')+'</span></div>';
+  if(entry){
+   body+='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px">';
+   if(entry.title)body+='<div style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:8px">'+esc(entry.title)+'</div>';
+   if(Array.isArray(entry.items)&&entry.items.length){
+    body+='<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.4;color:#cbd5e1">'
+     +entry.items.map(it=>'<li>'+esc(it)+'</li>').join('')+'</ul>';
+   }
+   body+='</div>';
+  }else{
+   body+='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px;color:#94a3b8">Подробное описание для этой версии не сохранено.</div>';
+   if(list.length){
+    body+='<div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin:8px 0 6px">Что нового в последних версиях</div>';
+    body+=list.slice(0,3).map(it=>'<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;margin-bottom:8px"><div style="font-size:12px;color:#38bdf8;font-weight:700;margin-bottom:4px" data-no-i18n="1">'+esc(verFmt(it.v))+(it.title?' · '+esc(it.title):'')+'</div><ul style="margin:0;padding-left:16px;font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:3px">'+(it.items||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('');
+   }
+  }
+  if(onThisVer.length){
+   body+='<div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin:8px 0 6px">Устройства с этой версией</div>';
+   body+='<div style="display:flex;flex-wrap:wrap;gap:6px">'+onThisVer.map(d=>{
+    const car=String(d.u.car||'').trim().toUpperCase();
+    return '<span data-no-i18n="1" style="font-size:12px;padding:4px 9px;border-radius:8px;background:rgba(148,163,184,.12);color:#e2e8f0">'+esc(dispName(d))+(car?' ('+esc(car)+')':'')+'</span>';
+   }).join('')+'</div>';
+  }
+  body+='</div>';
+  ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>📦 <span data-no-i18n="1">'+esc(verFmt(v))+'</span></b><button type="button" class="sel-x">✕</button></div><div class="sel-list" style="max-height:70vh;overflow-y:auto">'+body+'</div></div>';
+  document.body.appendChild(ov);
+  const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
+  ov.querySelector('.sel-x').onclick=close;
+  ov.onclick=e=>{if(e.target===ov)close()};
+  requestAnimationFrame(()=>ov.classList.add('show'));
  }
  function updTarTabBdg(){
   const b=g('tarTabBdg');if(!b)return;
@@ -1068,6 +1134,7 @@ function openSelectModal(){
   const b=e.target.closest('[data-act]');if(!b)return;
   const a=b.dataset.act;
   if(a==='pub'){e.preventDefault();S.PUB=undefined;draw();loadPub()}
+  else if(a==='verInfo'){e.stopPropagation();if(b.dataset.ver)openVerInfoModal(b.dataset.ver)}
   else if(a==='force')force();
   else if(a==='del'){e.stopPropagation();if(!isSubAdm())del(b.dataset.id)}
   else if(a==='setcar'){e.stopPropagation();openCarModal(b.dataset.id)}
