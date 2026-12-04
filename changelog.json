@@ -1,13 +1,13 @@
 [
   {
-    "v": "20261205014811",
+    "v": "20261205020103",
     "title": "Итоги экипажа и выбор месяца в админке",
     "items": [
+      "revert: restore original Points and Bonuses modal styles",
       "style: match Points and Bonuses sheets to Profile sheet design",
       "style: apply Telegram bottom-sheet style to Bonuses modal",
       "style: apply Telegram bottom-sheet style to Points modal",
-      "style: unify Points modal design with Chat and Profile",
-      "Обновление истории релизов и автозапись changelog без спама"
+      "style: unify Points modal design with Chat and Profile"
     ]
   },
   {

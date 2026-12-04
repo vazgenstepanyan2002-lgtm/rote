@@ -735,4 +735,28 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 @media (min-width: 1180px){
   body:has(#panel:not([hidden])){max-width:1300px}
 }
+/* ИИ-помощник админа */
+.adm-hd-btn.ai{background:linear-gradient(135deg,rgba(139,92,246,.22),rgba(59,130,246,.22));border-color:rgba(167,139,250,.45);color:#ddd6fe}
+.ai-ic{background:linear-gradient(135deg,rgba(139,92,246,.28),rgba(59,130,246,.26))!important;border-color:rgba(167,139,250,.45)!important}
+.ai-empty{margin:auto;text-align:center;padding:24px 16px;color:#94a3b8;max-width:320px}
+.ai-empty-ic{font-size:32px;margin-bottom:8px}
+.ai-empty b{display:block;color:#e2e8f0;font-size:15px;margin-bottom:6px}
+.ai-empty p{font-size:12.5px;line-height:1.45;margin:0}
+.ai-chips{display:flex;gap:6px;padding:8px 12px 4px;overflow-x:auto;scrollbar-width:none;background:#101827;border-top:1px solid rgba(255,255,255,.06);flex-shrink:0}
+.ai-chips::-webkit-scrollbar{display:none}
+.ai-chip{flex-shrink:0;padding:6px 11px;border-radius:99px;font-size:12px;font-weight:600;background:rgba(139,92,246,.14);border:1px solid rgba(167,139,250,.32);color:#ddd6fe;white-space:nowrap}
+.ai-chip:active{transform:scale(.96)}
+.ach-m.ai-m{background:rgba(30,41,59,.88);border:1px solid rgba(167,139,250,.25);align-self:flex-start;max-width:92%}
+.ach-m.ai-err{border-color:rgba(239,68,68,.45);background:rgba(69,10,10,.55)}
+.ai-txt{font-size:13.5px;line-height:1.48;color:#e2e8f0;word-break:break-word}
+.ai-txt b{color:#fff}
+.ai-txt code{background:rgba(255,255,255,.09);padding:1px 5px;border-radius:5px;font-size:12px}
+.ai-copy{background:none;border:none;padding:2px 4px;font-size:13px;opacity:.75;cursor:pointer}
+.ai-copy:active{opacity:1;transform:scale(.9)}
+.ai-loading .ach-bd{display:flex;align-items:center;gap:8px;color:#c4b5fd;font-size:13px}
+.ai-dots{display:inline-flex;gap:3px}
+.ai-dots i{width:6px;height:6px;border-radius:50%;background:#a78bfa;display:inline-block;animation:aiPulse 1.2s infinite ease-in-out}
+.ai-dots i:nth-child(2){animation-delay:.2s}
+.ai-dots i:nth-child(3){animation-delay:.4s}
+@keyframes aiPulse{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
 @supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}

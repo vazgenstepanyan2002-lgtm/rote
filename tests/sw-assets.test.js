@@ -46,7 +46,7 @@ test('sw.js: все файлы из ASSETS существуют, а обязат
     'index.html', 'admin.html', 'style.css', 'admin.css',
     'catalog.js', 'zones.js', 'i18n.js', 'push.js', 'auto-translations.json',
     'admin-core.js', 'admin-map.js', 'admin-bonuses.js', 'admin-ocr.js',
-    'admin-att.js', 'admin-comms.js', 'admin-main.js', 'manifest.json'
+    'admin-att.js', 'admin-comms.js', 'admin-ai.js', 'admin-main.js', 'manifest.json'
   ];
   for (const req of required) {
     assert.ok(assets.includes(req), `Обязательный файл ${req} должен быть в sw.js ASSETS`);

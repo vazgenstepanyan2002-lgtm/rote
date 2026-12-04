@@ -670,6 +670,7 @@
   const sublogTab=document.querySelector('.tabs button[data-tab="sublog"]');
   const diagTab=document.querySelector('.tabs button[data-tab="diag"]');
   const admAttBtn=g('admAttBtn');
+  const admAiBtn=g('admAiBtn');
   if(mapTab)mapTab.hidden=false;
   if(attTab)attTab.hidden=false;
   if(verTab)verTab.hidden=false;
@@ -679,6 +680,7 @@
   if(sublogTab)sublogTab.hidden=sub;
   if(diagTab)diagTab.hidden=false;
   if(admAttBtn){admAttBtn.hidden=true;}
+  if(admAiBtn){admAiBtn.hidden=sub;}
   if(sub&&S.SEL==='ADMIN')S.SEL='all';
   if(auth.currentUser&&!auth.currentUser.isAnonymous&&!g('panel').hidden)syncTabSubscriptions();
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',!!b.dataset.tab&&b.dataset.tab===S.TAB));

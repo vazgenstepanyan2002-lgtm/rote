@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261205014811';
+const CACHE_NAME = 'eurobaza-v20261205020103';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const ASSETS = [
   './',
@@ -28,6 +28,7 @@ const ASSETS = [
   'admin-ocr.js',
   'admin-att.js',
   'admin-comms.js',
+  'admin-ai.js',
   'admin-main.js',
   'manifest.json',
   'auto-translations.json',

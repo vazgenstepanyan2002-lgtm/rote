@@ -12,6 +12,7 @@ const ADMIN_MODULES = [
   'admin-ocr.js',
   'admin-att.js',
   'admin-comms.js',
+  'admin-ai.js',
   'admin-main.js'
 ];
 
@@ -188,6 +189,8 @@ test('admin-*.js: все 7 модулей загружаются без ошиб
     'attCurYm', 'attShiftYm', 'drawAtt', 'attAddWorker', 'attToggle', 'attMergeManualToApp', 'openAttWorkerModal', 'openCrewOffModal', 'attExportCsv', 'attCopyReport',
     // comms
     'admNotify', 'dmUnread', 'markAdmDmSeen', 'updAdmDmTabBadges', 'onDmSnap', 'onDmChannelSnap', 'updAdmChatBdg', 'markAdmChatSeen', 'renderAdmChat', 'openAdmChat', 'openAdmDm', 'renderSubLog', 'drawSubLog', 'openSubLogModal', 'openPushMgrModal', 'drawDiag', 'openAdmMenu',
+    // ai
+    'openAdmAi', 'buildAdminSnapshot',
     // main
     'draw', 'scheduleDraw', 'drawOnline', 'drawVer', 'drawCrews', 'refreshCrewsMgr', 'openCrewsManagerModal', 'loadPub',
     'ensureCarsDocsLoaded', 'ensureCarsHistLoaded', 'watchCarDocs', 'syncAttMonthSub', 'syncDmSubs', 'syncTabSubscriptions', 'pruneOlderByKey'
