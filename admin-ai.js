@@ -5,13 +5,15 @@
  const {
   S, g, esc, CUR, trAdm, ago, verFmt, auth, db,
   getCarsList, getCrewOffLbl, isSubAdm, devs, accByUid, dispName, parseDev, isLive,
-  toast, ask
+  dmUnread, toast, ask
  } = Adm;
 
  const AI_PROXY = 'https://eurobaza.vazgenstepanyan2002.workers.dev/ocr';
  const AI_MODELS = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
  const AI_CACHE_TTL = 60000; // 1 минута кэша, чтобы данные были свежими и не тратили лимиты Firebase
- const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|eurobaza|евробаз|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
+ const AI_LS_KEY = 'ADM_AI_HIST';
+ const AI_MAX_HIST = 24;
+ const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|непрочитан|л\/с|eurobaza|евробаз|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
 
  const QUICK_PROMPTS = [
   { label: '📊 Сводка за сегодня', prompt: 'Сделай краткую и чёткую сводку за сегодня: сколько заказов, общая сумма, какие экипажи работали и сколько водителей сейчас на линии.' },
@@ -22,6 +24,25 @@
 
  let _busy = false;
  let _lastDocsSyncAt = 0;
+
+ function loadAiHistory(){
+  if (Array.isArray(S.AI_HISTORY)) return S.AI_HISTORY;
+  try {
+   const raw = localStorage.getItem(AI_LS_KEY);
+   const arr = raw ? JSON.parse(raw) : [];
+   S.AI_HISTORY = Array.isArray(arr) ? arr.slice(-AI_MAX_HIST) : [];
+  } catch (e) {
+   S.AI_HISTORY = [];
+  }
+  return S.AI_HISTORY;
+ }
+
+ function saveAiHistory(){
+  try {
+   const clean = (S.AI_HISTORY || []).filter(x => x && !x.err).slice(-AI_MAX_HIST);
+   localStorage.setItem(AI_LS_KEY, JSON.stringify(clean));
+  } catch (e) {}
+ }
 
  function mkMonth(ms){
   const d = new Date(ms);
@@ -54,18 +75,18 @@
   return false;
  }
 
- async function ensureAiProjectData(){
+ async function ensureAiProjectData(force){
   const now = Date.now();
   const tasks = [];
-  if (typeof Adm.ensureCarsDocsLoaded === 'function' && (now - _lastDocsSyncAt > AI_CACHE_TTL)) {
+  if (typeof Adm.ensureCarsDocsLoaded === 'function' && (force || (now - _lastDocsSyncAt > AI_CACHE_TTL))) {
    tasks.push(Adm.ensureCarsDocsLoaded().then(() => { _lastDocsSyncAt = Date.now(); }).catch(() => {}));
   }
   if (typeof Adm.ensureCarsHistLoaded === 'function') {
-   tasks.push(Adm.ensureCarsHistLoaded(null, { ttl: 300000 }).catch(() => {}));
+   tasks.push(Adm.ensureCarsHistLoaded(null, force ? { force: true } : { ttl: 300000 }).catch(() => {}));
   }
   const ym = S.ATT_YM || mkMonth(now);
   const hasAtt = !!(S.ATT && S.ATT.months && S.ATT.months[ym]);
-  if (!hasAtt && db) {
+  if ((force || !hasAtt) && db) {
    tasks.push(
     db.ref('attendance/months/' + ym).once('value').then(s => {
      if (!S.ATT || typeof S.ATT !== 'object') S.ATT = {};
@@ -88,17 +109,20 @@
    const acc = accByUid(d.id);
    const car = String((d.u && d.u.car) || '').toUpperCase();
    const live = isLive(d);
+   const unread = typeof dmUnread === 'function' ? dmUnread(d.id) : 0;
    return {
     name: dispName(d),
     car: car || null,
     online: live,
     lastSeen: live ? 'сейчас' : ago(d.u && d.u.t),
     addr: (d.u && d.u.addr) || null,
+    unreadDm: unread || 0,
     blocked: !!((acc && acc.blocked) || (d.u && d.u.blocked)),
     ver: verFmt(d.u && d.u.v)
    };
   });
 
+  const allDocsPool = [];
   const crews = getCarsList().filter(cd => cd !== 'ADMIN').map(cd => {
    const raw = (S.CARS && S.CARS[cd]) || {};
    const parsed = typeof Adm.parseCar === 'function' ? Adm.parseCar(cd) : null;
@@ -120,21 +144,20 @@
       byDayMap[dk].docs++;
       byDayMap[dk].sum += sm;
      }
+     allDocsPool.push({
+      crew: cd,
+      t,
+      day: dk,
+      time: new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
+      addr: doc.adr || doc.addr || doc.client || '',
+      sum: sm,
+      zone: doc.zone || doc.z || ''
+     });
     }
    });
    const byDay = Object.keys(byDayMap).sort().map(dk => ({ day: dk, docs: byDayMap[dk].docs, sum: byDayMap[dk].sum }));
    const qtyTotal = parsed ? parsed.qty : Object.values(raw.qty || {}).reduce((a, v) => a + (+v || 0), 0);
    const bonusSum = parsed ? parsed.sum : 0;
-   const recentDocs = docsArr
-    .slice()
-    .sort((a, b) => (+b.t || 0) - (+a.t || 0))
-    .slice(0, 5)
-    .map(doc => ({
-     time: doc.t ? new Date(+doc.t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '',
-     addr: doc.adr || doc.addr || doc.client || '',
-     sum: +doc.sum || +doc.bonus || 0,
-     zone: doc.zone || doc.z || ''
-    }));
    const histObj = (raw.hist && typeof raw.hist === 'object') ? raw.hist : {};
    const recentHist = Object.keys(histObj)
     .sort()
@@ -159,10 +182,14 @@
     monthDocs,
     monthSum,
     byDay,
-    recentDocs,
     recentHist
    };
   });
+
+  const recentDocsAll = allDocsPool
+   .sort((a, b) => b.t - a.t)
+   .slice(0, 15)
+   .map(({ crew, day, time, addr, sum, zone }) => ({ crew, day, time, addr, sum, zone }));
 
   let ocrPendingCount = 0;
   Object.keys(S.USERS || {}).forEach(uid => {
@@ -195,6 +222,10 @@
    time: m.t ? ago(+m.t) : ''
   }));
 
+  const unreadDmList = drivers.filter(d => d.unreadDm > 0).map(d => ({ name: d.name, car: d.car, unread: d.unreadDm }));
+  const tariffsKeys = S.TARIFFS && typeof S.TARIFFS === 'object' ? Object.keys(S.TARIFFS).slice(0, 20) : [];
+  const tariffs = tariffsKeys.reduce((acc, k) => { acc[k] = S.TARIFFS[k]; return acc; }, {});
+
   const totalsSummary = crews.reduce((acc, c) => {
    acc.bonusSum += (+c.bonusSum || 0);
    acc.todayDocs += (+c.todayDocs || 0);
@@ -214,11 +245,14 @@
    driversOnline: drivers.filter(d => d.online).length,
    driversTotal: drivers.length,
    totalsSummary,
+   unreadDm: unreadDmList,
    drivers,
    crews,
+   recentDocsAll,
    ocrPendingCount,
    attMonth,
    attendance: attSummary,
+   tariffs,
    subadminLogRecent: sublog,
    recentChat
   };
@@ -234,25 +268,26 @@
 
   const sysText = snapshot
    ? [
-      'Ты — строгий ИИ-аналитик админ-панели службы доставки EuroBaza.',
-      'Отвечай на ' + langName + ' языке, кратко, структурированно и только по фактам.',
+      'Ты — строгий, внимательный и тактичный ИИ-аналитик админ-панели службы доставки EuroBaza.',
+      'Отвечай на ' + langName + ' языке. Адаптируй формат под запрос: на быстрый вопрос — лаконичная выжимка; на разбор проблемы — спокойный анализ и чёткие шаги.',
       'СТРОГИЙ ЗАПРЕТ НА ГАЛЛЮЦИНАЦИИ: используй ИСКЛЮЧИТЕЛЬНО числа, имена, адреса и даты из JSON-среза ниже.',
       'Если каких-то данных нет (массив пустой, дата отсутствует или значение равно 0) — прямо напиши, что данных нет или значение 0. ЗАПРЕЩЕНО додумывать, угадывать, округлять или придумывать причины.',
       'Для общих итогов бери уже посчитанные числа из общего итога (не складывай суммы приблизительно в уме).',
-      'Никогда не пиши в ответе технические названия полей из JSON (например todaySum, yesterdaySum, bonusSum, qtyTotal, byDay, totalsSummary) — называй показатели простым человеческим языком.',
+      'Никогда не пиши в ответе технические названия полей из JSON (например todaySum, yesterdaySum, bonusSum, qtyTotal, byDay, totalsSummary, unreadDm) — называй показатели простым человеческим языком.',
       'Валюта в проекте: ' + CUR + '. Используй списки и **жирный** шрифт для ключевых цифр и имён.',
       '',
       'АКТУАЛЬНЫЙ СРЕЗ ДАННЫХ EUROBAZA:',
       JSON.stringify(snapshot)
      ].join('\n')
    : [
-      'Ты — умный, вежливый и точный ИИ-помощник.',
-      'Отвечай на ' + langName + ' языке кратко, понятно и по делу.',
+      'Ты — умный, эмпатичный и точный ИИ-помощник.',
+      'Отвечай на ' + langName + ' языке, подстраиваясь под тон и настроение собеседника — живо, естественно и по делу.',
+      'Учитывай контекст предыдущих сообщений в этом диалоге.',
       'Если не знаешь точного ответа или факта — честно скажи об этом, не выдумывай.',
       'Просто отвечай на сообщение пользователя. Не приплетай статистику, заказы или данные проекта, если пользователь сам о них не спрашивает.'
      ].join('\n');
 
-  const contents = history.slice(-8).map(m => ({
+  const contents = history.slice(-16).map(m => ({
    role: m.role === 'model' ? 'model' : 'user',
    parts: [{ text: String(m.text || '') }]
   }));
@@ -320,7 +355,7 @@
  function renderAiMessages(){
   const box = g('admAiList');
   if (!box) return;
-  const list = S.AI_HISTORY || [];
+  const list = loadAiHistory();
   if (!list.length && !_busy) {
    box.innerHTML =
     '<div class="ai-empty">' +
@@ -337,7 +372,11 @@
    if (m.err) {
     return '<div class="ach-m ai-m ai-err"><div class="ach-mt"><span>⚠️ ' + esc(trAdm('Ошибка ИИ')) + '</span></div><div class="ach-bd"><span class="ach-tx" data-no-i18n="1">' + esc(m.text) + '</span></div></div>';
    }
-   return '<div class="ach-m ai-m"><div class="ach-mt"><span>✨ ' + esc(trAdm('ИИ-помощник')) + '</span><button type="button" class="ai-copy" data-aicp="' + idx + '" title="' + esc(trAdm('Копировать')) + '">📋</button></div><div class="ach-bd"><div class="ai-txt" data-no-i18n="1">' + formatAiHtml(m.text) + '</div><span class="ach-tm">' + esc(m.time || '') + '</span></div></div>';
+   const acts = m.proj
+    ? '<span class="ai-m-acts"><button type="button" class="ai-copy" data-aiverify="' + idx + '" title="' + esc(trAdm('Сверить с базой')) + '">🔄</button><button type="button" class="ai-copy" data-aicp="' + idx + '" title="' + esc(trAdm('Копировать')) + '">📋</button></span>'
+    : '<button type="button" class="ai-copy" data-aicp="' + idx + '" title="' + esc(trAdm('Копировать')) + '">📋</button>';
+   const tmLbl = (m.verified ? '✓ ' + esc(trAdm('Сверено')) + ' ' : '') + esc(m.time || '');
+   return '<div class="ach-m ai-m"><div class="ach-mt"><span>✨ ' + esc(trAdm('ИИ-помощник')) + '</span>' + acts + '</div><div class="ach-bd"><div class="ai-txt" data-no-i18n="1">' + formatAiHtml(m.text) + '</div><span class="ach-tm">' + tmLbl + '</span></div></div>';
   }).join('');
 
   if (_busy) {
@@ -350,9 +389,10 @@
  async function sendAiPrompt(text, forceProject){
   const q = String(text || '').trim();
   if (!q || _busy || isSubAdm()) return;
-  if (!S.AI_HISTORY) S.AI_HISTORY = [];
+  loadAiHistory();
   const tm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  S.AI_HISTORY.push({ role: 'user', text: q, time: tm });
+  const isProj = needsProjectContext(q, forceProject);
+  S.AI_HISTORY.push({ role: 'user', text: q, time: tm, proj: isProj });
   _busy = true;
   const snd = g('admAiSnd'), inp = g('admAiInp');
   if (snd) snd.disabled = true;
@@ -361,13 +401,14 @@
 
   try {
    let snap = null;
-   if (needsProjectContext(q, forceProject)) {
-    await ensureAiProjectData();
+   if (isProj) {
+    await ensureAiProjectData(false);
     snap = buildAdminSnapshot();
    }
    const ans = await callGeminiAdmin(S.AI_HISTORY.filter(x => !x.err), snap);
    const atm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-   S.AI_HISTORY.push({ role: 'model', text: ans, time: atm });
+   S.AI_HISTORY.push({ role: 'model', text: ans, time: atm, proj: isProj });
+   saveAiHistory();
   } catch (e) {
    S.AI_HISTORY.push({ role: 'model', err: true, text: (e && e.message) || 'Не удалось получить ответ ИИ' });
   } finally {
@@ -376,6 +417,39 @@
    if (inp) inp.disabled = false;
    renderAiMessages();
    if (inp) inp.focus();
+  }
+ }
+
+ async function verifyAiAnswer(idx){
+  if (_busy || isSubAdm()) return;
+  loadAiHistory();
+  let userMsg = null;
+  for (let i = idx - 1; i >= 0; i--) {
+   if (S.AI_HISTORY[i] && S.AI_HISTORY[i].role === 'user') { userMsg = S.AI_HISTORY[i]; break; }
+  }
+  if (!userMsg) return;
+  _busy = true;
+  const snd = g('admAiSnd'), inp = g('admAiInp');
+  if (snd) snd.disabled = true;
+  if (inp) inp.disabled = true;
+  renderAiMessages();
+
+  try {
+   await ensureAiProjectData(true);
+   const snap = buildAdminSnapshot();
+   const subHist = S.AI_HISTORY.slice(0, idx).filter(x => !x.err);
+   const ans = await callGeminiAdmin(subHist, snap);
+   const atm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+   S.AI_HISTORY[idx] = { role: 'model', text: ans, time: atm, proj: true, verified: true };
+   saveAiHistory();
+   toast(trAdm('Данные сверены с базой'));
+  } catch (e) {
+   toast((e && e.message) || trAdm('Ошибка сверки'), true);
+  } finally {
+   _busy = false;
+   if (snd) snd.disabled = false;
+   if (inp) inp.disabled = false;
+   renderAiMessages();
   }
  }
 
@@ -435,14 +509,18 @@
   g('admAiX').onclick = close;
   ov.onclick = e => { if (e.target === ov) close(); };
   g('admAiClr').onclick = async () => {
-   if (!S.AI_HISTORY || !S.AI_HISTORY.length) return;
+   const hist = loadAiHistory();
+   if (!hist.length) return;
    if (await ask(trAdm('Очистить историю диалога с ИИ?'), { title: trAdm('Очистка чата'), okText: trAdm('Очистить'), danger: true })) {
     S.AI_HISTORY = [];
+    try { localStorage.removeItem(AI_LS_KEY); } catch (e) {}
     renderAiMessages();
    }
   };
 
   g('admAiList').onclick = e => {
+   const vf = e.target.closest('[data-aiverify]');
+   if (vf) { verifyAiAnswer(+vf.dataset.aiverify); return; }
    const cp = e.target.closest('[data-aicp]');
    if (!cp) return;
    const item = S.AI_HISTORY && S.AI_HISTORY[+cp.dataset.aicp];
