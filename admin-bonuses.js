@@ -45,7 +45,7 @@ function admPickMonth(defaultMK){
   }
   const cap=s=>s?s.charAt(0).toUpperCase()+s.slice(1):"";
   const opts=names.map((n,i)=>'<option value="'+(i+1)+'"'+(i===defM?" selected":"")+">"+esc(cap(n))+"</option>").join("");
-  const ov=document.createElement("div");ov.id="admPickMdl";ov.className="ov show";ov.style.zIndex="320";
+  const ov=document.createElement("div");ov.id="admPickMdl";ov.className="ov show";ov.style.zIndex="580";
   ov.innerHTML='<div class="dlg" style="max-width:340px">'
    +'<div class="dlg-ic" style="background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.4);color:#fde047">📅</div>'
    +'<div class="dlg-t">Выберите месяц и год</div>'
