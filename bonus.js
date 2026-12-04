@@ -93,6 +93,7 @@
      if (inp2 && document.activeElement !== inp2) inp2.value = s.qty2;
     }));
     upd();
+    checkPrevMonthWarning();
     const sm = g("bnSm");
     if (sm && sm.classList.contains("open")) {
      if (sm.querySelector(".bn-back") && CUR_VIEW && CUR_VIEW.k === "cur") showMonth("cur");
@@ -326,13 +327,17 @@
   return L==='ru'?nm+' '+p[0]+' г.':nm+' '+p[0];
  }
  // Окно выбора месяца и года, возвращает 'YYYY-MM' или null
- function pickMonth(){return new Promise(res=>{
+ function pickMonth(defaultMK){return new Promise(res=>{
   const old=g('mPick');if(old)old.remove();
   const now=new Date(),L=curLang(),names=MN[L]||MN.ru;
-  const opts=names.map((n,i)=>'<option value="'+(i+1)+'"'+(i===now.getMonth()?' selected':'')+'>'+capName(n)+'</option>').join('');
+  let defY=now.getFullYear(),defM=now.getMonth();
+  if(typeof defaultMK==='string'&&/^\d{4}-\d{2}$/.test(defaultMK)){
+   const p=defaultMK.split('-');defY=+p[0];defM=+p[1]-1;
+  }
+  const opts=names.map((n,i)=>'<option value="'+(i+1)+'"'+(i===defM?' selected':'')+'>'+capName(n)+'</option>').join('');
   const m=document.createElement('div');m.id='mPick';m.className='cm open';
   m.innerHTML='<div class="cm-b bn-pk"><div class="cm-i">📅</div><div class="cm-t">Выберите месяц и год</div>'
-   +'<div class="bn-pkr"><select id="pkM">'+opts+'</select><input id="pkY" type="number" inputmode="numeric" min="2000" max="2100" value="'+now.getFullYear()+'"></div>'
+   +'<div class="bn-pkr"><select id="pkM">'+opts+'</select><input id="pkY" type="number" inputmode="numeric" min="2000" max="2100" value="'+defY+'"></div>'
    +'<div class="cm-r"><button id="pkNo">Отмена</button><button id="pkOk" class="cm-ok">Сохранить</button></div></div>';
   document.body.appendChild(m);
   const done=v=>{m.remove();res(v)};
@@ -461,10 +466,10 @@
   CUR_VIEW={k:k,title:monthName(d.m||k),rows:d.rows||[]};
   setFoot(k);detailView(d.rows,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'long'}));
  }
- async function saveMonth(){
+ async function saveMonth(defaultMK){
   if(!CAR_CODE){showNoCrewAlert();return}
   if(!sumRows().length){tst('Пока ничего не выбрано','err');return}
-  const mk=await pickMonth();if(!mk)return;
+  const mk=await pickMonth(typeof defaultMK==='string'?defaultMK:'');if(!mk)return;
   const ok=await askC('Сохранить итоги за выбранный месяц и обнулить количества?','Сохранить','💾');
   if(!ok)return;
   clearTimeout(_qtyTimer);_qtyTimer=null;_qtyBuf={};
@@ -665,6 +670,99 @@
   return m;
  }
 
+ let _prevCheckKey='',_prevCheckBusy=false;
+ function showPrevMonthAlert(prevMK){
+  let m=g('prevMonthMdl');if(m)m.remove();
+  const L=curLang(),mName=monthName(prevMK);
+  const T={
+   ru:{
+    pill:'Прошлый месяц',
+    title:'Бонусы за '+mName,
+    text:'Текущие бонусы остались с предыдущего месяца. Проверьте, все ли накладные за прошлый месяц добавлены, и сохраните итоги, чтобы начать новый месяц с нуля.',
+    hint:'Как сохранить: нажмите «📋 Итоги» → «💾 Сохранить» и выберите '+mName+'.',
+    save:'💾 Сохранить',
+    ok:'Понятно'
+   },
+   hy:{
+    pill:'Անցած ամիս',
+    title:'Բոնուսներ՝ '+mName,
+    text:'Ընթացիկ բոնուսները մնացել են նախորդ ամսից։ Ստուգեք, արդյոք անցած ամսվա բոլոր ապրանքագրերը ավելացված են, և պահպանեք արդյունքները՝ նոր ամիսը զրոյից սկսելու համար։',
+    hint:'Ինչպես պահպանել՝ բացեք «📋 Արդյունքներ» → սեղմեք «💾 Պահպանել» և ընտրեք '+mName+'։',
+    save:'💾 Պահպանել',
+    ok:'Պարզ է'
+   },
+   en:{
+    pill:'Previous month',
+    title:'Bonuses from '+mName,
+    text:'Current bonuses are from the previous month. Please check that all invoices from last month are added and save the totals to start the new month fresh.',
+    hint:'How to save: open “📋 Summary” → tap “💾 Save” and select '+mName+'.',
+    save:'💾 Save',
+    ok:'Got it'
+   }
+  }[L]||{
+   pill:'Прошлый месяц',
+   title:'Бонусы за '+mName,
+   text:'Текущие бонусы остались с предыдущего месяца. Проверьте, все ли накладные за прошлый месяц добавлены, и сохраните итоги, чтобы начать новый месяц с нуля.',
+   hint:'Как сохранить: нажмите «📋 Итоги» → «💾 Сохранить» и выберите '+mName+'.',
+   save:'💾 Сохранить',
+   ok:'Понятно'
+  };
+  m=document.createElement('div');m.id='prevMonthMdl';m.className='cm open';
+  m.innerHTML='<div class="cm-b nc-box">'
+   +'<button type="button" class="pm-x" id="pmWarnX" aria-label="Закрыть">✕</button>'
+   +'<div class="nc-ring"><div class="nc-in"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M12 14v3"/><path d="M12 19h.01"/></svg></div></div>'
+   +'<div class="nc-pill"><i></i><span>'+esc(T.pill)+'</span></div>'
+   +'<div class="nc-t">'+esc(T.title)+'</div>'
+   +'<div class="nc-s">'+esc(T.text)+'</div>'
+   +'<div style="margin:0 0 14px;padding:9px 11px;border-radius:12px;background:rgba(251,191,36,.09);border:1px solid rgba(251,191,36,.24);color:#fde68a;font-size:12px;line-height:1.45;text-align:left">'+esc(T.hint)+'</div>'
+   +'<div class="nc-acts">'
+   +'<button type="button" class="nc-chat" id="pmWarnSave">'+esc(T.save)+'</button>'
+   +'<button type="button" class="nc-ok" id="pmWarnOk">'+esc(T.ok)+'</button>'
+   +'</div></div>';
+  document.body.appendChild(m);
+  const close=()=>m.remove();
+  g('pmWarnX').onclick=close;
+  g('pmWarnOk').onclick=close;
+  m.onclick=ev=>{if(ev.target===m)close()};
+  g('pmWarnSave').onclick=()=>{
+   close();
+   openSum();
+   saveMonth(prevMK);
+  };
+ }
+ async function checkPrevMonthWarning(){
+  if(!CAR_CODE||_prevCheckBusy)return;
+  const bn=g('bnMdl');if(!bn||!bn.classList.contains('open'))return;
+  if(!sumRows().length)return;
+  const curMK=MK(new Date()),key=CAR_CODE+'_'+curMK;
+  try{if(sessionStorage.getItem('BON_PREV_WARNED_'+key)==='1')return}catch(e){}
+  if(_prevCheckKey===key)return;
+  if(!fbReady()){
+   if(window._fbAuthReady)window._fbAuthReady.then(()=>{checkPrevMonthWarning()});
+   return;
+  }
+  _prevCheckBusy=true;
+  try{
+   const snap=await firebase.database().ref('cars/'+CAR_CODE+'/docs').once('value');
+   const val=snap.val()||{};
+   _prevCheckKey=key;
+   const bnNow=g('bnMdl');
+   if(!bnNow||!bnNow.classList.contains('open')||!sumRows().length)return;
+   let prevMK='';
+   Object.keys(val).forEach(k=>{
+    const rec=val[k];
+    const t=rec&&+rec.t||0;
+    if(!t)return;
+    const mk=MK(new Date(t));
+    if(mk<curMK&&(!prevMK||mk<prevMK))prevMK=mk;
+   });
+   if(prevMK&&!g('prevMonthMdl')){
+    try{sessionStorage.setItem('BON_PREV_WARNED_'+key,'1')}catch(e){}
+    showPrevMonthAlert(prevMK);
+   }
+  }catch(e){}finally{_prevCheckBusy=false}
+ }
+
  function openBon(noPush){
   if (!CAR_CODE) {
    try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
@@ -676,6 +774,7 @@
   m.classList.add('open');lock(true);
   try{sessionStorage.setItem('BON_WAS_OPEN','1')}catch(e){}
   if(!noPush){try{history.pushState({bn:1},'')}catch(e){}}
+  checkPrevMonthWarning();
  }
  function closeBon(src){
   flushQty();
@@ -685,7 +784,7 @@
   try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
   if(src!=='pop'){try{if(history.state&&history.state.bn)setTimeout(()=>history.back(),0)}catch(e){}}
  }
- window.addEventListener('popstate',()=>{if(Date.now()<(window._tvSkipPopUntil||0))return;if(skipPop>0){skipPop--;return}const repush=()=>{const m=g('bnMdl');if(m&&m.classList.contains('open'))try{history.pushState({bn:1},'')}catch(e){}};const tv=g('tvMdl');if(tv){window._tvSkipPopUntil=Date.now()+150;if(typeof tv._tvClose==='function')tv._tvClose('pop');else tv.remove();return}if(g('bnDocsMdl')){const c=g('bdX');if(c)c.click();else g('bnDocsMdl').remove();repush();return}if(g('noCrewMdl')){g('noCrewMdl').remove();repush();return}if(g('mPick')){g('mPick').remove();repush();return}if(g('ocrLiveCam')){const c=g('olcClose');if(c)c.click();repush();return}if(g('ocrCatMdl')){const c=g('obPkX');if(c)c.click();repush();return}if(g('ocrSrcMdl')){const c=g('ocrPickNo');if(c)c.click();repush();return}if(g('ocrBonMdl')){const c=g('obX');if(c)c.click();repush();return}const o=g('bnSm');if(o&&o.classList.contains('open')){o.classList.remove('open');repush();return}const m=g('bnMdl');if(m&&m.classList.contains('open'))closeBon('pop')});
+ window.addEventListener('popstate',()=>{if(Date.now()<(window._tvSkipPopUntil||0))return;if(skipPop>0){skipPop--;return}const repush=()=>{const m=g('bnMdl');if(m&&m.classList.contains('open'))try{history.pushState({bn:1},'')}catch(e){}};const tv=g('tvMdl');if(tv){window._tvSkipPopUntil=Date.now()+150;if(typeof tv._tvClose==='function')tv._tvClose('pop');else tv.remove();return}if(g('bnDocsMdl')){const c=g('bdX');if(c)c.click();else g('bnDocsMdl').remove();repush();return}if(g('prevMonthMdl')){g('prevMonthMdl').remove();repush();return}if(g('noCrewMdl')){g('noCrewMdl').remove();repush();return}if(g('mPick')){g('mPick').remove();repush();return}if(g('ocrLiveCam')){const c=g('olcClose');if(c)c.click();repush();return}if(g('ocrCatMdl')){const c=g('obPkX');if(c)c.click();repush();return}if(g('ocrSrcMdl')){const c=g('ocrPickNo');if(c)c.click();repush();return}if(g('ocrBonMdl')){const c=g('obX');if(c)c.click();repush();return}const o=g('bnSm');if(o&&o.classList.contains('open')){o.classList.remove('open');repush();return}const m=g('bnMdl');if(m&&m.classList.contains('open'))closeBon('pop')});
  const restoreBon=()=>{try{if(sessionStorage.getItem('BON_WAS_OPEN')==='1'&&(!g('bnMdl')||!g('bnMdl').classList.contains('open')))openBon(true)}catch(e){}};setTimeout(restoreBon,120);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(restoreBon,150)});
 
  // Обновление цен в реальном времени при изменении тарифов из админки
