@@ -10,7 +10,7 @@
 
  const AI_PROXY = 'https://eurobaza.vazgenstepanyan2002.workers.dev/ocr';
  const AI_MODELS = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
- const AI_CACHE_TTL = 180000; // 3 минуты кэша, чтобы не тратить лимиты Firebase
+ const AI_CACHE_TTL = 60000; // 1 минута кэша, чтобы данные были свежими и не тратили лимиты Firebase
  const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|eurobaza|евробаз|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
 
  const QUICK_PROMPTS = [
@@ -195,6 +195,17 @@
    time: m.t ? ago(+m.t) : ''
   }));
 
+  const totalsSummary = crews.reduce((acc, c) => {
+   acc.bonusSum += (+c.bonusSum || 0);
+   acc.todayDocs += (+c.todayDocs || 0);
+   acc.todaySum += (+c.todaySum || 0);
+   acc.yesterdayDocs += (+c.yesterdayDocs || 0);
+   acc.yesterdaySum += (+c.yesterdaySum || 0);
+   acc.monthDocs += (+c.monthDocs || 0);
+   acc.monthSum += (+c.monthSum || 0);
+   return acc;
+  }, { bonusSum: 0, todayDocs: 0, todaySum: 0, yesterdayDocs: 0, yesterdaySum: 0, monthDocs: 0, monthSum: 0 });
+
   return {
    now: new Date(now).toLocaleString('ru-RU'),
    today: todayStr,
@@ -202,6 +213,7 @@
    currency: CUR,
    driversOnline: drivers.filter(d => d.online).length,
    driversTotal: drivers.length,
+   totalsSummary,
    drivers,
    crews,
    ocrPendingCount,
@@ -222,18 +234,21 @@
 
   const sysText = snapshot
    ? [
-      'Ты — встроенный ИИ-аналитик админ-панели службы доставки EuroBaza.',
-      'Отвечай на ' + langName + ' языке, кратко, структурированно и по делу.',
-      'Опирайся ТОЛЬКО на актуальный JSON-срез данных ниже. Ничего не выдумывай; если каких-то данных нет в срезе, прямо скажи об этом.',
-      'Никогда не пиши в ответе технические названия полей из JSON (например todaySum, yesterdaySum, bonusSum, qtyTotal, byDay) — называй показатели простым человеческим языком.',
+      'Ты — строгий ИИ-аналитик админ-панели службы доставки EuroBaza.',
+      'Отвечай на ' + langName + ' языке, кратко, структурированно и только по фактам.',
+      'СТРОГИЙ ЗАПРЕТ НА ГАЛЛЮЦИНАЦИИ: используй ИСКЛЮЧИТЕЛЬНО числа, имена, адреса и даты из JSON-среза ниже.',
+      'Если каких-то данных нет (массив пустой, дата отсутствует или значение равно 0) — прямо напиши, что данных нет или значение 0. ЗАПРЕЩЕНО додумывать, угадывать, округлять или придумывать причины.',
+      'Для общих итогов бери уже посчитанные числа из общего итога (не складывай суммы приблизительно в уме).',
+      'Никогда не пиши в ответе технические названия полей из JSON (например todaySum, yesterdaySum, bonusSum, qtyTotal, byDay, totalsSummary) — называй показатели простым человеческим языком.',
       'Валюта в проекте: ' + CUR + '. Используй списки и **жирный** шрифт для ключевых цифр и имён.',
       '',
       'АКТУАЛЬНЫЙ СРЕЗ ДАННЫХ EUROBAZA:',
       JSON.stringify(snapshot)
      ].join('\n')
    : [
-      'Ты — умный, вежливый и полезный ИИ-помощник.',
+      'Ты — умный, вежливый и точный ИИ-помощник.',
       'Отвечай на ' + langName + ' языке кратко, понятно и по делу.',
+      'Если не знаешь точного ответа или факта — честно скажи об этом, не выдумывай.',
       'Просто отвечай на сообщение пользователя. Не приплетай статистику, заказы или данные проекта, если пользователь сам о них не спрашивает.'
      ].join('\n');
 
@@ -245,7 +260,9 @@
   const payload = {
    systemInstruction: { parts: [{ text: sysText }] },
    contents,
-   generationConfig: { temperature: snapshot ? 0.25 : 0.6, maxOutputTokens: 1200 }
+   generationConfig: snapshot
+    ? { temperature: 0, topP: 0.1, topK: 1, maxOutputTokens: 1200 }
+    : { temperature: 0.3, maxOutputTokens: 1200 }
   };
 
   let lastErr = 'Ошибка запроса к ИИ';
