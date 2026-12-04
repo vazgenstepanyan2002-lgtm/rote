@@ -11,7 +11,7 @@
  const AI_PROXY = 'https://eurobaza.vazgenstepanyan2002.workers.dev/ocr';
  const AI_MODELS = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
  const AI_CACHE_TTL = 180000; // 3 минуты кэша, чтобы не тратить лимиты Firebase
- const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|eurobaza|евробаз|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
+ const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|eurobaza|евробаз|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
 
  const QUICK_PROMPTS = [
   { label: '📊 Сводка за сегодня', prompt: 'Сделай краткую и чёткую сводку за сегодня: сколько заказов, общая сумма, какие экипажи работали и сколько водителей сейчас на линии.' },
@@ -80,6 +80,7 @@
  function buildAdminSnapshot(){
   const now = Date.now();
   const todayStr = mkDay(now);
+  const yesterdayStr = mkDay(now - 86400000);
   const curMonth = mkMonth(now);
   const list = devs();
 
@@ -98,18 +99,30 @@
    };
   });
 
-  const crews = getCarsList().map(cd => {
+  const crews = getCarsList().filter(cd => cd !== 'ADMIN').map(cd => {
    const raw = (S.CARS && S.CARS[cd]) || {};
    const parsed = typeof Adm.parseCar === 'function' ? Adm.parseCar(cd) : null;
    const docsObj = (raw.docs && typeof raw.docs === 'object') ? raw.docs : {};
    const docsArr = Object.keys(docsObj).map(k => docsObj[k]).filter(x => x && typeof x === 'object');
-   let todayDocs = 0, todaySum = 0, monthDocs = 0, monthSum = 0;
+   let todayDocs = 0, todaySum = 0, yesterdayDocs = 0, yesterdaySum = 0, monthDocs = 0, monthSum = 0;
+   const byDayMap = {};
+   const cutoffMs = now - 14 * 86400000;
    docsArr.forEach(doc => {
     const t = +doc.t || 0;
     const sm = +doc.sum || +doc.bonus || 0;
-    if (t && mkDay(t) === todayStr) { todayDocs++; todaySum += sm; }
-    if (t && mkMonth(t) === curMonth) { monthDocs++; monthSum += sm; }
+    if (t) {
+     const dk = mkDay(t);
+     if (dk === todayStr) { todayDocs++; todaySum += sm; }
+     if (dk === yesterdayStr) { yesterdayDocs++; yesterdaySum += sm; }
+     if (mkMonth(t) === curMonth) { monthDocs++; monthSum += sm; }
+     if (t >= cutoffMs) {
+      if (!byDayMap[dk]) byDayMap[dk] = { docs: 0, sum: 0 };
+      byDayMap[dk].docs++;
+      byDayMap[dk].sum += sm;
+     }
+    }
    });
+   const byDay = Object.keys(byDayMap).sort().map(dk => ({ day: dk, docs: byDayMap[dk].docs, sum: byDayMap[dk].sum }));
    const qtyTotal = parsed ? parsed.qty : Object.values(raw.qty || {}).reduce((a, v) => a + (+v || 0), 0);
    const bonusSum = parsed ? parsed.sum : 0;
    const recentDocs = docsArr
@@ -141,8 +154,11 @@
     totalDocs: docsArr.length,
     todayDocs,
     todaySum,
+    yesterdayDocs,
+    yesterdaySum,
     monthDocs,
     monthSum,
+    byDay,
     recentDocs,
     recentHist
    };
@@ -182,6 +198,7 @@
   return {
    now: new Date(now).toLocaleString('ru-RU'),
    today: todayStr,
+   yesterday: yesterdayStr,
    currency: CUR,
    driversOnline: drivers.filter(d => d.online).length,
    driversTotal: drivers.length,
@@ -208,6 +225,7 @@
       'Ты — встроенный ИИ-аналитик админ-панели службы доставки EuroBaza.',
       'Отвечай на ' + langName + ' языке, кратко, структурированно и по делу.',
       'Опирайся ТОЛЬКО на актуальный JSON-срез данных ниже. Ничего не выдумывай; если каких-то данных нет в срезе, прямо скажи об этом.',
+      'Никогда не пиши в ответе технические названия полей из JSON (например todaySum, yesterdaySum, bonusSum, qtyTotal, byDay) — называй показатели простым человеческим языком.',
       'Валюта в проекте: ' + CUR + '. Используй списки и **жирный** шрифт для ключевых цифр и имён.',
       '',
       'АКТУАЛЬНЫЙ СРЕЗ ДАННЫХ EUROBAZA:',

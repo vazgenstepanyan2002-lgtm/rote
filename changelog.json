@@ -1,13 +1,13 @@
 [
   {
-    "v": "20261205022053",
+    "v": "20261205022721",
     "title": "Итоги экипажа и выбор месяца в админке",
     "items": [
+      "feat(ai): smart context detection and cached data loading",
       "feat(admin): add AI assistant for main admin",
       "revert: restore original Points and Bonuses modal styles",
       "style: match Points and Bonuses sheets to Profile sheet design",
-      "style: apply Telegram bottom-sheet style to Bonuses modal",
-      "style: apply Telegram bottom-sheet style to Points modal"
+      "style: apply Telegram bottom-sheet style to Bonuses modal"
     ]
   },
   {
