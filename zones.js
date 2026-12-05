@@ -206,10 +206,10 @@
     },
 
     // Построение автомобильного маршрута с объездом дневных запретных зон (Кентрон + Нор хчуги)
-    async fetchSafeRoute(fromPt, toPt, avoidZone = true, extSignal) {
+    async fetchSafeRoute(fromPt, toPt, avoidZone = true, extSignal, withSteps = false) {
       const fetchOsrm = pts => {
         const c = pts.map(p => p.lon + ',' + p.lat).join(';');
-        const q = '?overview=full&geometries=geojson&alternatives=true';
+        const q = '?overview=full&geometries=geojson&alternatives=true' + (withSteps ? '&steps=true' : '');
         const one = u => fetchWithTimeout(u + c + q, 12000, extSignal).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();

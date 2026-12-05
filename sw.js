@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261205232416';
+const CACHE_NAME = 'eurobaza-v20261205234725';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const ASSETS = [
   './',
@@ -9,6 +9,7 @@ const ASSETS = [
   'storage.js',
   'geo.js',
   'zones.js',
+  'cameras.json',
   'bonus-engine.js',
   'catalog.js',
   'table-viewer.js',

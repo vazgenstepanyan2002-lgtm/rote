@@ -38,6 +38,27 @@
 #mapBox .maplibregl-popup-tip{border-top-color:#111827!important;border-bottom-color:#111827!important}
 #mapBox .maplibregl-popup{max-width:min(300px,86vw)!important}.mp-acts{display:flex;align-items:center;gap:8px;margin-top:10px}#mapBox .mp-nav,#mapBox .mp-done{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;flex:1 0 auto;width:auto!important;height:34px!important;margin:0!important;padding:0 12px!important;border-radius:10px!important;font-size:12.5px!important;font-weight:700!important;text-decoration:none;cursor:pointer;box-sizing:border-box;font-family:inherit;line-height:1!important;white-space:nowrap;box-shadow:none!important;transition:transform .12s}#mapBox .mp-nav svg,#mapBox .mp-done svg{flex-shrink:0}#mapBox .mp-nav{background:linear-gradient(135deg,rgba(250,204,21,.22),rgba(234,179,8,.14))!important;border:1px solid rgba(250,204,21,.52)!important;color:#fde047!important}#mapBox .mp-done{background:linear-gradient(135deg,rgba(16,185,129,.24),rgba(5,150,105,.16))!important;border:1px solid rgba(52,211,153,.52)!important;color:#6ee7b7!important}#mapBox .mp-nav:active,#mapBox .mp-done:active{transform:scale(.96)}.mp-nav{background:rgba(250,204,21,.2);border:1px solid rgba(250,204,21,.5);color:#fde047}.mp-done{background:rgba(16,185,129,.22);border:1px solid rgba(52,211,153,.5);color:#6ee7b7}
 #mapBox .maplibregl-popup-close-button{width:24px!important;height:24px!important;margin:0!important;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important;color:#94a3b8!important;font-size:16px!important;right:4px!important;top:4px!important}
+.mk-cam{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:10.5px;color:#fff;background:#1e293b;border:2.5px solid #ef4444;box-shadow:0 3px 10px rgba(0,0,0,.65);cursor:pointer;user-select:none}
+.mk-drv{width:34px;height:34px;border-radius:50%;background:rgba(56,189,248,.24);border:2px solid rgba(56,189,248,.8);display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px rgba(56,189,248,.65);pointer-events:none}
+.mk-drv svg{width:22px;height:22px;color:#fff;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7));transition:transform .25s ease}
+.nav-hud{position:absolute;top:10px;left:10px;right:10px;z-index:25;display:none;align-items:center;gap:12px;padding:11px 14px;border-radius:16px;background:rgba(13,19,31,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(56,189,248,.42);box-shadow:0 10px 28px rgba(0,0,0,.6);color:#f8fafc}
+.mapm.nav .nav-hud{display:flex}
+.mapm.nav .maplibregl-ctrl-top-left{top:84px!important}
+.mapm.nav .map-sat{top:84px!important}
+.nav-hud-ic{width:42px;height:42px;border-radius:12px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.4);color:#38bdf8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.nav-hud-b{min-width:0;flex:1}
+.nav-hud-d{font-size:20px;font-weight:900;color:#fde047;line-height:1.1}
+.nav-hud-t{font-size:13.5px;font-weight:700;color:#e2e8f0;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav-center{position:absolute;right:12px;bottom:14px;z-index:20;display:none;align-items:center;gap:6px;height:38px!important;width:auto!important;margin:0!important;padding:0 13px!important;border-radius:12px!important;background:rgba(13,19,31,.92)!important;border:1px solid rgba(56,189,248,.5)!important;color:#38bdf8!important;font-size:13px!important;font-weight:800!important;box-shadow:0 8px 22px rgba(0,0,0,.55)!important}
+.nav-center.show{display:inline-flex!important}
+.map-nav-go{width:100%!important;height:38px!important;margin:8px 0 0!important;padding:0 14px!important;border-radius:12px!important;background:linear-gradient(135deg,#0284c7,#0ea5e9)!important;border:1px solid rgba(125,211,252,.5)!important;color:#fff!important;font-size:13.5px!important;font-weight:800!important;display:flex!important;align-items:center;justify-content:center;gap:7px;box-shadow:0 6px 18px rgba(2,132,199,.35)!important}
+.nav-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.nav-bar-l{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.nav-bar-r{display:flex;align-items:center;gap:7px;margin-left:auto}
+.nav-btn-done,.nav-btn-stop{height:36px!important;width:auto!important;margin:0!important;padding:0 12px!important;border-radius:11px!important;font-size:13px!important;font-weight:800!important;display:inline-flex!important;align-items:center;justify-content:center;gap:5px;box-shadow:none!important}
+.nav-btn-done{background:linear-gradient(135deg,rgba(16,185,129,.26),rgba(5,150,105,.18))!important;border:1px solid rgba(52,211,153,.55)!important;color:#6ee7b7!important}
+.nav-btn-stop{background:rgba(244,63,94,.16)!important;border:1px solid rgba(244,63,94,.42)!important;color:#fda4af!important}
+#mapBox .mp-nav-in{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;flex:1 0 auto;width:auto!important;height:34px!important;margin:0!important;padding:0 12px!important;border-radius:10px!important;font-size:12.5px!important;font-weight:700!important;cursor:pointer;background:linear-gradient(135deg,rgba(56,189,248,.26),rgba(2,132,199,.18))!important;border:1px solid rgba(56,189,248,.55)!important;color:#7dd3fc!important;box-shadow:none!important}
 `;document.head.appendChild(t)})();
 (function(){
  const g=id=>document.getElementById(id);
@@ -79,12 +100,121 @@
   m.innerHTML='<div class="mapm-h"><span class="mapm-t"><span class="mapm-tic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span><span>Карта</span></span><span class="mapm-b"><button class="mdl-x" id="mapN"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg><span>Север</span></button><button class="mdl-x" id="mapFit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Весь маршрут</span></button><button class="mdl-x mapm-c" id="mapX" aria-label="Закрыть"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></span></div><div id="mapBox"></div><div id="mapInfo"></div>';
   document.body.appendChild(m);
   g('mapX').onclick=()=>closeMap();
-  g('mapFit').onclick=()=>{if(_fit)_fit()};
+  g('mapFit').onclick=()=>{if(typeof stopNav==='function'&&_nav&&_nav.on)stopNav();if(_fit)_fit()};
   g('mapN').onclick=()=>{if(_map)_map.easeTo({bearing:0,pitch:0,duration:350})};
   return m;
  }
+ let _camsP=null,_camMarkers=[],_nav=null,_startNavFn=null;
+ function loadCams(){
+  if(_camsP)return _camsP;
+  _camsP=fetch('cameras.json').then(r=>r.ok?r.json():[]).catch(()=>[]).then(a=>Array.isArray(a)?a:[]);
+  return _camsP;
+ }
+ function clearCamMarkers(){
+  _camMarkers.forEach(m=>{try{m.remove()}catch(e){}});
+  _camMarkers=[];
+ }
+ function ptSegDistM(lat,lon,la1,lo1,la2,lo2){
+  const ky=111132,kx=85000;
+  const px=(lon-lo1)*kx,py=(lat-la1)*ky;
+  const dx=(lo2-lo1)*kx,dy=(la2-la1)*ky;
+  const l2=dx*dx+dy*dy;
+  let t=l2>0?(px*dx+py*dy)/l2:0;
+  if(t<0)t=0;else if(t>1)t=1;
+  return Math.hypot(px-t*dx,py-t*dy);
+ }
+ function distToRouteM(lat,lon,coords){
+  let best=1e9;
+  for(let i=0;i<coords.length-1;i++){
+   const d=ptSegDistM(lat,lon,coords[i][1],coords[i][0],coords[i+1][1],coords[i+1][0]);
+   if(d<best)best=d;
+  }
+  return best;
+ }
+ function renderCameras(map,coords,onDone){
+  clearCamMarkers();
+  if(!coords||coords.length<2){if(onDone)onDone(0);return}
+  let minLa=90,maxLa=-90,minLo=180,maxLo=-180;
+  for(let i=0;i<coords.length;i++){
+   const lo=coords[i][0],la=coords[i][1];
+   if(la<minLa)minLa=la;if(la>maxLa)maxLa=la;
+   if(lo<minLo)minLo=lo;if(lo>maxLo)maxLo=lo;
+  }
+  minLa-=0.002;maxLa+=0.002;minLo-=0.002;maxLo+=0.002;
+  loadCams().then(cams=>{
+   if(_map!==map)return;
+   clearCamMarkers();
+   let cnt=0;
+   cams.forEach(c=>{
+    const la=c[0],lo=c[1],spd=c[2]||0;
+    if(la<minLa||la>maxLa||lo<minLo||lo>maxLo)return;
+    if(distToRouteM(la,lo,coords)>65)return;
+    cnt++;
+    const el=document.createElement('div');
+    el.className='mk-cam';
+    el.textContent=spd?String(spd):'📷';
+    const html='<b>📷 Камера скорости</b>'+(spd?'<br>Ограничение: <b>'+spd+' км/ч</b>':'');
+    const pop=new maplibregl.Popup({offset:14,closeOnClick:true}).setHTML(html);
+    _camMarkers.push(new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([lo,la]).setPopup(pop).addTo(map));
+   });
+   if(onDone)onDone(cnt);
+  });
+ }
+ function fmtDistM(m){
+  if(!Number.isFinite(m)||m<0)return '0 м';
+  if(m<1000)return (m<50?Math.round(m):Math.round(m/10)*10)+' м';
+  return (m/1000).toFixed(1)+' км';
+ }
+ function calcBearing(la1,lo1,la2,lo2){
+  const r=Math.PI/180,y=Math.sin((lo2-lo1)*r)*Math.cos(la2*r);
+  const x=Math.cos(la1*r)*Math.sin(la2*r)-Math.sin(la1*r)*Math.cos(la2*r)*Math.cos((lo2-lo1)*r);
+  return (Math.atan2(y,x)*180/Math.PI+360)%360;
+ }
+ function turnInfo(st){
+  if(!st||!st.maneuver)return{txt:'Двигайтесь прямо',ic:'up'};
+  const mn=st.maneuver,tp=mn.type||'',md=mn.modifier||'',nm=st.name?(' на '+st.name):'';
+  if(tp==='arrive')return{txt:'Вы прибыли к точке',ic:'ok'};
+  if(tp==='depart')return{txt:'Начните движение'+(st.name?' по '+st.name:''),ic:'up'};
+  if(tp==='roundabout'||tp==='rotary')return{txt:'Круговое движение'+(mn.exit?' (съезд '+mn.exit+')':'')+nm,ic:'round'};
+  if(md==='uturn')return{txt:'Развернитесь'+nm,ic:'uturn'};
+  if(md==='sharp left')return{txt:'Резко налево'+nm,ic:'left'};
+  if(md==='left')return{txt:'Поверните налево'+nm,ic:'left'};
+  if(md==='slight left')return{txt:'Левее'+nm,ic:'sleft'};
+  if(md==='sharp right')return{txt:'Резко направо'+nm,ic:'right'};
+  if(md==='right')return{txt:'Поверните направо'+nm,ic:'right'};
+  if(md==='slight right')return{txt:'Правее'+nm,ic:'sright'};
+  return{txt:'Прямо'+(st.name?' по '+st.name:''),ic:'up'};
+ }
+ function turnSvg(ic){
+  if(ic==='ok')return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+  if(ic==='left')return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v5.5"/></svg>';
+  if(ic==='right')return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5V20"/></svg>';
+  if(ic==='sleft')return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11V4h7"/><path d="M7 4l9 9v7"/></svg>';
+  if(ic==='sright')return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 11V4h-7"/><path d="M17 4l-9 9v7"/></svg>';
+  if(ic==='uturn')return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a5 5 0 0 1 0 10h-3"/></svg>';
+  if(ic==='round')return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="5"/><path d="M12 9V3m-3 3l3-3 3 3"/></svg>';
+  return '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m-6 6l6-6 6 6"/></svg>';
+ }
+ function stopNav(silent){
+  const n=_nav;_nav=null;
+  if(n){
+   if(n.watchId!=null&&navigator.geolocation){try{navigator.geolocation.clearWatch(n.watchId)}catch(e){}}
+   if(n.ctrl){try{n.ctrl.abort()}catch(e){}}
+   if(n.wl){try{n.wl.release()}catch(e){}}
+   if(n.mk){try{n.mk.remove()}catch(e){}}
+  }
+  const m=g('mapM');if(m)m.classList.remove('nav');
+  const cb=g('navCenter');if(cb)cb.classList.remove('show');
+  if(!silent&&_map){
+   _map.easeTo({pitch:0,bearing:0,duration:350});
+   if(typeof _resetView==='function')_resetView();
+  }
+ }
+ let _resetView=null;
  function closeMap(src){
-  _tok++;_fit=null;
+  stopNav(true);
+  clearCamMarkers();
+  _tok++;_fit=null;_resetView=null;_startNavFn=null;
   if(_routeCtrl){try{_routeCtrl.abort()}catch(e){}_routeCtrl=null}
   if(src!=='pop'){try{if(history.state&&history.state.map)setTimeout(()=>history.back(),0)}catch(e){}}
   if(_map){try{_map.remove()}catch(e){}_map=null}
@@ -113,6 +243,8 @@
   draw(cur,start,sv,tok);
  }
  function draw(cur,start,sv,tok){
+  stopNav(true);
+  clearCamMarkers();
   if(_routeCtrl){try{_routeCtrl.abort()}catch(e){}_routeCtrl=null}
   if(_map){try{_map.remove()}catch(e){}_map=null}
   const box=g('mapBox');box.innerHTML='';
@@ -134,7 +266,7 @@
    if(eta)h+='<br>'+esc(eta);
    if(it.sub)h+='<br><span data-no-i18n="1">'+esc(it.sub)+'</span>';
    if(inex)h+='<br><span style="color:#fbbf24">⚠️ Неточный адрес: Яндекс нашёл только район или город</span>';
-   h+='<div class="mp-acts"><a class="mp-nav" href="yandexnavi://build_route_on_map?lat_to='+lat+'&lon_to='+lon+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>Поехать</a>'+(base?'':'<button type="button" class="mp-done" data-oidx="'+it._origIdx+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Выполнено</button>')+'</div>';
+   h+='<div class="mp-acts"><button type="button" class="mp-nav-in" data-cidx="'+k+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>Навигация</button><a class="mp-nav" href="yandexnavi://build_route_on_map?lat_to='+lat+'&lon_to='+lon+'">Я.Нав</a>'+(base?'':'<button type="button" class="mp-done" data-oidx="'+it._origIdx+'"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>Готово</button>')+'</div>';
    markers.push({lngLat:[lon,lat],cls:base?'base':inex?'bad':'ok',lbl:base?'🏁':String(k+1),html:h});
   });
 
@@ -165,6 +297,11 @@
   syncSatBtn();
   box.appendChild(satBtn);
 
+  const hud=document.createElement('div');hud.id='navHud';hud.className='nav-hud';box.appendChild(hud);
+  const cBtn=document.createElement('button');cBtn.type='button';cBtn.id='navCenter';cBtn.className='nav-center';cBtn.textContent='⌖ Центр';box.appendChild(cBtn);
+  cBtn.onclick=()=>{if(_nav&&_nav.on){_nav.follow=true;cBtn.classList.remove('show');if(_nav.lastPos)_map.easeTo({center:[_nav.lastPos.lon,_nav.lastPos.lat],zoom:16.5,pitch:52,bearing:_nav.bearing||0,duration:350})}};
+  map.on('dragstart',()=>{if(_nav&&_nav.on&&_nav.follow){_nav.follow=false;cBtn.classList.add('show')}});
+
   _fit=()=>{
    if(_map!==map||!ll.length)return;
    if(ll.length===1)map.easeTo({center:ll[0],zoom:15,duration:350});
@@ -173,7 +310,25 @@
   if(ll.length>1)map.fitBounds(bounds,{padding:46,maxZoom:16,duration:0});
   else if(ll.length===1)map.jumpTo({center:ll[0],zoom:15});
 
-  box.onclick=ev=>{const db=ev.target.closest&&ev.target.closest(".mp-done");if(!db)return;const oi=+db.dataset.oidx;if(typeof window.toggleDone==="function")window.toggleDone(oi);const nx=(window.CUR||[]).map((x,idx)=>Object.assign({},x,{_origIdx:idx})).filter(x=>!x.done);if(!nx.length){closeMap();return}let sv2={};try{sv2=JSON.parse(localStorage.getItem("R_SAVE")||"{}")||{}}catch(e){}draw(nx,start,sv2,++_tok)};
+  box.onclick=ev=>{
+   const nb=ev.target.closest&&ev.target.closest('.mp-nav-in');
+   if(nb){
+    const ci=+nb.dataset.cidx;
+    if(cur[ci]&&typeof _startNavFn==='function'){
+     box.querySelectorAll('.maplibregl-popup').forEach(p=>p.remove());
+     _startNavFn(cur[ci]);
+    }
+    return;
+   }
+   const db=ev.target.closest&&ev.target.closest('.mp-done');
+   if(!db)return;
+   const oi=+db.dataset.oidx;
+   if(typeof window.toggleDone==='function')window.toggleDone(oi);
+   const nx=(window.CUR||[]).map((x,idx)=>Object.assign({},x,{_origIdx:idx})).filter(x=>!x.done);
+   if(!nx.length){closeMap();return}
+   let sv2={};try{sv2=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
+   draw(nx,start,sv2,++_tok);
+  };
   markers.forEach(mk=>{
    const pop=new maplibregl.Popup({offset:18,closeOnClick:true}).setHTML(mk.html);
    new maplibregl.Marker({element:mkEl(mk.cls,mk.lbl),anchor:'center'}).setLngLat(mk.lngLat).setPopup(pop).addTo(map);
@@ -282,15 +437,172 @@
   });
   setTimeout(()=>{if(_map===map){map.resize();if(ll.length>1)map.fitBounds(bounds,{padding:46,maxZoom:16,duration:0})}},160);
 
-  let note='Линия по прямой (загружаю дороги...)';
+  let note='Линия по прямой (загружаю дороги...)',_camCount=0;
+  const setRouteLine=(c,dashed)=>{
+   routeCoords=c;routeDashed=!!dashed;
+   if(styleReady&&map.getSource('route-src')){
+    map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:c}});
+    if(map.getLayer('route-dash'))map.setLayoutProperty('route-dash','visibility',dashed?'visible':'none');
+    if(map.getLayer('route-solid'))map.setLayoutProperty('route-solid','visibility',dashed?'none':'visible');
+   }
+  };
+  let _overviewCoords=ll.slice(),_overviewDashed=true;
+  _resetView=()=>{
+   setRouteLine(_overviewCoords,_overviewDashed);
+   renderCameras(map,_overviewCoords,cnt=>{_camCount=cnt;info()});
+   info();
+   if(_fit)_fit();
+  };
   function info(){
+   const gi=g('mapInfo');if(!gi)return;
+   if(_nav&&_nav.on){
+    const n=_nav,tgt=n.target,isBase=tgt&&String(tgt.name).indexOf('🏁')===0;
+    const remKm=n.remD>=1000?(n.remD/1000).toFixed(1)+' км':Math.round(n.remD||0)+' м';
+    const remMin=Math.max(1,Math.round((n.remT||0)/60));
+    let h='<div class="nav-bar"><div class="nav-bar-l"><span class="map-pill"><b>'+(n.spd||0)+'</b> км/ч</span><span class="map-pill km"><b>'+remKm+'</b></span><span class="map-pill tm"><b>'+remMin+' мин</b></span>';
+    if(_camCount)h+='<span class="map-pill">Камер: <b>'+_camCount+'</b></span>';
+    h+='</div><div class="nav-bar-r">';
+    if(!isBase&&tgt)h+='<button type="button" class="nav-btn-done" id="navDoneBtn">✓ Готово</button>';
+    h+='<button type="button" class="nav-btn-stop" id="navStopBtn">Стоп</button></div></div>';
+    gi.innerHTML=h;
+    const sd=g('navDoneBtn');
+    if(sd)sd.onclick=()=>{
+     if(typeof window.toggleDone==='function')window.toggleDone(tgt._origIdx);
+     const nx=(window.CUR||[]).map((x,idx)=>Object.assign({},x,{_origIdx:idx})).filter(x=>!x.done);
+     if(!nx.length){closeMap();return}
+     stopNav(true);
+     let sv2={};try{sv2=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
+     draw(nx,start,sv2,++_tok);
+     if(typeof _startNavFn==='function')_startNavFn(nx[0]);
+    };
+    const ss=g('navStopBtn');
+    if(ss)ss.onclick=()=>stopNav();
+    return;
+   }
    let h='<div class="map-stats"><span class="map-pill">Точек: <b>'+cur.length+'</b></span>';
    if(sv.totT&&typeof fmtT==='function')h+='<span class="map-pill tm">Время: <b>'+fmtT(sv.totT)+'</b></span>';
    if(sv.totD)h+='<span class="map-pill km">Путь: <b>'+Math.round(sv.totD/1000)+' км</b></span>';
+   if(_camCount)h+='<span class="map-pill">Камер: <b>'+_camCount+'</b></span>';
    h+='</div><div class="map-note"><i></i><span>'+esc(note)+'</span></div>';
    if(bad)h+='<div class="w">⚠️ Неточных адресов: '+bad+' (жёлтые маркеры). Маршрут приведёт в центр района, уточните улицу и дом.</div>';
-   g('mapInfo').innerHTML=h;
+   if(cur.length)h+='<button type="button" class="map-nav-go" id="mapNavGo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Начать навигацию</span></button>';
+   gi.innerHTML=h;
+   const ng=g('mapNavGo');
+   if(ng)ng.onclick=()=>startNav(cur[0]);
   }
+  const isDay=typeof getShift==='function'&&getShift()==='day';
+  const fetchNavRoute=async(fromPt,toPt,signal)=>{
+   if(isDay&&window.ZoneService&&ZoneService.fetchSafeRoute){
+    return await ZoneService.fetchSafeRoute(fromPt,toPt,true,signal,true);
+   }
+   const c=fromPt.lon+','+fromPt.lat+';'+toPt.lon+','+toPt.lat;
+   const q='?overview=full&geometries=geojson&steps=true';
+   const one=u=>{
+    const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+    const onExt=()=>ctrl&&ctrl.abort();
+    if(signal&&ctrl){if(signal.aborted)ctrl.abort();else signal.addEventListener('abort',onExt,{once:true})}
+    const tid=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
+    return fetch(u+c+q,ctrl?{signal:ctrl.signal}:undefined).finally(()=>{if(tid)clearTimeout(tid);if(signal)signal.removeEventListener('abort',onExt)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const r0=j&&j.routes&&j.routes[0];if(!r0||!r0.geometry)throw 0;return r0});
+   };
+   return one('https://router.project-osrm.org/route/v1/driving/').catch(e=>{if(signal&&signal.aborted)throw e;return one('https://routing.openstreetmap.de/routed-car/route/v1/driving/')});
+  };
+  const updHud=()=>{
+   if(!_nav||!_nav.on)return;
+   const n=_nav,st=n.steps[n.stepIdx]||n.steps[n.steps.length-1];
+   const ti=turnInfo(st);
+   let dStep=0;
+   if(st&&st.maneuver&&st.maneuver.location&&n.lastPos){
+    const nxt=n.steps[n.stepIdx+1];
+    const loc=(nxt&&nxt.maneuver&&nxt.maneuver.location)||st.maneuver.location;
+    dStep=Math.hypot((loc[1]-n.lastPos.lat)*111132,(loc[0]-n.lastPos.lon)*85000);
+   }
+   const dToTgt=n.lastPos?Math.hypot((n.target.lat-n.lastPos.lat)*111132,(n.target.lon-n.lastPos.lon)*85000):n.remD;
+   if(dToTgt<35){
+    hud.innerHTML='<div class="nav-hud-ic">'+turnSvg('ok')+'</div><div class="nav-hud-b"><div class="nav-hud-d">Прибытие</div><div class="nav-hud-t" data-no-i18n="1">'+esc(n.target.name)+'</div></div>';
+    return;
+   }
+   const showSt=n.steps[n.stepIdx+1]||st;
+   const sti=turnInfo(showSt);
+   hud.innerHTML='<div class="nav-hud-ic">'+turnSvg(sti.ic)+'</div><div class="nav-hud-b"><div class="nav-hud-d">'+fmtDistM(dStep)+'</div><div class="nav-hud-t" data-no-i18n="1">'+esc(sti.txt)+'</div></div>';
+  };
+  const buildNavPath=async(fromPt,n)=>{
+   if(!_nav||_nav!==n||_map!==map)return;
+   n.rerouting=true;n.lastReroute=Date.now();
+   if(n.ctrl){try{n.ctrl.abort()}catch(e){}}
+   n.ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+   try{
+    const r0=await fetchNavRoute(fromPt,{lat:+n.target.lat,lon:+n.target.lon},n.ctrl?n.ctrl.signal:undefined);
+    if(_nav!==n||_map!==map)return;
+    const rc=r0&&r0.geometry&&r0.geometry.coordinates;
+    if(rc&&rc.length){
+     n.coords=rc;
+     n.remD=r0.distance||0;
+     n.remT=r0.duration||0;
+     n.steps=(r0.legs&&r0.legs[0]&&r0.legs[0].steps)||[];
+     n.stepIdx=0;
+     setRouteLine(rc,false);
+     renderCameras(map,rc,cnt=>{_camCount=cnt;info()});
+     updHud();info();
+    }
+   }catch(e){}finally{n.rerouting=false}
+  };
+  const startNav=target=>{
+   if(!target||!Number.isFinite(+target.lat)||!Number.isFinite(+target.lon))return;
+   if(!navigator.geolocation){window.toast&&toast('Геолокация не поддерживается','err');return}
+   stopNav(true);
+   const drvEl=document.createElement('div');
+   drvEl.className='mk-drv';
+   drvEl.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg>';
+   const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
+   const drvMk=new maplibregl.Marker({element:drvEl,anchor:'center'}).setLngLat([initPos.lon,initPos.lat]).addTo(map);
+   const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,lastReroute:0,rerouting:false,spd:0,bearing:0};
+   _nav=n;
+   const mEl=g('mapM');if(mEl)mEl.classList.add('nav');
+   hud.innerHTML='<div class="nav-hud-ic">'+turnSvg('up')+'</div><div class="nav-hud-b"><div class="nav-hud-d">...</div><div class="nav-hud-t">Ищу GPS и строю маршрут...</div></div>';
+   info();
+   try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(w=>{if(_nav===n)n.wl=w;else w.release()}).catch(()=>{})}catch(e){}
+   if(n.lastPos){
+    map.easeTo({center:[n.lastPos.lon,n.lastPos.lat],zoom:16.5,pitch:52,duration:400});
+    buildNavPath(n.lastPos,n);
+   }
+   n.watchId=navigator.geolocation.watchPosition(pos=>{
+    if(_nav!==n||_map!==map)return;
+    const lat=pos.coords.latitude,lon=pos.coords.longitude;
+    const prev=n.lastPos;
+    let brg=n.bearing;
+    if(pos.coords.heading!=null&&Number.isFinite(pos.coords.heading))brg=pos.coords.heading;
+    else if(prev&&Math.hypot((lat-prev.lat)*111132,(lon-prev.lon)*85000)>4)brg=calcBearing(prev.lat,prev.lon,lat,lon);
+    n.bearing=brg;
+    n.spd=(pos.coords.speed!=null&&Number.isFinite(pos.coords.speed))?Math.round(pos.coords.speed*3.6):0;
+    n.lastPos={lat:lat,lon:lon};
+    drvMk.setLngLat([lon,lat]);
+    const svg=drvEl.querySelector('svg');
+    if(svg)svg.style.transform='rotate('+(n.follow?0:brg)+'deg)';
+    if(n.follow)map.easeTo({center:[lon,lat],zoom:16.5,pitch:52,bearing:brg,duration:400});
+    if(!prev){buildNavPath({lat:lat,lon:lon},n);return}
+    if(n.coords.length>=2&&!n.rerouting&&Date.now()-n.lastReroute>8000){
+     if(distToRouteM(lat,lon,n.coords)>65)buildNavPath({lat:lat,lon:lon},n);
+    }
+    if(n.steps.length>1){
+     const curSt=n.steps[n.stepIdx+1];
+     if(curSt&&curSt.maneuver&&curSt.maneuver.location){
+      const d=Math.hypot((curSt.maneuver.location[1]-lat)*111132,(curSt.maneuver.location[0]-lon)*85000);
+      if(d<25&&n.stepIdx+1<n.steps.length-1)n.stepIdx++;
+     }
+    }
+    if(n.steps.length){
+     let rd=0,rt=0;
+     for(let i=n.stepIdx;i<n.steps.length;i++){rd+=n.steps[i].distance||0;rt+=n.steps[i].duration||0}
+     n.remD=rd;n.remT=rt;
+    }
+    updHud();info();
+   },err=>{
+    if(_nav!==n)return;
+    window.toast&&toast('Нет сигнала GPS: '+(err&&err.message?err.message:'включите геолокацию'),'err');
+   },{enableHighAccuracy:true,maximumAge:1000,timeout:12000});
+  };
+  _startNavFn=startNav;
+
   info();
   if(ll.length<2){note='';info();return}
 
@@ -310,7 +622,6 @@
     return c;
    });
   };
-  const isDay=typeof getShift==='function'&&getShift()==='day';
   const loadSafe=async()=>{
    if(isDay&&window.ZoneService&&ZoneService.fetchSafeRoute&&ll.length<=25){
     const segs=[];let okAny=false;
@@ -331,11 +642,10 @@
   };
   loadSafe().then(c=>{
    if(tok!==_tok||_map!==map)return;
-   routeCoords=c;routeDashed=false;
-   if(styleReady&&map.getSource('route-src')){
-    map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:c}});
-    if(map.getLayer('route-dash'))map.setLayoutProperty('route-dash','visibility','none');
-    if(map.getLayer('route-solid'))map.setLayoutProperty('route-solid','visibility','visible');
+   _overviewCoords=c;_overviewDashed=false;
+   if(!_nav||!_nav.on){
+    setRouteLine(c,false);
+    renderCameras(map,c,cnt=>{_camCount=cnt;info()});
    }
    note='Линия построена по дорогам';info();
   }).catch(()=>{
