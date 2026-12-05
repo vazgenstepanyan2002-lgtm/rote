@@ -293,6 +293,7 @@
    style:STYLE_PRIMARY,
    center:ll[0]||[44.514271,40.120847],
    zoom:12,
+   maxZoom:19,
    pitchWithRotate:true,
    dragRotate:true,
    touchZoomRotate:true,
@@ -389,8 +390,10 @@
    origMeta.forEach(l=>{
     if(!map.getLayer(l.id))return;
     let v=l.vis;
-    const isRoad=/^(road_|bridge_|highway_)/.test(l.id)&&!/rail|one_way|area_pattern/.test(l.id);
-    if(sat){
+    const isRoad=/^(road_|bridge_|tunnel_|highway_)/.test(l.id)&&!/rail|one_way|area_pattern/.test(l.id);
+    if(l.type==='symbol'&&/shield|motorway/i.test(l.id)){
+     v='none';
+    }else if(sat){
      if(l.type==='symbol')v=l.vis;
      else if(l.type==='line'&&(isRoad||/admin|boundary/i.test(l.id)))v=l.vis;
      else v='none';
@@ -400,8 +403,8 @@
      if(l.type==='line'&&isRoad){
       if(sat){
        const isCasing=/casing/i.test(l.id);
-       const isMinor=/minor|path/i.test(l.id);
-       map.setPaintProperty(l.id,'line-color',isCasing?'rgba(15,23,42,0.55)':isMinor?'rgba(255,255,255,0.28)':'rgba(226,232,240,0.48)');
+       const isMinor=/minor|service|path/i.test(l.id);
+       map.setPaintProperty(l.id,'line-color',isCasing?'rgba(15,23,42,0.68)':isMinor?'rgba(255,255,255,0.42)':'rgba(241,245,249,0.58)');
       }else if(l.color!==undefined){
        map.setPaintProperty(l.id,'line-color',l.color);
       }
@@ -471,9 +474,9 @@
     }
    if(!map.getSource('route-src')){
     map.addSource('route-src',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:routeCoords}}});
-    map.addLayer({id:'route-glow',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#065f46','line-width':11,'line-opacity':0.75}},routeBeforeId);
-    map.addLayer({id:'route-dash',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'visible':'none'},paint:{'line-color':'#4ade80','line-width':5.5,'line-opacity':0.98,'line-dasharray':[2,2]}},routeBeforeId);
-    map.addLayer({id:'route-solid',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'none':'visible'},paint:{'line-color':'#22c55e','line-width':6.5,'line-opacity':1}},routeBeforeId);
+    map.addLayer({id:'route-glow',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#065f46','line-width':['interpolate',['linear'],['zoom'],12,9,16,13,19,19],'line-opacity':0.75}},routeBeforeId);
+    map.addLayer({id:'route-dash',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'visible':'none'},paint:{'line-color':'#4ade80','line-width':['interpolate',['linear'],['zoom'],12,4.5,16,6.5,19,10],'line-opacity':0.98,'line-dasharray':[2,2]}},routeBeforeId);
+    map.addLayer({id:'route-solid',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'none':'visible'},paint:{'line-color':'#22c55e','line-width':['interpolate',['linear'],['zoom'],12,5.5,16,8,19,13],'line-opacity':1}},routeBeforeId);
    }
    applySat(hasSym?isSat:true);
   };
