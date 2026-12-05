@@ -131,6 +131,13 @@
   }
   return best;
  }
+ function routeLenM(coords){
+  let d=0;
+  for(let i=0;i<coords.length-1;i++){
+   d+=Math.hypot((coords[i+1][1]-coords[i][1])*111132,(coords[i+1][0]-coords[i][0])*85000);
+  }
+  return d;
+ }
  function snapToRoute(lat,lon,coords){
   const ky=111132,kx=85000;
   let best=1e9,bLat=lat,bLon=lon,bBrg=null,bIdx=0;
@@ -583,9 +590,10 @@
     const rc=r0&&r0.geometry&&r0.geometry.coordinates;
     if(rc&&rc.length){
      n.coords=rc;
-     n.remD=r0.distance||0;
-     n.remT=r0.duration||0;
-     n.steps=(r0.legs&&r0.legs[0]&&r0.legs[0].steps)||[];
+     n.remD=r0.distance||routeLenM(rc);
+     n.remT=r0.duration||Math.round(n.remD/11);
+     n.origD=n.remD;n.origT=n.remT;
+     n.steps=(r0.legs||[]).flatMap(lg=>lg.steps||[]);
      n.stepIdx=0;
      if(!n.hasHeading&&rc.length>=2){
       n.bearing=calcBearing(rc[0][1],rc[0][0],rc[1][1],rc[1][0]);
@@ -607,7 +615,7 @@
    drvEl.innerHTML='<svg viewBox="0 0 36 36"><path d="M18 3L31 30L18 24.5L5 30Z" fill="#fde047" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3L31 30L18 24.5Z" fill="#f59e0b"/><path d="M18 24.5L31 30L18 28L5 30Z" fill="#b45309"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
    const drvMk=new maplibregl.Marker({element:drvEl,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([initPos.lon,initPos.lat]).addTo(map);
-   const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasHeading:false,lastReroute:0,rerouting:false,spd:0,bearing:0};
+   const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,bearing:0};
    _nav=n;
    const mEl=g('mapM');if(mEl)mEl.classList.add('nav');
    hud.innerHTML='<div class="nav-hud-ic">'+turnSvg('up')+'</div><div class="nav-hud-d">...</div>';
@@ -623,6 +631,8 @@
     if(acc!=null&&Number.isFinite(acc)&&acc>50&&n.lastPos)return;
     const lat=pos.coords.latitude,lon=pos.coords.longitude;
     const prev=n.lastPos;
+    const firstGps=!n.hasGps;
+    n.hasGps=true;
     const rawSpd=(pos.coords.speed!=null&&Number.isFinite(pos.coords.speed)&&pos.coords.speed>=0)?pos.coords.speed:null;
     const moving=rawSpd!=null?rawSpd>=1.2:false;
     const snap=n.coords.length>=2?snapToRoute(lat,lon,n.coords):null;
@@ -630,8 +640,8 @@
     const dispLat=onRoute?snap.lat:lat;
     const dispLon=onRoute?snap.lon:lon;
     const stepM=prev?Math.hypot((dispLat-prev.lat)*111132,(dispLon-prev.lon)*85000):999;
-    if(prev&&!moving&&stepM<10){
-     n.spd=0;
+    if(!firstGps&&prev&&!moving&&stepM<10){
+     if(n.spd!==0){n.spd=0;info();}
      return;
     }
     let brg=n.bearing,brgChanged=false;
@@ -679,21 +689,29 @@
     }
     if(n.follow)map.easeTo({center:[dispLon,dispLat],zoom:17,pitch:58,bearing:brg,padding:{top:80,bottom:170,left:0,right:0},duration:450});
     if(drvMk.setRotation)drvMk.setRotation(brg);
+    if(firstGps&&(!prev||Math.hypot((lat-prev.lat)*111132,(lon-prev.lon)*85000)>25)){
+     buildNavPath({lat:lat,lon:lon},n);return;
+    }
     if(!prev){buildNavPath({lat:dispLat,lon:dispLon},n);return}
     if(n.coords.length>=2&&!n.rerouting&&Date.now()-n.lastReroute>8000){
      if(distToRouteM(lat,lon,n.coords)>65)buildNavPath({lat:lat,lon:lon},n);
     }
-    if(n.steps.length>1){
-     const curSt=n.steps[n.stepIdx+1];
-     if(curSt&&curSt.maneuver&&curSt.maneuver.location){
-      const d=Math.hypot((curSt.maneuver.location[1]-lat)*111132,(curSt.maneuver.location[0]-lon)*85000);
-      if(d<25&&n.stepIdx+1<n.steps.length-1)n.stepIdx++;
+    if(n.steps.length>1&&n.stepIdx+1<n.steps.length){
+     const curSt=n.steps[n.stepIdx+1],nxtSt=n.steps[n.stepIdx+2];
+     const loc1=curSt&&curSt.maneuver&&curSt.maneuver.location;
+     const d1=loc1?Math.hypot((loc1[1]-lat)*111132,(loc1[0]-lon)*85000):1e9;
+     if(d1<35&&n.stepIdx+1<n.steps.length-1){
+      n.stepIdx++;
+     }else if(nxtSt&&nxtSt.maneuver&&nxtSt.maneuver.location){
+      const loc2=nxtSt.maneuver.location;
+      const d2=Math.hypot((loc2[1]-lat)*111132,(loc2[0]-lon)*85000);
+      if(d2<d1&&d1>45&&n.stepIdx+1<n.steps.length-1)n.stepIdx++;
      }
     }
-    if(n.steps.length){
-     let rd=0,rt=0;
-     for(let i=n.stepIdx;i<n.steps.length;i++){rd+=n.steps[i].distance||0;rt+=n.steps[i].duration||0}
-     n.remD=rd;n.remT=rt;
+    if(n.coords.length>=2){
+     const liveD=routeLenM(n.coords);
+     n.remD=liveD;
+     if(n.origD>0&&n.origT>0)n.remT=Math.max(0,Math.round(n.origT*(liveD/n.origD)));
     }
     updHud();info();
     const dToTgt=Math.hypot((n.target.lat-lat)*111132,(n.target.lon-lon)*85000);
