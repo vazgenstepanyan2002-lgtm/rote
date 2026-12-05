@@ -42,7 +42,7 @@
 .mk-drv{width:46px;height:46px;background:transparent;border:none;display:flex;align-items:center;justify-content:center;pointer-events:none}
 .mk-drv svg{width:42px;height:42px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.78));transition:transform .28s ease-out}
 .mapm.nav .mk.me{display:none!important}
-.nav-hud{position:absolute;top:10px;left:56px;z-index:25;display:none;align-items:center;gap:8px;padding:6px 12px 6px 7px;border-radius:14px;background:rgba(13,19,31,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(56,189,248,.45);box-shadow:0 8px 22px rgba(0,0,0,.55);color:#f8fafc;width:auto}
+.nav-hud{position:absolute;top:10px;left:10px;z-index:25;display:none;align-items:center;gap:8px;padding:6px 12px 6px 7px;border-radius:14px;background:rgba(13,19,31,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(56,189,248,.45);box-shadow:0 8px 22px rgba(0,0,0,.55);color:#f8fafc;width:auto}
 .mapm.nav .nav-hud{display:inline-flex}
 .nav-hud-ic{width:32px;height:32px;border-radius:10px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.38);color:#38bdf8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .nav-hud-ic svg{width:20px;height:20px}
@@ -67,8 +67,8 @@
   {css:'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css',js:'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'},
   {css:'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css',js:'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js'}
  ];
- const STYLE_PRIMARY='https://tiles.openfreemap.org/styles/dark';
- const STYLE_FALLBACK='https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+ const STYLE_PRIMARY='https://tiles.openfreemap.org/styles/liberty';
+ const STYLE_FALLBACK='https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';
  const SAT_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
  let _lp=null,_map=null,_tok=0,_fit=null,_routeCtrl=null;
  function getSat(){try{return localStorage.getItem('MAP_SAT')!=='0'}catch(e){return true}}
@@ -299,7 +299,6 @@
    attributionControl:{compact:true}
   });
   _map=map;
-  map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-left');
 
   let isSat=getSat();
   const satBtn=document.createElement('button');
@@ -353,9 +352,9 @@
   let routeCoords=ll.slice(),routeDashed=true,styleReady=false,failCount=0,origMeta=[],hasSym=false;
   const boostMapLabels=sat=>{
    if(_map!==map)return;
-   const tc=sat?'#ffffff':'#f1f5f9';
-   const hc='#0f172a';
-   const hw=sat?1.5:1.2;
+   const tc=sat?'#ffffff':'#1e293b';
+   const hc=sat?'#0f172a':'#ffffff';
+   const hw=sat?1.5:1.6;
    const lng=(window.LANG||(function(){try{return localStorage.getItem('LANG')}catch(e){return ''}})()||'ru');
    const nameExpr=lng==='hy'
     ?['coalesce',['get','name:hy'],['get','name:arm'],['get','name'],['get','name:ru'],['get','name_en']]
@@ -364,6 +363,7 @@
     :['coalesce',['get','name:ru'],['get','name'],['get','name:hy'],['get','name_en']];
    origMeta.forEach(l=>{
     if(l.type!=='symbol'||!map.getLayer(l.id)||l.id==='sat-housenum')return;
+    if(/shield|housenum|oneway|ref|number/i.test(l.id))return;
     try{
      if(map.getLayoutProperty(l.id,'text-field')!==undefined){
       map.setLayoutProperty(l.id,'text-field',nameExpr);
@@ -496,8 +496,9 @@
   };
   let _overviewCoords=ll.slice(),_overviewDashed=true;
   _resetView=()=>{
+   clearCamMarkers();
+   _camCount=0;
    setRouteLine(_overviewCoords,_overviewDashed);
-   renderCameras(map,_overviewCoords,cnt=>{_camCount=cnt;info()});
    info();
    if(_fit)_fit();
   };
@@ -519,7 +520,6 @@
    let h='<div class="map-stats"><span class="map-pill">Точек: <b>'+cur.length+'</b></span>';
    if(sv.totT&&typeof fmtT==='function')h+='<span class="map-pill tm">Время: <b>'+fmtT(sv.totT)+'</b></span>';
    if(sv.totD)h+='<span class="map-pill km">Путь: <b>'+Math.round(sv.totD/1000)+' км</b></span>';
-   if(_camCount)h+='<span class="map-pill">Камер: <b>'+_camCount+'</b></span>';
    h+='</div><div class="map-note"><i></i><span>'+esc(note)+'</span></div>';
    if(bad)h+='<div class="w">⚠️ Неточных адресов: '+bad+' (жёлтые маркеры). Маршрут приведёт в центр района, уточните улицу и дом.</div>';
    if(cur.length)h+='<button type="button" class="map-nav-go" id="mapNavGo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Начать навигацию</span></button>';
@@ -746,7 +746,6 @@
    _overviewCoords=c;_overviewDashed=false;
    if(!_nav||!_nav.on){
     setRouteLine(c,false);
-    renderCameras(map,c,cnt=>{_camCount=cnt;info()});
    }
    note='Линия построена по дорогам';info();
   }).catch(()=>{
