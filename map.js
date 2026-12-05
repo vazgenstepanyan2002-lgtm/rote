@@ -133,7 +133,7 @@
  }
  function snapToRoute(lat,lon,coords){
   const ky=111132,kx=85000;
-  let best=1e9,bLat=lat,bLon=lon,bBrg=null;
+  let best=1e9,bLat=lat,bLon=lon,bBrg=null,bIdx=0;
   for(let i=0;i<coords.length-1;i++){
    const la1=coords[i][1],lo1=coords[i][0],la2=coords[i+1][1],lo2=coords[i+1][0];
    const px=(lon-lo1)*kx,py=(lat-la1)*ky,dx=(lo2-lo1)*kx,dy=(la2-la1)*ky;
@@ -142,9 +142,9 @@
    if(t<0)t=0;else if(t>1)t=1;
    const sLa=la1+(la2-la1)*t,sLo=lo1+(lo2-lo1)*t;
    const d=Math.hypot((lat-sLa)*ky,(lon-sLo)*kx);
-   if(d<best){best=d;bLat=sLa;bLon=sLo;if(l2>4)bBrg=calcBearing(la1,lo1,la2,lo2);}
+   if(d<best){best=d;bLat=sLa;bLon=sLo;bIdx=i;if(l2>4)bBrg=calcBearing(la1,lo1,la2,lo2);}
   }
-  return{lat:bLat,lon:bLon,dist:best,bearing:bBrg};
+  return{lat:bLat,lon:bLon,dist:best,bearing:bBrg,idx:bIdx};
  }
  function renderCameras(map,coords,onDone){
   clearCamMarkers();
@@ -404,7 +404,7 @@
       if(sat){
        const isCasing=/casing/i.test(l.id);
        const isMinor=/minor|service|path/i.test(l.id);
-       map.setPaintProperty(l.id,'line-color',isCasing?'rgba(15,23,42,0.68)':isMinor?'rgba(255,255,255,0.42)':'rgba(241,245,249,0.58)');
+       map.setPaintProperty(l.id,'line-color',isCasing?'rgba(15,23,42,0.75)':isMinor?'rgba(226,232,240,0.62)':'rgba(254,240,138,0.72)');
       }else if(l.color!==undefined){
        map.setPaintProperty(l.id,'line-color',l.color);
       }
@@ -650,18 +650,30 @@
     n.spd=(rawSpd!=null&&rawSpd>=0.8)?Math.round(rawSpd*3.6):0;
     const fromPt=prev||{lat:dispLat,lon:dispLon};
     n.lastPos={lat:dispLat,lon:dispLon};
+    const tailCoords=onRoute?n.coords.slice(snap.idx+1):null;
+    const syncAhead=(cLon,cLat)=>{
+     if(tailCoords&&tailCoords.length&&styleReady&&map.getSource('route-src')){
+      map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[cLon,cLat]].concat(tailCoords)}});
+     }
+    };
     if(n.raf){try{cancelAnimationFrame(n.raf)}catch(e){}}
     if(!prev||stepM<1){
      drvMk.setLngLat([dispLon,dispLat]);
+     syncAhead(dispLon,dispLat);
     }else{
      const t0=performance.now(),dur=360;
      const anim=now=>{
       if(_nav!==n||_map!==map)return;
       const p=Math.min(1,(now-t0)/dur);
-      drvMk.setLngLat([fromPt.lon+(dispLon-fromPt.lon)*p,fromPt.lat+(dispLat-fromPt.lat)*p]);
+      const cLon=fromPt.lon+(dispLon-fromPt.lon)*p,cLat=fromPt.lat+(dispLat-fromPt.lat)*p;
+      drvMk.setLngLat([cLon,cLat]);
+      syncAhead(cLon,cLat);
       if(p<1)n.raf=requestAnimationFrame(anim);
      };
      n.raf=requestAnimationFrame(anim);
+    }
+    if(onRoute&&tailCoords&&tailCoords.length){
+     n.coords=[[dispLon,dispLat]].concat(tailCoords);
     }
     if(n.follow)map.easeTo({center:[dispLon,dispLat],zoom:17,pitch:58,bearing:brg,padding:{top:80,bottom:170,left:0,right:0},duration:450});
     if(drvMk.setRotation)drvMk.setRotation(brg);
