@@ -450,9 +450,11 @@
     }
     if(map.getSource('openmaptiles')&&!map.getLayer('sat-housenum')){
      try{
-      const lay={id:'sat-housenum',type:'symbol',source:'openmaptiles','source-layer':'housenumber',minzoom:15,layout:{'text-field':['get','housenumber'],'text-size':11,visibility:'visible'},paint:{'text-color':'#f8fafc','text-halo-color':'#0f172a','text-halo-width':1.4}};
-      if(sym&&sym.layout&&sym.layout['text-font'])lay.layout['text-font']=sym.layout['text-font'];
-      map.addLayer(lay);
+      const symText=layers.find(l=>l.type==='symbol'&&/name|label/i.test(l.id)&&l.layout&&l.layout['text-font'])||layers.find(l=>l.type==='symbol'&&l.layout&&l.layout['text-font']);
+      if(symText){
+       const lay={id:'sat-housenum',type:'symbol',source:'openmaptiles','source-layer':'housenumber',minzoom:15,layout:{'text-field':['get','housenumber'],'text-size':11,'text-font':symText.layout['text-font'],visibility:'visible'},paint:{'text-color':'#f8fafc','text-halo-color':'#0f172a','text-halo-width':1.4}};
+       map.addLayer(lay);
+      }
      }catch(e){}
     }
     if(typeof KENTRON_POLY!=='undefined'&&typeof getShift==='function'&&getShift()==='day'&&!map.getSource('kentron-src')){
