@@ -396,7 +396,7 @@
   _busy = true;
   const snd = g('admAiSnd'), inp = g('admAiInp');
   if (snd) snd.disabled = true;
-  if (inp) inp.disabled = true;
+  if (inp) { inp.blur(); inp.disabled = true; }
   renderAiMessages();
 
   try {
@@ -416,7 +416,6 @@
    if (snd) snd.disabled = false;
    if (inp) inp.disabled = false;
    renderAiMessages();
-   if (inp) inp.focus();
   }
  }
 
@@ -431,7 +430,7 @@
   _busy = true;
   const snd = g('admAiSnd'), inp = g('admAiInp');
   if (snd) snd.disabled = true;
-  if (inp) inp.disabled = true;
+  if (inp) { inp.blur(); inp.disabled = true; }
   renderAiMessages();
 
   try {

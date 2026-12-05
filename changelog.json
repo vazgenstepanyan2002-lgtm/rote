@@ -1,5 +1,12 @@
 [
   {
+    "v": "20261205102714",
+    "title": "feat(ai): persistent memory, live verify button, adaptive...",
+    "items": [
+      "feat(ai): persistent memory, live verify button, adaptive tone"
+    ]
+  },
+  {
     "v": "20261205023815",
     "title": "Итоги экипажа и выбор месяца в админке",
     "items": [
