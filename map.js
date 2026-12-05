@@ -579,6 +579,7 @@
      n.stepIdx=0;
      if(!n.hasHeading&&rc.length>=2){
       n.bearing=calcBearing(rc[0][1],rc[0][0],rc[1][1],rc[1][0]);
+      if(n.mk&&n.mk.setRotation)n.mk.setRotation(n.bearing);
       if(n.follow&&n.lastPos)map.easeTo({center:[n.lastPos.lon,n.lastPos.lat],zoom:17,pitch:58,bearing:n.bearing,padding:{top:80,bottom:170,left:0,right:0},duration:350});
      }
      setRouteLine(rc,false);
@@ -595,7 +596,7 @@
    drvEl.className='mk-drv';
    drvEl.innerHTML='<svg viewBox="0 0 36 36"><path d="M18 3L31 30L18 24.5L5 30Z" fill="#fde047" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3L31 30L18 24.5Z" fill="#f59e0b"/><path d="M18 24.5L31 30L18 28L5 30Z" fill="#b45309"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
-   const drvMk=new maplibregl.Marker({element:drvEl,anchor:'center'}).setLngLat([initPos.lon,initPos.lat]).addTo(map);
+   const drvMk=new maplibregl.Marker({element:drvEl,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([initPos.lon,initPos.lat]).addTo(map);
    const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasHeading:false,lastReroute:0,rerouting:false,spd:0,bearing:0};
    _nav=n;
    const mEl=g('mapM');if(mEl)mEl.classList.add('nav');
@@ -655,8 +656,7 @@
      n.raf=requestAnimationFrame(anim);
     }
     if(n.follow)map.easeTo({center:[dispLon,dispLat],zoom:17,pitch:58,bearing:brg,padding:{top:80,bottom:170,left:0,right:0},duration:450});
-    const svg=drvEl.querySelector('svg');
-    if(svg)svg.style.transform='perspective(120px) rotateX(22deg) rotate('+(n.follow?0:(brg-map.getBearing()))+'deg)';
+    if(drvMk.setRotation)drvMk.setRotation(brg);
     if(!prev){buildNavPath({lat:dispLat,lon:dispLon},n);return}
     if(n.coords.length>=2&&!n.rerouting&&Date.now()-n.lastReroute>8000){
      if(distToRouteM(lat,lon,n.coords)>65)buildNavPath({lat:lat,lon:lon},n);
