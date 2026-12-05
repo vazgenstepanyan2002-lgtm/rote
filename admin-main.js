@@ -603,6 +603,8 @@
  }
  async function openVerInfoModal(v){
   if(!v)return;
+  const lang=(typeof window.getLang==='function'?window.getLang():'ru')||'ru';
+  const tr=val=>val&&typeof val==='object'?(val[lang]||val.ru||val.en||val.hy||''):(val||'');
   const list=await loadChangelog();
   const entry=findChangelogEntry(list,v);
   const onThisVer=devs().filter(d=>(d.u.v||'')===v);
@@ -613,18 +615,19 @@
    +'<span style="font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:'+(isPub?'rgba(34,197,94,.16);color:#4ade80':'rgba(245,158,11,.16);color:#fbbf24')+'">'+(isPub?'Актуальная версия':'Не последняя версия')+'</span>'
    +'<span style="font-size:12px;color:#94a3b8">'+(onThisVer.length?onThisVer.length+' устр.':'На устройствах не найдена')+'</span></div>';
   if(entry){
+   const eTitle=tr(entry.title);
    body+='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px">';
-   if(entry.title)body+='<div style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:8px">'+esc(entry.title)+'</div>';
+   if(eTitle)body+='<div data-no-i18n="1" style="font-size:15px;font-weight:700;color:#f8fafc;margin-bottom:8px">'+esc(eTitle)+'</div>';
    if(Array.isArray(entry.items)&&entry.items.length){
-    body+='<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.4;color:#cbd5e1">'
-     +entry.items.map(it=>'<li>'+esc(it)+'</li>').join('')+'</ul>';
+    body+='<ul data-no-i18n="1" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.4;color:#cbd5e1">'
+     +entry.items.map(it=>'<li>'+esc(tr(it))+'</li>').join('')+'</ul>';
    }
    body+='</div>';
   }else{
    body+='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px;color:#94a3b8">Подробное описание для этой версии не сохранено.</div>';
    if(list.length){
     body+='<div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin:8px 0 6px">Что нового в последних версиях</div>';
-    body+=list.slice(0,3).map(it=>'<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;margin-bottom:8px"><div style="font-size:12px;color:#38bdf8;font-weight:700;margin-bottom:4px" data-no-i18n="1">'+esc(verFmt(it.v))+(it.title?' · '+esc(it.title):'')+'</div><ul style="margin:0;padding-left:16px;font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:3px">'+(it.items||[]).map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></div>').join('');
+    body+=list.slice(0,3).map(it=>{const t=tr(it.title);return '<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;margin-bottom:8px"><div style="font-size:12px;color:#38bdf8;font-weight:700;margin-bottom:4px" data-no-i18n="1">'+esc(verFmt(it.v))+(t?' · '+esc(t):'')+'</div><ul data-no-i18n="1" style="margin:0;padding-left:16px;font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:3px">'+(it.items||[]).map(x=>'<li>'+esc(tr(x))+'</li>').join('')+'</ul></div>'}).join('');
    }
   }
   if(onThisVer.length){

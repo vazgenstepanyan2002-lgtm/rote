@@ -89,6 +89,33 @@ if (fs.existsSync("sw.js") && fs.existsSync("version.json")) {
   }
 }
 
+// 5.5. Проверка changelog.json (3 языка ru/hy/en и отсутствие сырых коммитов)
+if (fs.existsSync("changelog.json")) {
+  try {
+    const cl = JSON.parse(fs.readFileSync("changelog.json", "utf8"));
+    if (!Array.isArray(cl) || !cl.length) throw new Error("changelog.json должен быть непустым массивом");
+    const techRe = /^(feat|fix|chore|refactor|revert|style|test|docs|ci|build)(\([^)]*\))?:/i;
+    const chkTr = (obj, label) => {
+      if (!obj || typeof obj !== "object") throw new Error(`${label}: ожидается объект {ru, hy, en}`);
+      for (const l of ["ru", "hy", "en"]) {
+        if (typeof obj[l] !== "string" || !obj[l].trim()) throw new Error(`${label}.${l}: пустой перевод`);
+      }
+      if (techRe.test(obj.ru) || !/[а-яёА-ЯЁ]/.test(obj.ru)) throw new Error(`${label}.ru: должен быть на русском без префиксов feat:/fix: (${obj.ru})`);
+      if (!/[\u0531-\u058F]/.test(obj.hy)) throw new Error(`${label}.hy: отсутствует армянский текст (${obj.hy})`);
+      if (!/[a-zA-Z]/.test(obj.en)) throw new Error(`${label}.en: отсутствует английский текст (${obj.en})`);
+    };
+    cl.forEach((entry, idx) => {
+      if (!entry || !/^\d{14}$/.test(entry.v || "")) throw new Error(`Запись #${idx}: некорректная версия v`);
+      chkTr(entry.title, `changelog[${idx}].title`);
+      if (!Array.isArray(entry.items) || !entry.items.length) throw new Error(`changelog[${idx}].items: должен быть непустым массивом`);
+      entry.items.forEach((it, j) => chkTr(it, `changelog[${idx}].items[${j}]`));
+    });
+    ok(`changelog.json (${cl.length} версий на 3 языках: ru, hy, en)`);
+  } catch (e) {
+    fail("changelog.json (3 языка)", e);
+  }
+}
+
 // 6. Запуск автотестов (node:test)
 if (fs.existsSync("tests")) {
   const testFiles = fs.readdirSync("tests").filter(x => x.endsWith(".test.js")).sort();
