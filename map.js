@@ -39,16 +39,14 @@
 #mapBox .maplibregl-popup{max-width:min(300px,86vw)!important}.mp-acts{display:flex;align-items:center;gap:8px;margin-top:10px}#mapBox .mp-nav,#mapBox .mp-done{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;flex:1 0 auto;width:auto!important;height:34px!important;margin:0!important;padding:0 12px!important;border-radius:10px!important;font-size:12.5px!important;font-weight:700!important;text-decoration:none;cursor:pointer;box-sizing:border-box;font-family:inherit;line-height:1!important;white-space:nowrap;box-shadow:none!important;transition:transform .12s}#mapBox .mp-nav svg,#mapBox .mp-done svg{flex-shrink:0}#mapBox .mp-nav{background:linear-gradient(135deg,rgba(250,204,21,.22),rgba(234,179,8,.14))!important;border:1px solid rgba(250,204,21,.52)!important;color:#fde047!important}#mapBox .mp-done{background:linear-gradient(135deg,rgba(16,185,129,.24),rgba(5,150,105,.16))!important;border:1px solid rgba(52,211,153,.52)!important;color:#6ee7b7!important}#mapBox .mp-nav:active,#mapBox .mp-done:active{transform:scale(.96)}.mp-nav{background:rgba(250,204,21,.2);border:1px solid rgba(250,204,21,.5);color:#fde047}.mp-done{background:rgba(16,185,129,.22);border:1px solid rgba(52,211,153,.5);color:#6ee7b7}
 #mapBox .maplibregl-popup-close-button{width:24px!important;height:24px!important;margin:0!important;padding:0!important;border:none!important;background:transparent!important;box-shadow:none!important;color:#94a3b8!important;font-size:16px!important;right:4px!important;top:4px!important}
 .mk-cam{width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:10.5px;color:#fff;background:#1e293b;border:2.5px solid #ef4444;box-shadow:0 3px 10px rgba(0,0,0,.65);cursor:pointer;user-select:none}
-.mk-drv{width:34px;height:34px;border-radius:50%;background:rgba(56,189,248,.24);border:2px solid rgba(56,189,248,.8);display:flex;align-items:center;justify-content:center;box-shadow:0 0 16px rgba(56,189,248,.65);pointer-events:none}
-.mk-drv svg{width:22px;height:22px;color:#fff;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7));transition:transform .25s ease}
-.nav-hud{position:absolute;top:10px;left:10px;right:10px;z-index:25;display:none;align-items:center;gap:12px;padding:11px 14px;border-radius:16px;background:rgba(13,19,31,.94);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(56,189,248,.42);box-shadow:0 10px 28px rgba(0,0,0,.6);color:#f8fafc}
-.mapm.nav .nav-hud{display:flex}
-.mapm.nav .maplibregl-ctrl-top-left{top:84px!important}
-.mapm.nav .map-sat{top:84px!important}
-.nav-hud-ic{width:42px;height:42px;border-radius:12px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.4);color:#38bdf8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.nav-hud-b{min-width:0;flex:1}
-.nav-hud-d{font-size:20px;font-weight:900;color:#fde047;line-height:1.1}
-.nav-hud-t{font-size:13.5px;font-weight:700;color:#e2e8f0;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk-drv{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.45);pointer-events:none}
+.mk-drv svg{width:26px;height:26px;filter:drop-shadow(0 2px 5px rgba(0,0,0,.85));transition:transform .25s ease}
+.mapm.nav .mk.me{display:none!important}
+.nav-hud{position:absolute;top:10px;left:56px;z-index:25;display:none;align-items:center;gap:8px;padding:6px 12px 6px 7px;border-radius:14px;background:rgba(13,19,31,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(56,189,248,.45);box-shadow:0 8px 22px rgba(0,0,0,.55);color:#f8fafc;width:auto}
+.mapm.nav .nav-hud{display:inline-flex}
+.nav-hud-ic{width:32px;height:32px;border-radius:10px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.38);color:#38bdf8;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.nav-hud-ic svg{width:20px;height:20px}
+.nav-hud-d{font-size:18px;font-weight:900;color:#fde047;line-height:1;white-space:nowrap}
 .nav-center{position:absolute;right:12px;bottom:14px;z-index:20;display:none;align-items:center;gap:6px;height:38px!important;width:auto!important;margin:0!important;padding:0 13px!important;border-radius:12px!important;background:rgba(13,19,31,.92)!important;border:1px solid rgba(56,189,248,.5)!important;color:#38bdf8!important;font-size:13px!important;font-weight:800!important;box-shadow:0 8px 22px rgba(0,0,0,.55)!important}
 .nav-center.show{display:inline-flex!important}
 .map-nav-go{width:100%!important;height:38px!important;margin:8px 0 0!important;padding:0 14px!important;border-radius:12px!important;background:linear-gradient(135deg,#0284c7,#0ea5e9)!important;border:1px solid rgba(125,211,252,.5)!important;color:#fff!important;font-size:13.5px!important;font-weight:800!important;display:flex!important;align-items:center;justify-content:center;gap:7px;box-shadow:0 6px 18px rgba(2,132,199,.35)!important}
@@ -338,20 +336,25 @@
   const boostMapLabels=sat=>{
    if(_map!==map)return;
    const tc=sat?'#ffffff':'#f1f5f9';
-   const hc=sat?'#000000':'#0f172a';
-   const hw=sat?2:1.2;
-   const hyExpr=['coalesce',['get','name:hy'],['get','name:arm'],['get','name:nonlatin'],['get','name'],['get','name_en']];
+   const hc='#0f172a';
+   const hw=sat?1.5:1.2;
+   const lng=(window.LANG||(function(){try{return localStorage.getItem('LANG')}catch(e){return ''}})()||'ru');
+   const nameExpr=lng==='hy'
+    ?['coalesce',['get','name:hy'],['get','name:arm'],['get','name'],['get','name:ru'],['get','name_en']]
+    :lng==='en'
+    ?['coalesce',['get','name:en'],['get','name_en'],['get','name'],['get','name:ru'],['get','name:hy']]
+    :['coalesce',['get','name:ru'],['get','name'],['get','name:hy'],['get','name_en']];
    origMeta.forEach(l=>{
-    if(l.type!=='symbol'||!map.getLayer(l.id))return;
+    if(l.type!=='symbol'||!map.getLayer(l.id)||l.id==='sat-housenum')return;
     try{
      if(map.getLayoutProperty(l.id,'text-field')!==undefined){
-      map.setLayoutProperty(l.id,'text-field',hyExpr);
+      map.setLayoutProperty(l.id,'text-field',nameExpr);
      }
      if(map.getPaintProperty(l.id,'text-color')!==undefined){
       map.setPaintProperty(l.id,'text-color',tc);
       map.setPaintProperty(l.id,'text-halo-color',hc);
       map.setPaintProperty(l.id,'text-halo-width',hw);
-      map.setPaintProperty(l.id,'text-halo-blur',0.5);
+      map.setPaintProperty(l.id,'text-halo-blur',0.4);
      }
     }catch(e){}
    });
@@ -359,15 +362,30 @@
   const applySat=sat=>{
    if(_map!==map||!map.getLayer('sat-layer'))return;
    map.setLayoutProperty('sat-layer','visibility',sat?'visible':'none');
+   if(map.getLayer('sat-housenum')){
+    try{map.setLayoutProperty('sat-housenum','visibility',sat?'visible':'none')}catch(e){}
+   }
    origMeta.forEach(l=>{
     if(!map.getLayer(l.id))return;
     let v=l.vis;
+    const isRoad=/^(highway_|road_)/.test(l.id);
     if(sat){
      if(l.type==='symbol')v=l.vis;
-     else if(l.type==='line'&&/admin|boundary/i.test(l.id))v=l.vis;
+     else if(l.type==='line'&&(isRoad||/admin|boundary/i.test(l.id)))v=l.vis;
      else v='none';
     }
-    try{map.setLayoutProperty(l.id,'visibility',v)}catch(e){}
+    try{
+     map.setLayoutProperty(l.id,'visibility',v);
+     if(l.type==='line'&&isRoad){
+      if(sat){
+       const isCasing=/casing/i.test(l.id);
+       const isMinor=/minor|path/i.test(l.id);
+       map.setPaintProperty(l.id,'line-color',isCasing?'rgba(15,23,42,0.55)':isMinor?'rgba(255,255,255,0.28)':'rgba(226,232,240,0.48)');
+      }else if(l.color!==undefined){
+       map.setPaintProperty(l.id,'line-color',l.color);
+      }
+     }
+    }catch(e){}
    });
    boostMapLabels(sat);
   };
@@ -389,8 +407,8 @@
     styleReady=true;
     const stObj=map.getStyle();
     const layers=(stObj&&stObj.layers)?stObj.layers.slice():[];
-    const own=new Set(['sat-layer','kentron-fill','kentron-line','saralanj-glow','saralanj-line','route-glow','route-dash','route-solid']);
-    origMeta=layers.filter(l=>!own.has(l.id)).map(l=>({id:l.id,type:l.type,vis:(l.layout&&l.layout.visibility)||'visible'}));
+    const own=new Set(['sat-layer','sat-housenum','kentron-fill','kentron-line','saralanj-glow','saralanj-line','route-glow','route-dash','route-solid']);
+    origMeta=layers.filter(l=>!own.has(l.id)).map(l=>({id:l.id,type:l.type,vis:(l.layout&&l.layout.visibility)||'visible',color:(l.paint&&l.paint['line-color'])!==undefined?l.paint['line-color']:undefined}));
     const sym=layers.find(l=>l.type==='symbol');
     const firstSymId=sym?sym.id:undefined;
     hasSym=!!firstSymId;
@@ -398,6 +416,13 @@
     if(!map.getSource('sat-src')){
      map.addSource('sat-src',{type:'raster',tiles:[SAT_URL],tileSize:256,maxzoom:18,attribution:'Tiles © Esri'});
      map.addLayer({id:'sat-layer',type:'raster',source:'sat-src',layout:{visibility:isSat?'visible':'none'}},firstSymId);
+    }
+    if(map.getSource('openmaptiles')&&!map.getLayer('sat-housenum')){
+     try{
+      const lay={id:'sat-housenum',type:'symbol',source:'openmaptiles','source-layer':'housenumber',minzoom:15,layout:{'text-field':['get','housenumber'],'text-size':11,visibility:isSat?'visible':'none'},paint:{'text-color':'#f8fafc','text-halo-color':'#0f172a','text-halo-width':1.4}};
+      if(sym&&sym.layout&&sym.layout['text-font'])lay.layout['text-font']=sym.layout['text-font'];
+      map.addLayer(lay);
+     }catch(e){}
     }
     if(typeof KENTRON_POLY!=='undefined'&&typeof getShift==='function'&&getShift()==='day'&&!map.getSource('kentron-src')){
      const ring=KENTRON_POLY.map(p=>[p[1],p[0]]);
@@ -518,12 +543,12 @@
    }
    const dToTgt=n.lastPos?Math.hypot((n.target.lat-n.lastPos.lat)*111132,(n.target.lon-n.lastPos.lon)*85000):n.remD;
    if(dToTgt<35){
-    hud.innerHTML='<div class="nav-hud-ic">'+turnSvg('ok')+'</div><div class="nav-hud-b"><div class="nav-hud-d">Прибытие</div><div class="nav-hud-t" data-no-i18n="1">'+esc(n.target.name)+'</div></div>';
+    hud.innerHTML='<div class="nav-hud-ic">'+turnSvg('ok')+'</div><div class="nav-hud-d">✓</div>';
     return;
    }
    const showSt=n.steps[n.stepIdx+1]||st;
    const sti=turnInfo(showSt);
-   hud.innerHTML='<div class="nav-hud-ic">'+turnSvg(sti.ic)+'</div><div class="nav-hud-b"><div class="nav-hud-d">'+fmtDistM(dStep)+'</div><div class="nav-hud-t" data-no-i18n="1">'+esc(sti.txt)+'</div></div>';
+   hud.innerHTML='<div class="nav-hud-ic">'+turnSvg(sti.ic)+'</div><div class="nav-hud-d">'+fmtDistM(dStep)+'</div>';
   };
   const buildNavPath=async(fromPt,n)=>{
    if(!_nav||_nav!==n||_map!==map)return;
@@ -552,13 +577,13 @@
    stopNav(true);
    const drvEl=document.createElement('div');
    drvEl.className='mk-drv';
-   drvEl.innerHTML='<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg>';
+   drvEl.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 2L20 20.5L12 16.5L4 20.5Z" fill="#facc15" stroke="#713f12" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 2L20 20.5L12 16.5Z" fill="#eab308"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
    const drvMk=new maplibregl.Marker({element:drvEl,anchor:'center'}).setLngLat([initPos.lon,initPos.lat]).addTo(map);
    const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,lastReroute:0,rerouting:false,spd:0,bearing:0};
    _nav=n;
    const mEl=g('mapM');if(mEl)mEl.classList.add('nav');
-   hud.innerHTML='<div class="nav-hud-ic">'+turnSvg('up')+'</div><div class="nav-hud-b"><div class="nav-hud-d">...</div><div class="nav-hud-t">Ищу GPS и строю маршрут...</div></div>';
+   hud.innerHTML='<div class="nav-hud-ic">'+turnSvg('up')+'</div><div class="nav-hud-d">...</div>';
    info();
    try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(w=>{if(_nav===n)n.wl=w;else w.release()}).catch(()=>{})}catch(e){}
    if(n.lastPos){
