@@ -50,12 +50,14 @@
 .nav-center{position:absolute;right:12px;bottom:14px;z-index:20;display:none;align-items:center;gap:6px;height:38px!important;width:auto!important;margin:0!important;padding:0 13px!important;border-radius:12px!important;background:rgba(13,19,31,.92)!important;border:1px solid rgba(56,189,248,.5)!important;color:#38bdf8!important;font-size:13px!important;font-weight:800!important;box-shadow:0 8px 22px rgba(0,0,0,.55)!important}
 .nav-center.show{display:inline-flex!important}
 .map-nav-go{width:100%!important;height:38px!important;margin:8px 0 0!important;padding:0 14px!important;border-radius:12px!important;background:linear-gradient(135deg,#0284c7,#0ea5e9)!important;border:1px solid rgba(125,211,252,.5)!important;color:#fff!important;font-size:13.5px!important;font-weight:800!important;display:flex!important;align-items:center;justify-content:center;gap:7px;box-shadow:0 6px 18px rgba(2,132,199,.35)!important}
-.nav-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.nav-bar-l{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.nav-bar-r{display:flex;align-items:center;gap:7px;margin-left:auto}
-.nav-btn-done,.nav-btn-stop{height:36px!important;width:auto!important;margin:0!important;padding:0 12px!important;border-radius:11px!important;font-size:13px!important;font-weight:800!important;display:inline-flex!important;align-items:center;justify-content:center;gap:5px;box-shadow:none!important}
-.nav-btn-done{background:linear-gradient(135deg,rgba(16,185,129,.26),rgba(5,150,105,.18))!important;border:1px solid rgba(52,211,153,.55)!important;color:#6ee7b7!important}
-.nav-btn-stop{background:rgba(244,63,94,.16)!important;border:1px solid rgba(244,63,94,.42)!important;color:#fda4af!important}
+.nav-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;align-items:stretch}
+.nav-card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:7px 8px;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.nav-card-v{font-size:17px;font-weight:900;line-height:1.15;color:#f8fafc}
+.nav-card-l{font-size:10.5px;font-weight:700;color:#94a3b8;letter-spacing:.2px}
+.nav-card.spd .nav-card-v{color:#fde047}
+.nav-card.km .nav-card-v{color:#38bdf8}
+.nav-card.tm .nav-card-v{color:#34d399}
+.nav-card.cam .nav-card-v{color:#f87171}
 #mapBox .mp-nav-in{display:inline-flex!important;align-items:center;justify-content:center;gap:6px;flex:1 0 auto;width:auto!important;height:34px!important;margin:0!important;padding:0 12px!important;border-radius:10px!important;font-size:12.5px!important;font-weight:700!important;cursor:pointer;background:linear-gradient(135deg,rgba(56,189,248,.26),rgba(2,132,199,.18))!important;border:1px solid rgba(56,189,248,.55)!important;color:#7dd3fc!important;box-shadow:none!important}
 `;document.head.appendChild(t)})();
 (function(){
@@ -502,27 +504,16 @@
   function info(){
    const gi=g('mapInfo');if(!gi)return;
    if(_nav&&_nav.on){
-    const n=_nav,tgt=n.target,isBase=tgt&&String(tgt.name).indexOf('🏁')===0;
+    const n=_nav;
     const remKm=n.remD>=1000?(n.remD/1000).toFixed(1)+' км':Math.round(n.remD||0)+' м';
-    const remMin=Math.max(1,Math.round((n.remT||0)/60));
-    let h='<div class="nav-bar"><div class="nav-bar-l"><span class="map-pill"><b>'+(n.spd||0)+'</b> км/ч</span><span class="map-pill km"><b>'+remKm+'</b></span><span class="map-pill tm"><b>'+remMin+' мин</b></span>';
-    if(_camCount)h+='<span class="map-pill">Камер: <b>'+_camCount+'</b></span>';
-    h+='</div><div class="nav-bar-r">';
-    if(!isBase&&tgt)h+='<button type="button" class="nav-btn-done" id="navDoneBtn">✓ Готово</button>';
-    h+='<button type="button" class="nav-btn-stop" id="navStopBtn">Стоп</button></div></div>';
+    const remMin=Math.max(1,Math.round((n.remT||0)/60))+' мин';
+    let h='<div class="nav-grid">';
+    h+='<div class="nav-card spd"><div class="nav-card-v">'+(n.spd||0)+' км/ч</div><div class="nav-card-l">Скорость</div></div>';
+    h+='<div class="nav-card km"><div class="nav-card-v">'+remKm+'</div><div class="nav-card-l">Осталось</div></div>';
+    h+='<div class="nav-card tm"><div class="nav-card-v">'+remMin+'</div><div class="nav-card-l">В пути</div></div>';
+    if(_camCount)h+='<div class="nav-card cam"><div class="nav-card-v">📷 '+_camCount+'</div><div class="nav-card-l">Камеры</div></div>';
+    h+='</div>';
     gi.innerHTML=h;
-    const sd=g('navDoneBtn');
-    if(sd)sd.onclick=()=>{
-     if(typeof window.toggleDone==='function')window.toggleDone(tgt._origIdx);
-     const nx=(window.CUR||[]).map((x,idx)=>Object.assign({},x,{_origIdx:idx})).filter(x=>!x.done);
-     if(!nx.length){closeMap();return}
-     stopNav(true);
-     let sv2={};try{sv2=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
-     draw(nx,start,sv2,++_tok);
-     if(typeof _startNavFn==='function')_startNavFn(nx[0]);
-    };
-    const ss=g('navStopBtn');
-    if(ss)ss.onclick=()=>stopNav();
     return;
    }
    let h='<div class="map-stats"><span class="map-pill">Точек: <b>'+cur.length+'</b></span>';
@@ -683,6 +674,29 @@
      n.remD=rd;n.remT=rt;
     }
     updHud();info();
+    const dToTgt=Math.hypot((n.target.lat-lat)*111132,(n.target.lon-lon)*85000);
+    if(dToTgt<35&&!n.arrived){
+     n.arrived=true;
+     const isBase=String(n.target.name).indexOf('🏁')===0;
+     if(isBase){
+      window.toast&&toast('Вы прибыли на базу!');
+     }else if(typeof window.askC==='function'){
+      askC('Вы прибыли на точку:\n«'+n.target.name+'»\n\nОтметить как доставлено?','Доставлено','📦').then(ok=>{
+       if(!ok)return;
+       if(typeof window.toggleDone==='function')window.toggleDone(n.target._origIdx);
+       window.toast&&toast('Точка доставлена');
+       if(_map!==map)return;
+       const nx=(window.CUR||[]).map((x,idx)=>Object.assign({},x,{_origIdx:idx})).filter(x=>!x.done);
+       if(!nx.length){closeMap();return}
+       stopNav(true);
+       let sv2={};try{sv2=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
+       draw(nx,start,sv2,++_tok);
+       if(typeof _startNavFn==='function')_startNavFn(nx[0]);
+      });
+     }else{
+      window.toast&&toast('Вы прибыли на точку: '+n.target.name);
+     }
+    }
    },err=>{
     if(_nav!==n)return;
     window.toast&&toast('Нет сигнала GPS: '+(err&&err.message?err.message:'включите геолокацию'),'err');
