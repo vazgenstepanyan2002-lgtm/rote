@@ -363,7 +363,7 @@
     :['coalesce',['get','name:ru'],['get','name'],['get','name:hy'],['get','name_en']];
    origMeta.forEach(l=>{
     if(l.type!=='symbol'||!map.getLayer(l.id)||l.id==='sat-housenum')return;
-    if(/shield|housenum|oneway|ref|number/i.test(l.id))return;
+    if(/shield|housenum|oneway|one_way|arrow|ref|number/i.test(l.id))return;
     try{
      if(map.getLayoutProperty(l.id,'text-field')!==undefined){
       map.setLayoutProperty(l.id,'text-field',nameExpr);
@@ -376,17 +376,20 @@
      }
     }catch(e){}
    });
+   if(map.getLayer('sat-housenum')){
+    try{
+     map.setPaintProperty('sat-housenum','text-color',tc);
+     map.setPaintProperty('sat-housenum','text-halo-color',hc);
+    }catch(e){}
+   }
   };
   const applySat=sat=>{
    if(_map!==map||!map.getLayer('sat-layer'))return;
    map.setLayoutProperty('sat-layer','visibility',sat?'visible':'none');
-   if(map.getLayer('sat-housenum')){
-    try{map.setLayoutProperty('sat-housenum','visibility',sat?'visible':'none')}catch(e){}
-   }
    origMeta.forEach(l=>{
     if(!map.getLayer(l.id))return;
     let v=l.vis;
-    const isRoad=/^(highway_|road_)/.test(l.id);
+    const isRoad=/^(road_|bridge_|highway_)/.test(l.id)&&!/rail|one_way|area_pattern/.test(l.id);
     if(sat){
      if(l.type==='symbol')v=l.vis;
      else if(l.type==='line'&&(isRoad||/admin|boundary/i.test(l.id)))v=l.vis;
@@ -429,6 +432,8 @@
     origMeta=layers.filter(l=>!own.has(l.id)).map(l=>({id:l.id,type:l.type,vis:(l.layout&&l.layout.visibility)||'visible',color:(l.paint&&l.paint['line-color'])!==undefined?l.paint['line-color']:undefined}));
     const sym=layers.find(l=>l.type==='symbol');
     const firstSymId=sym?sym.id:undefined;
+    const firstVec=layers.find(l=>l.type!=='background'&&l.type!=='raster');
+    const satBeforeId=firstVec?firstVec.id:firstSymId;
     hasSym=!!firstSymId;
     let routeBeforeId;
     for(let i=layers.length-1;i>=0;i--){
@@ -438,11 +443,11 @@
 
     if(!map.getSource('sat-src')){
      map.addSource('sat-src',{type:'raster',tiles:[SAT_URL],tileSize:256,maxzoom:18,attribution:'Tiles © Esri'});
-     map.addLayer({id:'sat-layer',type:'raster',source:'sat-src',layout:{visibility:isSat?'visible':'none'}},firstSymId);
+     map.addLayer({id:'sat-layer',type:'raster',source:'sat-src',layout:{visibility:isSat?'visible':'none'}},satBeforeId);
     }
     if(map.getSource('openmaptiles')&&!map.getLayer('sat-housenum')){
      try{
-      const lay={id:'sat-housenum',type:'symbol',source:'openmaptiles','source-layer':'housenumber',minzoom:15,layout:{'text-field':['get','housenumber'],'text-size':11,visibility:isSat?'visible':'none'},paint:{'text-color':'#f8fafc','text-halo-color':'#0f172a','text-halo-width':1.4}};
+      const lay={id:'sat-housenum',type:'symbol',source:'openmaptiles','source-layer':'housenumber',minzoom:15,layout:{'text-field':['get','housenumber'],'text-size':11,visibility:'visible'},paint:{'text-color':'#f8fafc','text-halo-color':'#0f172a','text-halo-width':1.4}};
       if(sym&&sym.layout&&sym.layout['text-font'])lay.layout['text-font']=sym.layout['text-font'];
       map.addLayer(lay);
      }catch(e){}
