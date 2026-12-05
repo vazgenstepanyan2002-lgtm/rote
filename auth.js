@@ -101,59 +101,71 @@
 
       btn.disabled = true;
       btn.textContent = "Проверка...";
+      const resetBtn = () => {
+        btn.disabled = false;
+        btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
+      };
       try {
-        const db = firebase.database();
-        try {
-          const devSnap = await db.ref("accounts/__dev_" + getDevId() + "/blocked").once("value");
-          if (devSnap.val()){
+        if (!window._callWorkerAuth) throw new Error("no-worker");
+        const res = await window._callWorkerAuth("/auth/login", {
+          name: rawName,
+          pin: pin,
+          devId: getDevId(),
+          preferredUid: ls("ADM_UID") || ""
+        });
+        const data = res && res.data ? res.data : {};
+        if (!res || !res.ok || !data.ok) {
+          if (data.code === "DEV_BLOCKED") {
             _devBlocked = true;
             err.textContent = "Это устройство заблокировано администратором";
             btn.disabled = true;
             return;
           }
-        } catch(e){}
-        const accRef = db.ref("accounts/" + key);
-        const snap = await accRef.once("value");
-        const acc = snap.val();
-
-        if (acc){
-          if (acc.blocked){
+          if (data.code === "ACC_BLOCKED") {
             err.textContent = "Ваш профиль заблокирован администратором";
-            btn.disabled = false;
-            btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
+            resetBtn();
             return;
           }
-          if (String(acc.pin) !== pin){
-            err.textContent = "Неверный 4-значный код для имени «" + (acc.name || rawName) + "»";
-            btn.disabled = false;
-            btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
+          if (data.code === "BAD_PIN") {
+            err.textContent = "Неверный 4-значный код для имени «" + (data.name || rawName) + "»";
+            resetBtn();
             pn.focus();
             pn.select();
             return;
           }
-          if (window._syncFbSession) {
-            const sessOk = await window._syncFbSession(acc.uid, key);
-            if (!sessOk) throw new Error("session");
+          if (res && res.status === 429 || data.code === "RATE_LIMIT") {
+            err.textContent = "Слишком много неверных попыток. Подождите 5 минут";
+            resetBtn();
+            return;
           }
+          throw new Error(data.error || "auth-failed");
+        }
 
-          const uSnap = await db.ref("users/" + acc.uid).once("value");
+        window._fbSessionMissing = false;
+        window._sessReauthShown = false;
+        const uid = String(data.uid || "").trim();
+        const finalName = String(data.name || rawName).trim();
+        const finalKey = String(data.key || key).trim();
+        const prevUid = ls("LAST_UID") || "";
+        if (prevUid && prevUid !== uid) {
+          lsDel("CHAT_SEEN"); lsDel("DM_SEEN_ADM"); lsDel("DM_SEEN_DLV"); lsDel("DM_SEEN"); lsDel("CHAT_NOTIF_T"); lsDel("DM_NOTIF_T");
+        }
+        lsSet("ADM_UID", uid);
+        lsSet("USER_NAME", finalName);
+        lsSet("USER_KEY", finalKey);
+        lsSet("LAST_UID", uid);
+
+        if (!data.isNew) {
+          const db = firebase.database();
+          const uSnap = await db.ref("users/" + uid).once("value");
           const uData = uSnap.val();
           if (uData && uData.blocked){
             if (window.EuroPush) EuroPush.disable(false).catch(() => {});
             if (window._clearFbSession) window._clearFbSession();
             err.textContent = "Ваш профиль заблокирован администратором";
-            btn.disabled = false;
-            btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
+            resetBtn();
             return;
           }
-          lsSet("ADM_UID", acc.uid);
-          lsSet("USER_NAME", acc.name || rawName);
-          lsSet("USER_KEY", key);
-          const prevUid = ls("LAST_UID") || "";
-          if (prevUid && prevUid !== acc.uid) {
-            lsDel("CHAT_SEEN"); lsDel("DM_SEEN_ADM"); lsDel("DM_SEEN_DLV"); lsDel("DM_SEEN"); lsDel("CHAT_NOTIF_T"); lsDel("DM_NOTIF_T");
-          }
-          lsSet("LAST_UID", acc.uid);
           if (uData){
             if (typeof uData.hist === "string" && uData.hist.length > 2) lsSet("BON_HIST", uData.hist);
             if (typeof uData.bonRaw === "string" && uData.bonRaw.length > 2) lsSet("BON", uData.bonRaw);
@@ -171,37 +183,22 @@
           if (window._onlineBeatNow) window._onlineBeatNow();
           bindDm(); bindBlockWatch(true); if (window._admPushNow) window._admPushNow();
           reqNotifyPerm();
-          window.toast && toast("С возвращением, " + (acc.name || rawName) + "!");
+          window.toast && toast("С возвращением, " + finalName + "!");
           setTimeout(() => location.reload(), 350);
         } else {
-          const prevUid = ls("LAST_UID") || "";
-          let uid = ls("ADM_UID");
-          if (!uid){
-            uid = "a" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
-            lsSet("ADM_UID", uid);
-          }
-          if (prevUid && prevUid !== uid) {
-            lsDel("CHAT_SEEN"); lsDel("DM_SEEN_ADM"); lsDel("DM_SEEN_DLV"); lsDel("DM_SEEN"); lsDel("CHAT_NOTIF_T"); lsDel("DM_NOTIF_T");
-          }
-          lsSet("LAST_UID", uid);
-          await accRef.set({ uid: uid, name: rawName, pin: pin, created: Date.now() });
-          if (window._syncFbSession) await window._syncFbSession(uid, key);
-          lsSet("USER_NAME", rawName);
-          lsSet("USER_KEY", key);
           m.remove();
           renderUserBtn();
           bindChat();
           bindDm();
           bindBlockWatch(true);
           reqNotifyPerm();
-          window.toast && toast("Профиль создан: " + rawName);
+          window.toast && toast("Профиль создан: " + finalName);
           if (window._onlineBeatNow) window._onlineBeatNow();
           if (window._admPushNow) window._admPushNow();
         }
       } catch(e) {
         err.textContent = "Ошибка соединения. Попробуйте ещё раз";
-        btn.disabled = false;
-        btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
+        resetBtn();
       }
     }
     setTimeout(() => nm.focus(), 100);
@@ -649,10 +646,15 @@
       }
       if (!window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone) { window.toast && toast("Нет соединения с сервером", "err"); return; }
       try {
-        const ref = firebase.database().ref("accounts/" + key + "/pin");
-        const snap = await ref.once("value");
-        if (String(snap.val() || "") !== oldV) { window.toast && toast("Неверный старый ПИН-код", "err"); p1.focus(); return; }
-        await ref.set(newV);
+        if (!window._callWorkerAuth) throw new Error("no-worker");
+        const res = await window._callWorkerAuth("/auth/change-pin", { oldPin: oldV, newPin: newV });
+        const data = res && res.data ? res.data : {};
+        if (!res || !res.ok || !data.ok) {
+          if (data.code === "BAD_PIN") { window.toast && toast("Неверный старый ПИН-код", "err"); p1.focus(); return; }
+          if (data.code === "ACC_BLOCKED") { window.toast && toast("Ваш профиль заблокирован администратором", "err"); return; }
+          throw new Error(data.error || "change-pin-failed");
+        }
+        if (data.key) lsSet("USER_KEY", String(data.key));
         p1.value = ""; p2.value = "";
         window.toast && toast("ПИН-код успешно изменён");
       } catch(err) { window.toast && toast("Ошибка сохранения", "err"); }

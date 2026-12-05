@@ -39,17 +39,34 @@
     ]));
   }
 
-  function syncFbSession(uid, key){
+  const WORKER_AUTH_URL = 'https://eurobaza.vazgenstepanyan2002.workers.dev';
+  async function callWorkerAuth(path, payload){
+    if (!window.firebase || !firebase.apps || !firebase.apps.length) throw new Error('no-firebase');
+    const u = firebase.auth().currentUser;
+    if (!u) throw new Error('no-auth');
+    const tok = await u.getIdToken();
+    const res = await fetch(WORKER_AUTH_URL + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+      body: JSON.stringify(payload || {})
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  }
+  window._callWorkerAuth = callWorkerAuth;
+
+  function verifyFbSession(uid){
     try {
       if (!window.firebase || !firebase.apps || !firebase.apps.length) return Promise.resolve(false);
       const u = firebase.auth().currentUser;
       const cleanUid = String(uid || '').trim();
       if (!u || !u.uid || !cleanUid) return Promise.resolve(false);
-      const rec = { uid: cleanUid, t: Date.now() };
-      const cleanKey = String(key || '').trim();
-      if (cleanKey) rec.key = cleanKey;
       return Promise.race([
-        firebase.database().ref('sessions/' + u.uid).set(rec).then(() => true).catch(() => false),
+        firebase.database().ref('sessions/' + u.uid + '/uid').once('value').then(s => {
+          const ok = String(s.val() || '') === cleanUid;
+          window._fbSessionMissing = !ok;
+          return ok;
+        }).catch(() => false),
         new Promise(res => setTimeout(() => res(false), 2500))
       ]);
     } catch(e){ return Promise.resolve(false); }
@@ -60,12 +77,11 @@
       const u = firebase.auth().currentUser;
       if (!u || !u.uid) return Promise.resolve(false);
       return Promise.race([
-        firebase.database().ref('sessions/' + u.uid).remove().then(() => true).catch(() => false),
-        new Promise(res => setTimeout(() => res(false), 1200))
+        callWorkerAuth('/auth/logout', {}).then(r => r.ok).catch(() => false),
+        new Promise(res => setTimeout(() => res(false), 1500))
       ]);
     } catch(e){ return Promise.resolve(false); }
   }
-  window._syncFbSession = syncFbSession;
   window._clearFbSession = clearFbSession;
 
   function ensureClientAuth(){
@@ -92,7 +108,7 @@
           resolve(u);
         };
         if (u && u.uid && savedUid && savedKey) {
-          syncFbSession(savedUid, savedKey).then(finish, finish);
+          verifyFbSession(savedUid).then(finish, finish);
         } else {
           finish();
         }
@@ -215,12 +231,12 @@
       armDisconnect(aid);
       ref.child(aid).set({ t: serverTs() }).catch(err => {
         const msg = String((err && (err.code || err.message)) || '');
-        if (/permission/i.test(msg) && ukey && Date.now() - lastSessFix > 8000) {
+        if (/permission/i.test(msg) && Date.now() - lastSessFix > 15000) {
           lastSessFix = Date.now();
-          syncFbSession(aid, ukey).then(ok => {
-            if (ok && !document.hidden && !isBgOffline) {
-              armDisconnect(aid);
-              ref.child(aid).set({ t: serverTs() }).catch(()=>{});
+          verifyFbSession(aid).then(ok => {
+            if (!ok && !window._sessReauthShown && !document.getElementById('authMdl') && window.openAuth) {
+              window._sessReauthShown = true;
+              window.openAuth();
             }
           });
         }
@@ -485,8 +501,6 @@
       lsSet("USER_NAME", srv);
       const nk = normKey(srv);
       lsSet("USER_KEY", nk);
-      const curUid = ls("ADM_UID") || "";
-      if (curUid && window._syncFbSession) window._syncFbSession(curUid, nk);
       lastSig = "";
       if (window._renderUserBtn) window._renderUserBtn();
       const pm = document.getElementById("profMdl");
