@@ -232,11 +232,12 @@
    if(typeof _resetView==='function')_resetView();
   }
  }
- let _resetView=null;
+ let _resetView=null,_mapRO=null;
  function closeMap(src){
   stopNav(true);
   clearCamMarkers();
   _tok++;_fit=null;_resetView=null;_startNavFn=null;
+  if(_mapRO){try{_mapRO.disconnect()}catch(e){}_mapRO=null}
   if(_routeCtrl){try{_routeCtrl.abort()}catch(e){}_routeCtrl=null}
   if(src!=='pop'){try{if(history.state&&history.state.map)setTimeout(()=>history.back(),0)}catch(e){}}
   if(_map){try{_map.remove()}catch(e){}_map=null}
@@ -267,6 +268,7 @@
  function draw(cur,start,sv,tok){
   stopNav(true);
   clearCamMarkers();
+  if(_mapRO){try{_mapRO.disconnect()}catch(e){}_mapRO=null}
   if(_routeCtrl){try{_routeCtrl.abort()}catch(e){}_routeCtrl=null}
   if(_map){try{_map.remove()}catch(e){}_map=null}
   const box=g('mapBox');box.innerHTML='';
@@ -506,6 +508,7 @@
    }
   });
   setTimeout(()=>{if(_map===map){map.resize();if(ll.length>1)map.fitBounds(bounds,{padding:46,maxZoom:16,duration:0})}},160);
+  if(typeof ResizeObserver!=='undefined'&&box){_mapRO=new ResizeObserver(()=>{if(_map===map)map.resize()});_mapRO.observe(box);}
 
   let note='Линия по прямой (загружаю дороги...)',_camCount=0;
   const setRouteLine=(c,dashed)=>{

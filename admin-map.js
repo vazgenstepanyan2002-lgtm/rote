@@ -247,11 +247,11 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     ? ZoneService.fetchSafeRoute(BASE_PT,item,!item.inK)
     : (()=>{
      const coords=baseLL.join(',')+';'+ptLL.join(',');
-     const loadRoad=u=>fetch(u+coords+'?overview=full&geometries=geojson').then(r=>r.json()).then(j=>{
+     const loadRoad=u=>{const ac=typeof AbortController!=='undefined'?new AbortController():null,tm=ac?setTimeout(()=>ac.abort(),9000):null;return fetch(u+coords+'?overview=full&geometries=geojson',ac?{signal:ac.signal}:undefined).then(r=>r.json()).then(j=>{
       const r0=j.routes&&j.routes[0];
       if(!r0||!r0.geometry||!r0.geometry.coordinates||!r0.geometry.coordinates.length)throw 0;
       return r0;
-     });
+     }).finally(()=>{if(tm)clearTimeout(tm)})};
      return loadRoad('https://router.project-osrm.org/route/v1/driving/').catch(()=>loadRoad('https://routing.openstreetmap.de/routed-car/route/v1/driving/'));
     })();
    routeProm.then(r0=>{
@@ -424,6 +424,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     S._baseMk=new maplibregl.Marker({element:bel,anchor:"center"}).setLngLat(baseLL).setPopup(new maplibregl.Popup({offset:18}).setHTML('<div class="pop-t">🏁 '+esc(BASE_PT.name)+'</div>')).addTo(S._map);
     initAdmStyle(S._map);
     setTimeout(()=>{if(S._map)S._map.resize()},80);setTimeout(()=>{if(S._map)S._map.resize()},350);
+    if(typeof ResizeObserver!=='undefined'&&g('admMap')){S._mapRO=new ResizeObserver(()=>{if(S._map)S._map.resize()});S._mapRO.observe(g('admMap'))}
    }catch(e){if(g("mapCards"))g("mapCards").innerHTML='<div class="box mut">Ошибка карты: '+esc((e&&e.message)||e)+'</div>';return}
   }
   const icLayers='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';

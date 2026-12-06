@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261206112306';
+const CACHE_NAME = 'eurobaza-v20261206113450';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const MAP_CORE_CACHE = 'eurobaza-map-core-v1';
 const MAP_TILES_CACHE = 'eurobaza-map-tiles-v1';
@@ -89,7 +89,7 @@ function handleMapCacheFirst(req, cacheName, trimTiles) {
           }).catch(() => {});
         }
         return res;
-      });
+      }).catch(() => Response.error());
     })
   );
 }
@@ -166,8 +166,14 @@ self.addEventListener('fetch', e => {
   }
 
   const isHtml = req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html');
+  const fetchWithTimeout = () => {
+    if (!isHtml || typeof AbortController === 'undefined') return fetch(req);
+    const ac = new AbortController();
+    const tm = setTimeout(() => ac.abort(), 4500);
+    return fetch(req.url, { cache: 'no-cache', signal: ac.signal }).finally(() => clearTimeout(tm));
+  };
   e.respondWith(
-    (isHtml ? fetch(req.url, { cache: 'no-cache' }) : fetch(req)).then(res => {
+    fetchWithTimeout().then(res => {
       if (res && res.status === 200) {
         const copy = res.clone();
         caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});

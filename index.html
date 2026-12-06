@@ -1,16 +1,20 @@
 <!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0f1722">
 <title>EuroBaza</title><link rel="preconnect" href="https://eurobaza.vazgenstepanyan2002.workers.dev" crossorigin><link rel="dns-prefetch" href="https://eurobaza.vazgenstepanyan2002.workers.dev"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><script>(function(){var r=function(){if(window.scrollX)window.scrollTo(0,window.scrollY)};addEventListener("focusout",function(){setTimeout(r,40)});addEventListener("pageshow",r);addEventListener("orientationchange",function(){setTimeout(r,120)});document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(r,40)})})();if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js")</script>
-<link rel="stylesheet" href="style.css?v=20261206112306">
+<link rel="stylesheet" href="style.css?v=20261206113450">
 </head><body>
-<div id="instBar" class="inst-bar"><span id="instTxt">📲 Установите приложение на экран</span><div style="display:flex;align-items:center;gap:6px"><button id="instBtn" class="inst-btn" style="display:none" onclick="runInstall()">Установить</button><span class="inst-x" onclick="$('instBar').style.display='none';localStorage.setItem('INST_HIDE','1')">✕</span></div></div>
+<div id="instBar" class="inst-bar"><span id="instTxt">📲 Установите приложение на экран</span><div style="display:flex;align-items:center;gap:6px"><button id="instBtn" class="inst-btn" style="display:none" onclick="runInstall()">Установить</button><span class="inst-x" onclick="$('instBar').style.display='none';try{localStorage.setItem('INST_HIDE','1')}catch(e){}">✕</span></div></div>
 <h2><span>Доставка EuroBaza</span><span class="badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><b id="cnt">0</b></span></h2>
 <div class="grp top"><div class="inp-w"><input id="a" placeholder="Введите адрес или продиктуйте"><span id="mic" class="inp-mic" onclick="voice()">🎤</span><span class="inp-x" onclick="$('a').value='';if($('sg'))$('sg').innerHTML='';$('s').textContent='';$('a').focus()">✕</span></div>
 <button onclick="add()">Добавить адрес</button>
 <button id="clrBtn" onclick="askC('Очистить список адресов?','Очистить').then(y=>{if(y){P.length=0;save();window.toast&&toast('Список очищен')}})">Очистить</button></div>
 <ol id="l"></ol>
 <div id="goGrp" class="grp"><div id="shiftBox" class="sh-seg" role="group" aria-label="Смена"><button type="button" id="shDay" class="on" onclick="setShift('day')">☀️ Дневная смена</button><button type="button" id="shNight" onclick="setShift('night')">🌙 Ночная смена</button></div><label class="ret-box"><input type="checkbox" id="ret"><span class="ret-sw"></span><span class="ret-t">🏁 Вернуться на базу<small>Маршрут закончится на базе</small></span></label><button onclick="go()">Найти лучший порядок</button>
-<button id="clrRouteBtn" onclick="askC('Очистить построенный маршрут?','Очистить').then(y=>{if(y){$('o').innerHTML='';$('s').textContent='';localStorage.removeItem('R_SAVE');localStorage.removeItem('L_COL');window.CUR=null;window._lCol=false;window.draw?draw():(window.syncGoGrp&&syncGoGrp());window.toast&&toast('Маршрут очищен')}})">Очистить</button></div>
+<button id="clrRouteBtn" onclick="askC('Очистить построенный маршрут?','Очистить').then(y=>{if(y){$('o').innerHTML='';$('s').textContent='';try{localStorage.removeItem('R_SAVE');localStorage.removeItem('L_COL')}catch(e){}window.CUR=null;window._lCol=false;window.draw?draw():(window.syncGoGrp&&syncGoGrp());window.toast&&toast('Маршрут очищен')}})">Очистить</button></div>
 <div id="s"></div><div id="o"></div>
 <button class="fab fab-r" onclick="openPts()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Точки</span></button>
 <div id="ptMdl" class="mdl" onclick="if(event.target===this)this.classList.remove('open')"><div class="mdl-b pt-box"><div class="pt-hd"><div class="pt-hd-l"><div class="pt-hd-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></div><div><div class="pt-hd-t">Точки без адреса</div><div class="pt-hd-s">Быстрый запуск навигатора</div></div></div><button type="button" class="pt-x" onclick="$('ptMdl').classList.remove('open')" aria-label="Закрыть">✕</button></div><div id="ptList" class="pt-list"></div><div class="pt-ft"><button type="button" class="pt-add" onclick="openAddSpec()"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg><span>Добавить точку</span></button></div></div></div>
@@ -19,20 +23,20 @@
 <div id="cm" class="cm"><div class="cm-b"><div class="cm-i" id="cmI">🗑️</div><div class="cm-t" id="cmT"></div><div class="cm-r"><button id="cmNo">Отмена</button><button id="cmOk" class="cm-ok">OK</button></div></div></div>
 
 
-<script src="storage.js?v=20261206112306"></script>
-<script src="geo.js?v=20261206112306"></script>
-<script src="zones.js?v=20261206112306"></script>
-<script src="bonus-engine.js?v=20261206112306"></script>
-<script src="catalog.js?v=20261206112306"></script>
-<script src="table-viewer.js?v=20261206112306"></script>
-<script src="app.js?v=20261206112306"></script>
-<script src="yandex.js?v=20261206112306"></script>
-<script src="ocr.js?v=20261206112306"></script>
-<script src="ui.js?v=20261206112306"></script>
-<script src="map.js?v=20261206112306"></script>
-<script src="bonus.js?v=20261206112306"></script>
-<script src="i18n.js?v=20261206112306"></script>
-<script src="online.js?v=20261206112306"></script>
-<script src="push.js?v=20261206112306"></script>
-<script src="auth.js?v=20261206112306"></script>
+<script src="storage.js?v=20261206113450"></script>
+<script src="geo.js?v=20261206113450"></script>
+<script src="zones.js?v=20261206113450"></script>
+<script src="bonus-engine.js?v=20261206113450"></script>
+<script src="catalog.js?v=20261206113450"></script>
+<script src="table-viewer.js?v=20261206113450"></script>
+<script src="app.js?v=20261206113450"></script>
+<script src="yandex.js?v=20261206113450"></script>
+<script src="ocr.js?v=20261206113450"></script>
+<script src="ui.js?v=20261206113450"></script>
+<script src="map.js?v=20261206113450"></script>
+<script src="bonus.js?v=20261206113450"></script>
+<script src="i18n.js?v=20261206113450"></script>
+<script src="online.js?v=20261206113450"></script>
+<script src="push.js?v=20261206113450"></script>
+<script src="auth.js?v=20261206113450"></script>
 </body></html>

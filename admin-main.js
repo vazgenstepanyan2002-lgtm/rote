@@ -419,12 +419,12 @@
      if(fresh.length){
       const lm=fresh[fresh.length-1];
       S._admLastNotifT=+lm.t||Date.now();
-      localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT));
+      try{localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT))}catch(e){}
       if(!S.CHAT_OPEN||document.hidden)Adm.admNotify((lm.name||'Водитель'),String(lm.txt||'').slice(0,140));
      }
     }else if(list.length){
      const mx=Math.max.apply(null,list.map(m=>+m.t||0));
-     if(mx>S._admLastNotifT){S._admLastNotifT=mx;localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT))}
+     if(mx>S._admLastNotifT){S._admLastNotifT=mx;try{localStorage.setItem('ADM_CHAT_NOTIF_T',String(S._admLastNotifT))}catch(e){}}
     }
     S._admChatInit=true;S.CHAT=list;
     if(S.CHAT_OPEN&&!document.hidden){Adm.markAdmChatSeen();Adm.renderAdmChat()}else Adm.updAdmChatBdg();

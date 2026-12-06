@@ -32,11 +32,19 @@
   opts=opts||{};
   try{
    if(!('Notification' in window)||Notification.permission!=='granted')return;
+   const tag=opts.tag||'eurobaza-adm-chat',action=opts.action||'OPEN_CHAT',uid=opts.uid||'';
    if(navigator.serviceWorker&&navigator.serviceWorker.controller){
-    navigator.serviceWorker.controller.postMessage({type:'NOTIFY',title:title,body:body,tag:opts.tag||'eurobaza-adm-chat',action:opts.action||'OPEN_CHAT',uid:opts.uid||'',url:'admin.html'});
+    navigator.serviceWorker.controller.postMessage({type:'NOTIFY',title:title,body:body,tag:tag,action:action,uid:uid,url:'admin.html'});
     return;
    }
-   new Notification(title,{body:body,icon:'icon-192.png',tag:opts.tag||'eurobaza-adm-chat'});
+   if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+    navigator.serviceWorker.ready.then(reg=>{
+     if(reg&&reg.showNotification)return reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag,renotify:true,data:{url:'admin.html',action:action,uid:uid}});
+     try{new Notification(title,{body:body,icon:'icon-192.png',tag:tag})}catch(e){}
+    }).catch(()=>{});
+    return;
+   }
+   new Notification(title,{body:body,icon:'icon-192.png',tag:tag});
   }catch(e){}
  }
  function getDmSeenDlvStorageKey(){
@@ -201,7 +209,7 @@
  function getAdmChatSeenKey(){return isSubAdm()?'SUBADM_CHAT_SEEN':'ADM_CHAT_SEEN'}
  function updAdmChatBdg(){
   const b=g('admChatBdg');if(!b)return;
-  const seen=+(localStorage.getItem(getAdmChatSeenKey())||0);
+  let seen=0;try{seen=+(localStorage.getItem(getAdmChatSeenKey())||0)}catch(e){}
   const n=S.CHAT.filter(m=>(+m.t||0)>seen&&!m.adm).length;
   b.textContent=n>99?'99+':String(n);b.hidden=n===0;
  }
@@ -923,7 +931,7 @@
     if (clrBtn) clrBtn.onclick = async () => {
       if ('caches' in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
       if ('serviceWorker' in navigator) { const regs = await navigator.serviceWorker.getRegistrations(); await Promise.all(regs.map(r => r.unregister())); }
-      location.reload(true);
+      location.reload();
     };
     const run = async () => {
       const box = document.getElementById('dgBody');

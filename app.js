@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let P=(window.StorageService?window.StorageService.getJSON('P',[]):JSON.parse(localStorage.getItem('P')||'[]'))||[];
-function save(){if(window.StorageService)window.StorageService.setJSON('P',P);else localStorage.setItem('P',JSON.stringify(P));draw()}
+let P=(()=>{try{return(window.StorageService?window.StorageService.getJSON('P',[]):JSON.parse(localStorage.getItem('P')||'[]'))||[]}catch(e){return[]}})();
+function save(){if(window.StorageService)window.StorageService.setJSON('P',P);else try{localStorage.setItem('P',JSON.stringify(P))}catch(e){}draw()}
 function syncGoGrp(){const g=$('goGrp');if(g)g.classList.toggle('show',P.length>0||!!($('o')&&$('o').innerHTML.trim()))}
 function clearDone(){P=P.filter(p=>!p.done);save();window.toast&&toast('Выполненные адреса убраны')}
 function toggleP(i){if(!P[i])return;P[i].done=!P[i].done;const p=P[i];if(window.CUR){let ch=false;window.CUR.forEach(it=>{if(String(it.name||'').indexOf('🏁')===0)return;if(it.name===p.name||Math.hypot((it.lat-p.lat)*111000,(it.lon-p.lon)*85000)<35){it.done=!!p.done;ch=true}});if(ch){try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{};sv.curOrder=window.CUR;localStorage.setItem('R_SAVE',JSON.stringify(sv));renderOut(window.CUR,sv.startPt,sv.totT,sv.totD,sv.approx)}catch(e){}}}save()}
@@ -81,7 +81,7 @@ function voice(){
 ;
 let SPEC_PTS=(()=>{try{const v=JSON.parse(localStorage.getItem('SPEC')||'null');if(Array.isArray(v))return v}catch(e){}return[{name:'Артак',lat:40.163019,lon:44.388218},{name:'Геворг Спайка',lat:40.127240,lon:44.490112}]})();
 let _spTok=0;
-function saveSpec(){localStorage.setItem('SPEC',JSON.stringify(SPEC_PTS));if(window._admPushNow)window._admPushNow()}
+function saveSpec(){try{localStorage.setItem('SPEC',JSON.stringify(SPEC_PTS))}catch(e){}if(window._admPushNow)window._admPushNow()}
 function drawSpec(me,dists,durs){
  if(!SPEC_PTS.length){$('ptList').innerHTML='<div class="pt-empty">Список пуст. Добавьте точку ниже.</div>';return}
  $('ptList').innerHTML=SPEC_PTS.map((p,i)=>{
@@ -119,7 +119,7 @@ async function addSpec(){
  if(c){
   const nums=c.match(/-?\d+(?:[.,]\d+)?/g);
   if(!nums||nums.length!==2){m.textContent='Нужно два числа: 40.1630, 44.3882';return}
-  lat=parseFloat(nums.at(0).replace(',','.'));lon=parseFloat(nums.at(1).replace(',','.'));
+  lat=parseFloat(nums[0].replace(',','.'));lon=parseFloat(nums[1].replace(',','.'));
   if(lat>43&&lon<43){const t=lat;lat=lon;lon=t}
   if(!(lat>38.8&&lat<41.3&&lon>43.4&&lon<46.7)){m.textContent='Координаты вне Армении, проверьте';return}
  }else{
@@ -159,7 +159,8 @@ async function openPts(){
 ;
 let _defPrompt=null;window._pwaPrompt=null;window._updAuthInst=null;
 const isStandalone=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
-if(!isStandalone&&!localStorage.getItem('INST_HIDE')){
+let _instHide=false;try{_instHide=!!localStorage.getItem('INST_HIDE')}catch(e){}
+if(!isStandalone&&!_instHide){
  window.addEventListener('beforeinstallprompt',e=>{
   e.preventDefault();
   _defPrompt=e;window._pwaPrompt=e;if(window._updAuthInst)window._updAuthInst();
@@ -182,7 +183,7 @@ async function runInstall(){
 }
 window.addEventListener('appinstalled',()=>{window._pwaPrompt=null;$('instBar').style.display='none';if(window._updAuthInst)window._updAuthInst()});
 ;
-const fT=async u=>{let last;for(let i=0;i<2;i++){try{return await fetch(u,{signal:AbortSignal.timeout(9000)})}catch(e){last=e;if(!navigator.onLine)throw e;await new Promise(r=>setTimeout(r,400*(i+1)))}}throw last};
+const fT=async u=>{let last;for(let i=0;i<2;i++){const ac=typeof AbortController!=='undefined'?new AbortController():null;const tm=ac?setTimeout(()=>ac.abort(),9000):null;try{return await fetch(u,ac?{signal:ac.signal}:undefined)}catch(e){last=e;if(!navigator.onLine)throw e;await new Promise(r=>setTimeout(r,400*(i+1)))}finally{if(tm)clearTimeout(tm)}}throw last};
 const BASE={name:'🏁 Возврат на базу (Арин Берд 7)',lat:40.120847,lon:44.514271};
 function solve(D,n,bIdx){
  if(n<=0)return[];
@@ -260,12 +261,12 @@ function solve(D,n,bIdx){
  for(const sd of seeds){const r=opt(sd);if(r.c<bc){bc=r.c;best=r.p}}
  return best;
 }
-function etaBase(){const d=localStorage.getItem('DEP');if(d&&/^\d\d:\d\d$/.test(d)){const x=new Date();x.setHours(+d.slice(0,2),+d.slice(3,5),0,0);return x.getTime()}return +localStorage.getItem('R_T0')||Date.now()}
+function etaBase(){let d=null,t0=0;try{d=localStorage.getItem('DEP');t0=+localStorage.getItem('R_T0')}catch(e){}if(d&&/^\d\d:\d\d$/.test(d)){const x=new Date();x.setHours(+d.slice(0,2),+d.slice(3,5),0,0);return x.getTime()}return t0||Date.now()}
 function hm(ms){const x=new Date(ms),p=n=>String(n).padStart(2,'0');return p(x.getHours())+':'+p(x.getMinutes())}
-function setDep(v){if(v)localStorage.setItem('DEP',v);else{localStorage.removeItem('DEP');localStorage.setItem('R_T0',Date.now())}updEta()}
+function setDep(v){try{if(v)localStorage.setItem('DEP',v);else{localStorage.removeItem('DEP');localStorage.setItem('R_T0',Date.now())}}catch(e){}updEta()}
 function updEta(){}
 function fmtT(s){const m=Math.round(s/60);return m<60?m+' мин':Math.floor(m/60)+' ч '+(m%60)+' мин'}
-function buildNav(arr){const active=arr.filter(x=>!x.done);if(!active.length)return"#";const to=active.at(-1),via=active.slice(0,-1);let u='yandexnavi://build_route_on_map?lat_to='+to.lat+'&lon_to='+to.lon;via.forEach((p,i)=>u+='&lat_via_'+i+'='+p.lat+'&lon_via_'+i+'='+p.lon);return u}
+function buildNav(arr){const active=arr.filter(x=>!x.done);if(!active.length)return"#";const to=active[active.length-1],via=active.slice(0,-1);let u='yandexnavi://build_route_on_map?lat_to='+to.lat+'&lon_to='+to.lon;via.forEach((p,i)=>u+='&lat_via_'+i+'='+p.lat+'&lon_via_'+i+'='+p.lon);return u}
 
 function segCrossesKentron(a,b){
   if(!a||!b)return false;
@@ -346,48 +347,54 @@ async function go(){
   const origP=P;P=activeP;const idx=solve(M,activeP.length,bIdx);P=origP;
   if(back)idx.push(bIdx);
   try{
-    const rPts=[pts.at(0),...idx.map(i=>pts.at(i))];
+    const rPts=[pts[0],...idx.map(i=>pts[i])];
     const j2=await osrmJson("route",rPts.map(p=>p.lon+","+p.lat).join(";"),"?overview=false");
-    const legs=j2.routes&&j2.routes.at(0)&&j2.routes.at(0).legs;
+    const legs=j2.routes&&j2.routes[0]&&j2.routes[0].legs;
     if(legs){
       approx=false;
-      legs.forEach((leg,k)=>{const a=k===0?0:idx.at(k-1),b=idx.at(k);D[a][b]=leg.duration;Dist[a][b]=leg.distance});
+      legs.forEach((leg,k)=>{const a=k===0?0:idx[k-1],b=idx[k];D[a][b]=leg.duration;Dist[a][b]=leg.distance});
     }else approx=true;
   }catch(e){approx=true}
   let prev=0,totT=0,totD=0;
   let curOrder=idx.map(i=>{
-    const dT=D.at(prev).at(i),sT=(bIdx&&i===bIdx?0:600)+dT,sD=Dist.at(prev).at(i);totT+=sT;totD+=sD;prev=i;
+    const dT=D[prev][i],sT=(bIdx&&i===bIdx?0:600)+dT,sD=Dist[prev][i];totT+=sT;totD+=sD;prev=i;
     const sKm=sD?" • "+(sD<10000?(sD/1000).toFixed(1):Math.round(sD/1000))+" км":"";
-    return{name:pts.at(i).name,lat:pts.at(i).lat,lon:pts.at(i).lon,st:sT,drv:dT,sub:"+"+fmtT(sT)+sKm};
+    return{name:pts[i].name,lat:pts[i].lat,lon:pts[i].lon,st:sT,drv:dT,sub:"+"+fmtT(sT)+sKm};
   });
-  $("s").textContent="";localStorage.removeItem("DEP");localStorage.setItem("R_T0",Date.now());
-  renderOut(curOrder,pts.at(0),totT,totD,approx);
+  $("s").textContent="";try{localStorage.removeItem("DEP");localStorage.setItem("R_T0",Date.now())}catch(e){}
+  renderOut(curOrder,pts[0],totT,totD,approx);
   if(P.length){window._lCol=true;try{localStorage.setItem('L_COL','1')}catch(e){}draw()}setTimeout(()=>{const o=$("o");if(o)o.scrollIntoView({behavior:"smooth",block:"start"})},90);
   window.toast&&toast(approx?"Маршрут построен (время приблизительно)":"Маршрут построен",approx?"err":"ok");
 }
 function toggleDone(k){const c=window.CUR;if(!c||!c[k])return;c[k].done=!c[k].done;const it=c[k];if(String(it.name||'').indexOf('🏁')!==0){let ch=false;P.forEach(p=>{if(p.name===it.name||Math.hypot((p.lat-it.lat)*111000,(p.lon-it.lon)*85000)<35){p.done=!!it.done;ch=true}});if(ch)save()}try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{};sv.curOrder=c;localStorage.setItem('R_SAVE',JSON.stringify(sv));renderOut(c,sv.startPt,sv.totT,sv.totD,sv.approx)}catch(e){}window.toast&&toast(c[k].done?'✅ Адрес отмечен как выполненный':'↩️ Адрес возвращён в маршрут')}
-function renderOut(curOrder,startPt,totT,totD,approx){syncGoGrp();window.CUR=curOrder;localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:totT,totD:totD,approx:!!approx}));const km=totD?' • '+Math.round(totD/1000)+' км':'',liHtml=curOrder.map((it,k)=>`<li class="${it.done?'done':''}"><span class="done-btn" onclick="toggleDone(${k})" title="Выполнено">✓</span><span class="ord-txt" style="flex:1"><span data-no-i18n="1">${esc(it.name)}</span><span class="t-tag">(${esc(it.sub||'')})</span></span>${it.done?'':'<a class="pt-nav" href="yandexnavi://build_route_on_map?lat_to='+it.lat+'&lon_to='+it.lon+'" title="Навигатор" onclick="event.stopPropagation()">🧭</a>'}<span class="dh">☰</span></li>`).join('');$('o').innerHTML=`<h3>Порядок (потяните ☰):</h3><div class="stat">⏱ Весь путь: ~${fmtT(totT)}${km}${approx?' ⚠ приблизительно':''}</div><ol>${liHtml}</ol><a class="nav" href="${buildNav(curOrder)}" onclick="if(this.getAttribute('href')==='#'){event.preventDefault();window.toast&&toast('Все адреса в маршруте уже выполнены','err');}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Открыть в навигаторе</span></a>`;updEta();const ol=$('o').querySelector('ol');let dragEl=null;ol.addEventListener('touchstart',ev=>{const h=ev.target.closest('.dh');if(!h)return;dragEl=h.closest('li');dragEl.classList.add('drag')},{passive:true});ol.addEventListener('touchmove',ev=>{if(!dragEl)return;ev.preventDefault();const over=document.elementFromPoint(ev.touches.item(0).clientX,ev.touches.item(0).clientY),target=over&&over.closest('#o ol li');if(target&&target!==dragEl){const items=Array.from(ol.children),fromI=items.indexOf(dragEl),toI=items.indexOf(target);if(fromI<toI)target.after(dragEl);else target.before(dragEl);curOrder.splice(toI,0,curOrder.splice(fromI,1).at(0))}},{passive:false});ol.addEventListener('touchend',async()=>{if(!dragEl)return;dragEl.classList.remove('drag');dragEl=null;const navA=document.querySelector('#o a.nav');if(navA)navA.href=buildNav(curOrder);let prevSv=null;try{prevSv=JSON.parse(localStorage.getItem('R_SAVE')||'null')}catch(e){}let tT=(prevSv&&prevSv.totT!=null)?prevSv.totT:totT,tD=(prevSv&&prevSv.totD!=null)?prevSv.totD:totD,ap=!!approx;try{if(!startPt)throw 0;const rPts=[startPt].concat(curOrder),rc=rPts.map(p=>p.lon+','+p.lat).join(';'),getLegs=async u=>{const r=await fT(u+rc+'?overview=false');if(!r.ok)throw 0;const j=await r.json();if(!j.routes||!j.routes.at(0))throw 0;return j.routes.at(0).legs};let legs=null;try{legs=await getLegs('https://router.project-osrm.org/route/v1/driving/')}catch(e){legs=await getLegs('https://routing.openstreetmap.de/routed-car/route/v1/driving/')}if(legs){ap=false;tT=0;tD=0;const lis=ol.querySelectorAll('li');legs.forEach((leg,k)=>{const isBase=String((curOrder.at(k)&&curOrder.at(k).name)||'').indexOf('🏁')===0,sT=(isBase?0:600)+leg.duration,sD=leg.distance;tT+=sT;tD+=sD;const sKm=sD?' • '+(sD<10000?(sD/1000).toFixed(1):Math.round(sD/1000))+' км':'',sub='+'+fmtT(sT)+sKm;curOrder.at(k).sub=sub;curOrder.at(k).st=sT;curOrder.at(k).drv=leg.duration;const tag=lis.item(k)&&lis.item(k).querySelector('.t-tag');if(tag)tag.textContent='('+sub+')'});const st=document.querySelector('#o .stat');if(st)st.textContent='⏱ Весь путь: ~'+fmtT(tT)+(tD?' • '+Math.round(tD/1000)+' км':'')+(ap?' ⚠ приблизительно':'')}}catch(e){ap=true}localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:tT,totD:tD,approx:ap}));updEta()})}
+function renderOut(curOrder,startPt,totT,totD,approx){syncGoGrp();window.CUR=curOrder;try{localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:totT,totD:totD,approx:!!approx}))}catch(e){}const km=totD?' • '+Math.round(totD/1000)+' км':'',liHtml=curOrder.map((it,k)=>`<li class="${it.done?'done':''}"><span class="done-btn" onclick="toggleDone(${k})" title="Выполнено">✓</span><span class="ord-txt" style="flex:1"><span data-no-i18n="1">${esc(it.name)}</span><span class="t-tag">(${esc(it.sub||'')})</span></span>${it.done?'':'<a class="pt-nav" href="yandexnavi://build_route_on_map?lat_to='+it.lat+'&lon_to='+it.lon+'" title="Навигатор" onclick="event.stopPropagation()">🧭</a>'}<span class="dh">☰</span></li>`).join('');$('o').innerHTML=`<h3>Порядок (потяните ☰):</h3><div class="stat">⏱ Весь путь: ~${fmtT(totT)}${km}${approx?' ⚠ приблизительно':''}</div><ol>${liHtml}</ol><a class="nav" href="${buildNav(curOrder)}" onclick="if(this.getAttribute('href')==='#'){event.preventDefault();window.toast&&toast('Все адреса в маршруте уже выполнены','err');}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Открыть в навигаторе</span></a>`;updEta();const ol=$('o').querySelector('ol');let dragEl=null;const moveDrag=(cx,cy)=>{const over=document.elementFromPoint(cx,cy),target=over&&over.closest('#o ol li');if(target&&target!==dragEl){const items=Array.from(ol.children),fromI=items.indexOf(dragEl),toI=items.indexOf(target);if(fromI<toI)target.after(dragEl);else target.before(dragEl);const moved=curOrder.splice(fromI,1)[0];if(moved)curOrder.splice(toI,0,moved)}};const endDrag=async()=>{if(!dragEl)return;dragEl.classList.remove('drag');dragEl=null;const navA=document.querySelector('#o a.nav');if(navA)navA.href=buildNav(curOrder);let prevSv=null;try{prevSv=JSON.parse(localStorage.getItem('R_SAVE')||'null')}catch(e){}let tT=(prevSv&&prevSv.totT!=null)?prevSv.totT:totT,tD=(prevSv&&prevSv.totD!=null)?prevSv.totD:totD,ap=!!approx;try{if(!startPt)throw 0;const rPts=[startPt].concat(curOrder),rc=rPts.map(p=>p.lon+','+p.lat).join(';'),getLegs=async u=>{const r=await fT(u+rc+'?overview=false');if(!r.ok)throw 0;const j=await r.json();if(!j.routes||!j.routes[0])throw 0;return j.routes[0].legs};let legs=null;try{legs=await getLegs('https://router.project-osrm.org/route/v1/driving/')}catch(e){legs=await getLegs('https://routing.openstreetmap.de/routed-car/route/v1/driving/')}if(legs){ap=false;tT=0;tD=0;const lis=ol.querySelectorAll('li');legs.forEach((leg,k)=>{const item=curOrder[k],isBase=String((item&&item.name)||'').indexOf('🏁')===0,sT=(isBase?0:600)+leg.duration,sD=leg.distance;tT+=sT;tD+=sD;const sKm=sD?' • '+(sD<10000?(sD/1000).toFixed(1):Math.round(sD/1000))+' км':'',sub='+'+fmtT(sT)+sKm;if(item){item.sub=sub;item.st=sT;item.drv=leg.duration}const tag=lis.item(k)&&lis.item(k).querySelector('.t-tag');if(tag)tag.textContent='('+sub+')'});const st=document.querySelector('#o .stat');if(st)st.textContent='⏱ Весь путь: ~'+fmtT(tT)+(tD?' • '+Math.round(tD/1000)+' км':'')+(ap?' ⚠ приблизительно':'')}}catch(e){ap=true}try{localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:tT,totD:tD,approx:ap}))}catch(e){}updEta()};ol.addEventListener('touchstart',ev=>{const h=ev.target.closest('.dh');if(!h)return;dragEl=h.closest('li');dragEl.classList.add('drag')},{passive:true});ol.addEventListener('touchmove',ev=>{if(!dragEl)return;ev.preventDefault();const t=ev.touches&&ev.touches[0];if(t)moveDrag(t.clientX,t.clientY)},{passive:false});ol.addEventListener('touchend',endDrag);ol.addEventListener('touchcancel',()=>{if(dragEl){dragEl.classList.remove('drag');dragEl=null}});ol.addEventListener('mousedown',ev=>{const h=ev.target.closest('.dh');if(!h)return;ev.preventDefault();dragEl=h.closest('li');dragEl.classList.add('drag');const onMm=e=>moveDrag(e.clientX,e.clientY),onMu=()=>{document.removeEventListener('mousemove',onMm);document.removeEventListener('mouseup',onMu);endDrag()};document.addEventListener('mousemove',onMm);document.addEventListener('mouseup',onMu)})}
 try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'null');if(sv&&sv.curOrder&&sv.curOrder.length){window._lCol=localStorage.getItem('L_COL')==='1';renderOut(sv.curOrder,sv.startPt,sv.totT,sv.totD,sv.approx);draw()}}catch(e){}
 ;
 (function(){
  const K='APP_V',g=id=>document.getElementById(id);
  
  // 1. Слушаем обновление Service Worker'а
+ const hadController = ('serviceWorker' in navigator) && !!navigator.serviceWorker.controller;
+ let _swReloaded = false;
  if ('serviceWorker' in navigator) {
    navigator.serviceWorker.addEventListener('controllerchange', () => {
-     window.location.reload();
+     if (hadController && !_swReloaded) {
+       _swReloaded = true;
+       window.location.reload();
+     }
    });
  }
 
  async function chk(){
   try{
    const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
-   const v=(await r.json()).v,old=localStorage.getItem(K);
-   if(!old){localStorage.setItem(K,v);return}
+   const v=(await r.json()).v;
+   let old=null;try{old=localStorage.getItem(K)}catch(e){}
+   if(!old){try{localStorage.setItem(K,v)}catch(e){}return}
    if(old===v)return;
    const busy=window._ocrScanning||(g('a')&&g('a').value.trim())||(g('pn')&&g('pn').value.trim())||['ptMdl','ptAddMdl','cm','mapM','bnMdl','chatMdl','dmMdl','setMdl','authMdl','profMdl','lgM','tvMdl','ocrBonMdl','ocrCatMdl','ocrSrcMdl','kzMdl'].some(id=>g(id)&&g(id).classList.contains('open'))||!!g('ocrLiveCam');
    if(busy)return;
-   localStorage.setItem(K,v);
+   try{localStorage.setItem(K,v)}catch(e){}
    
    // 2. Если есть новый SW, говорим ему примениться (это вызовет controllerchange -> reload)
    if ('serviceWorker' in navigator) {
@@ -399,9 +406,10 @@ try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'null');if(sv&&sv.curOrd
            return;
          }
        }
-       window.location.reload();
-     }).catch(() => window.location.reload());
-   } else {
+       if (!_swReloaded) { _swReloaded = true; window.location.reload(); }
+     }).catch(() => { if (!_swReloaded) { _swReloaded = true; window.location.reload(); } });
+   } else if (!_swReloaded) {
+     _swReloaded = true;
      window.location.reload();
    }
   }catch(e){}

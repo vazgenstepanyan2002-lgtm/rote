@@ -182,7 +182,6 @@
           m.remove();
           if (window._onlineBeatNow) window._onlineBeatNow();
           bindDm(); bindBlockWatch(true); if (window._admPushNow) window._admPushNow();
-          reqNotifyPerm();
           window.toast && toast("С возвращением, " + finalName + "!");
           setTimeout(() => location.reload(), 350);
         } else {
@@ -205,12 +204,14 @@
     return m;
   }
 
-  let _chatList = [], _chatOpen = false, _chatBound = false;
+  let _chatList = [], _chatOpen = false, _chatBound = false, _chatOff = null, _dmOffs = [], _msgAudioCtx = null;
   function playMsgTone(){
     try {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!_msgAudioCtx || _msgAudioCtx.state === "closed") _msgAudioCtx = new AudioCtx();
+      const ctx = _msgAudioCtx;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = "sine";
@@ -557,7 +558,8 @@
     };
 
     const db = firebase.database();
-    db.ref("dm/" + myUid + "/adm").limitToLast(50).on("value", snap => {
+    const rAdm = db.ref("dm/" + myUid + "/adm").limitToLast(50);
+    const fAdm = rAdm.on("value", snap => {
       const list = parseList(snap.val() || {});
       if (!list.length && !_legacyChecked) {
         _legacyChecked = true;
@@ -569,9 +571,11 @@
       }
       handleCh("adm", list);
     }, () => {});
-    db.ref("dm/" + myUid + "/dlv").limitToLast(50).on("value", snap => {
+    const rDlv = db.ref("dm/" + myUid + "/dlv").limitToLast(50);
+    const fDlv = rDlv.on("value", snap => {
       handleCh("dlv", parseList(snap.val() || {}));
     }, () => {});
+    _dmOffs = [() => rAdm.off("value", fAdm), () => rDlv.off("value", fDlv)];
   }
   function openUserSettings(){
     let m = g("setMdl");
@@ -732,6 +736,9 @@ let _blkBound = false, _blkRefs = [];
       if (window.EuroPush) EuroPush.disable(false).catch(() => {});
       if (window._clearFbSession) window._clearFbSession();
       unbindBlockWatch();
+      if (typeof _dmOffs !== "undefined" && _dmOffs.length) { _dmOffs.forEach(fn => { try { fn(); } catch(e){} }); _dmOffs = []; }
+      if (typeof _chatOff === "function") { try { _chatOff(); } catch(e){} _chatOff = null; }
+      _dmBound = false; _chatBound = false;
       lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR");
       ensureModal();
       const err = g("auErr"), btn = g("auGo");
@@ -811,7 +818,8 @@ let _blkBound = false, _blkRefs = [];
   function bindChat(){
     if (_chatBound || !window.firebase || !firebase.apps || !firebase.apps.length) return;
     _chatBound = true;
-    firebase.database().ref("chat").limitToLast(50).on("value", snap => {
+    const rChat = firebase.database().ref("chat").limitToLast(50);
+    const fChat = rChat.on("value", snap => {
       const val = snap.val() || {};
       const nextList = Object.keys(val).map(k => Object.assign({ k: k }, val[k])).sort((a, b) => (+a.t || 0) - (+b.t || 0));
       const myUid = ls("ADM_UID") || "";
@@ -838,6 +846,7 @@ let _blkBound = false, _blkRefs = [];
       _chatList = nextList;
       if (_chatOpen && !document.hidden){ markChatSeen(); renderChatRows(); } else updBadges();
     }, () => {});
+    _chatOff = () => rChat.off("value", fChat);
   }
   function renderUserBtn(){
     const hdr = document.querySelector("h2"), uname = ls("USER_NAME");

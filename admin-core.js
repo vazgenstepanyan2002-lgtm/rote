@@ -69,7 +69,7 @@
   _subMk: null, _subFit: null, _subRouteTok: 0, _subCurPt: null, _subHist: [], _mapRO: null, _mapTok: 0,
   ADM_SAT: (() => { try { return localStorage.getItem('ADM_MAP_SAT') !== '0'; } catch (e) { return true; } })(),
   _admChatInit: false,
-  _admLastNotifT: +(localStorage.getItem('ADM_CHAT_NOTIF_T') || 0),
+  _admLastNotifT: (() => { try { return +(localStorage.getItem('ADM_CHAT_NOTIF_T') || 0); } catch (e) { return 0; } })(),
   _admDmInit: false,
   _admDmChInit: {},
   _admDmLegacyLoaded: {},
