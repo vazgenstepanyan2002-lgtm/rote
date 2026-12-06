@@ -1,12 +1,17 @@
 [
   {
-    "v": "20261206125756",
+    "v": "20261206133109",
     "title": {
       "ru": "Плавная 3D-стрелка и смещение камеры в навигаторе",
       "hy": "Սահուն 3D սլաք և տեսախցիկի տեղաշարժ նավիգատորում",
       "en": "Smooth 3D arrow and camera offset in navigator"
     },
     "items": [
+      {
+        "ru": "Увеличен интерфейс, добавлен автозум и плавный 60 FPS движок навигатора",
+        "hy": "Մեծացվել է ինտերֆեյսը, ավելացվել է ավտոզում և սահուն 60 FPS նավիգատոր",
+        "en": "Enlarged navigator UI, added auto-zoom and smooth 60 FPS motion"
+      },
       {
         "ru": "Кроссплатформенная стабильность и адаптивность (iOS, Android, ПК)",
         "hy": "Միջպլատֆորմային կայունություն և հարմարվողականություն (iOS, Android, ԱՀ)",
@@ -26,11 +31,6 @@
         "ru": "Маршрутизация через OpenRouteService с автообъездом ремонтов (OSM) и зон",
         "hy": "Երթուղու կառուցում OpenRouteService-ով՝ վերանորոգումների (OSM) և գոտիների ավտոշրջանցմամբ",
         "en": "Routing via OpenRouteService with automatic avoidance of roadworks (OSM) and zones"
-      },
-      {
-        "ru": "Офлайн-кэш карты (стили, шрифты, тайлы) и оптимизация при плохом соединении",
-        "hy": "Քարտեզի օֆլայն քեշավորում (ոճեր, տառատեսակներ, սալիկներ) և օպտիմալացում թույլ կապի դեպքում",
-        "en": "Offline map caching (styles, fonts, tiles) and optimization for poor connections"
       }
     ]
   },
