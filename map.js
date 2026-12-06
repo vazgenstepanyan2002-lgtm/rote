@@ -717,11 +717,13 @@
      }
     }
     const gapM=Math.hypot((aimLat-n.visPos.lat)*111132,(aimLon-n.visPos.lon)*85000);
-    const aPos=gapM>120?1:(1-Math.exp(-dt/240));
+    const tauPos=n.rawSpdMs<2.5?620:240;
+    const aPos=gapM>120?1:(1-Math.exp(-dt/tauPos));
     n.visPos.lat+=(aimLat-n.visPos.lat)*aPos;
     n.visPos.lon+=(aimLon-n.visPos.lon)*aPos;
     const dBrg=((n.tgtBrg-n.visBrg+540)%360)-180;
-    const aBrg=1-Math.exp(-dt/230);
+    const tauBrg=n.rawSpdMs<2.5?520:230;
+    const aBrg=1-Math.exp(-dt/tauBrg);
     n.visBrg=(n.visBrg+dBrg*aBrg+360)%360;
     const tz=navZoom(n);
     const aZoom=1-Math.exp(-dt/450);
@@ -756,19 +758,27 @@
     const firstGps=!n.hasGps;
     n.hasGps=true;
     const rawSpd=(pos.coords.speed!=null&&Number.isFinite(pos.coords.speed)&&pos.coords.speed>=0)?pos.coords.speed:null;
-    const moving=rawSpd!=null?rawSpd>=1.0:false;
+    const moving=rawSpd!=null?rawSpd>=0.7:false;
     const snap=n.coords.length>=2?snapToRoute(lat,lon,n.coords):null;
     const onRoute=snap&&snap.dist<=32;
     const dispLat=onRoute?snap.lat:lat;
     const dispLon=onRoute?snap.lon:lon;
     const stepM=prev?Math.hypot((dispLat-prev.lat)*111132,(dispLon-prev.lon)*85000):999;
-    const minStep=(acc!=null&&acc<=25)?2.5:6;
+    const minStep=onRoute?(moving?0.5:((acc!=null&&acc<=30)?1.2:3.5)):((acc!=null&&acc<=25)?2.5:6);
     if(!firstGps&&prev&&!moving&&stepM<minStep){
      if(n.spd!==0||n.rawSpdMs!==0){n.spd=0;n.rawSpdMs=0;info();}
      return;
     }
+    if(!firstGps&&prev&&onRoute&&!moving&&stepM<8&&n.coords.length>=2){
+     const nxt=n.coords[snap.idx+1];
+     if(nxt){
+      const vx=(nxt[0]-prev.lon)*85000,vy=(nxt[1]-prev.lat)*111132;
+      const dx=(dispLon-prev.lon)*85000,dy=(dispLat-prev.lat)*111132;
+      if(vx*dx+vy*dy<0){if(n.spd!==0||n.rawSpdMs!==0){n.spd=0;n.rawSpdMs=0;info();}return;}
+     }
+    }
     let brg=n.bearing;
-    if(onRoute&&snap.bearing!=null&&(moving||stepM>=5)){
+    if(onRoute&&snap.bearing!=null&&(moving||stepM>=1.5)){
      brg=snap.bearing;n.hasHeading=true;n.anchorPos={lat:dispLat,lon:dispLon};
     }else if(moving&&pos.coords.heading!=null&&Number.isFinite(pos.coords.heading)){
      brg=pos.coords.heading;n.hasHeading=true;n.anchorPos={lat:dispLat,lon:dispLon};
