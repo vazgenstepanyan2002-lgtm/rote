@@ -701,7 +701,7 @@
      const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
      const onExt=()=>ctrl&&ctrl.abort();
      if(signal&&ctrl){if(signal.aborted)ctrl.abort();else signal.addEventListener('abort',onExt,{once:true})}
-     const tid=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
+     const tid=ctrl?setTimeout(()=>ctrl.abort(),7000):null;
      return fetch(u+c+q,ctrl?{signal:ctrl.signal}:undefined).finally(()=>{if(tid)clearTimeout(tid);if(signal)signal.removeEventListener('abort',onExt)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const r0=j&&j.routes&&j.routes[0];if(!r0||!r0.geometry)throw 0;return r0});
     };
     return one('https://router.project-osrm.org/route/v1/driving/').catch(e=>{if(signal&&signal.aborted)throw e;return one('https://routing.openstreetmap.de/routed-car/route/v1/driving/')}).catch(e=>{if((signal&&signal.aborted)||!hasBrg)throw e;return runOsrm(false)});
@@ -1030,7 +1030,7 @@
    const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
    const onExt=()=>ctrl&&ctrl.abort();
    if(routeCtrl&&ctrl){if(routeCtrl.signal.aborted)ctrl.abort();else routeCtrl.signal.addEventListener('abort',onExt,{once:true})}
-   const tid=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
+   const tid=ctrl?setTimeout(()=>ctrl.abort(),7000):null;
    return fetch(u+coords+q,ctrl?{signal:ctrl.signal}:undefined).finally(()=>{if(tid)clearTimeout(tid);if(routeCtrl)routeCtrl.signal.removeEventListener('abort',onExt)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{
     const r0=j&&j.routes&&j.routes[0];
     const c=r0&&r0.geometry&&r0.geometry.coordinates;
@@ -1038,8 +1038,24 @@
     return c;
    });
   };
+  const loadAllRoad=()=>loadRoad('https://router.project-osrm.org/route/v1/driving/').catch(e=>{if(routeCtrl&&routeCtrl.signal.aborted)throw e;return loadRoad('https://routing.openstreetmap.de/routed-car/route/v1/driving/')});
   const loadSafe=async()=>{
-   if(window.ZoneService&&ZoneService.fetchSafeRoute&&ll.length<=25){
+   let fastC=null;
+   try{
+    fastC=await loadAllRoad();
+   }catch(e){
+    if(routeCtrl&&routeCtrl.signal.aborted)throw e;
+   }
+   if(fastC){
+    if(!isDay||!window.ZoneService||!ZoneService.countRouteHits||ZoneService.countRouteHits(fastC)===0){
+     return fastC;
+    }
+    if(tok===_tok&&_map===map&&(!_nav||!_nav.on)){
+     _overviewCoords=fastC;_overviewDashed=false;
+     setRouteLine(fastC,false);
+    }
+   }
+   if(isDay&&window.ZoneService&&ZoneService.fetchSafeRoute&&ll.length<=25){
     const total=ll.length-1,segs=new Array(total);let okAny=false,cursor=0;
     const worker=async()=>{
      while(cursor<total){
@@ -1056,9 +1072,9 @@
     };
     await Promise.all(Array.from({length:Math.min(3,total)},worker));
     if(okAny)return segs.flat();
-    throw 0;
    }
-   return loadRoad('https://router.project-osrm.org/route/v1/driving/').catch(e=>{if(routeCtrl&&routeCtrl.signal.aborted)throw e;return loadRoad('https://routing.openstreetmap.de/routed-car/route/v1/driving/')});
+   if(fastC)return fastC;
+   throw 0;
   };
   loadSafe().then(c=>{
    if(tok!==_tok||_map!==map)return;

@@ -177,7 +177,7 @@
       if (fromPt && Number.isFinite(fromPt.bearing)) {
         payload.bearings = [[((Math.round(fromPt.bearing) % 360) + 360) % 360, 45], null];
       }
-      const sendReq = tk => fetchWithTimeout(base + '/ors/route', 6500, extSignal, {
+      const sendReq = tk => fetchWithTimeout(base + '/ors/route', 4000, extSignal, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
         body: JSON.stringify(payload)
@@ -197,6 +197,7 @@
       return (j && j.ok && j.route && j.route.geometry) ? j.route : null;
     } catch (e) {
       if (extSignal && extSignal.aborted) throw e;
+      _orsDisabledUntil = Date.now() + 60000;
       return null;
     }
   }
@@ -298,7 +299,7 @@
         if (kRing.length) kRing.push(kRing[0]);
         avoidPolys.push(kRing, buildSaralanjPoly());
       }
-      const orsRoute = await fetchOrsRoute(fromPt, toPt, avoidPolys, extSignal, withSteps);
+      const orsRoute = avoidPolys.length ? await fetchOrsRoute(fromPt, toPt, avoidPolys, extSignal, withSteps) : null;
       if (orsRoute) return orsRoute;
 
       const fetchOsrm = (pts, useBrg = true) => {
@@ -309,7 +310,7 @@
           const b = ((Math.round(pts[0].bearing) % 360) + 360) % 360;
           q += '&bearings=' + b + ',45' + ';'.repeat(Math.max(1, pts.length - 1));
         }
-        const one = u => fetchWithTimeout(u + c + q, 12000, extSignal).then(r => {
+        const one = u => fetchWithTimeout(u + c + q, 6000, extSignal).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
         }).then(j => {
