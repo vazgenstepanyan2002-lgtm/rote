@@ -684,7 +684,7 @@
    drvEl.innerHTML='<svg viewBox="0 0 36 36"><path d="M18 3L31 30L18 24.5L5 30Z" fill="#fde047" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3L31 30L18 24.5Z" fill="#f59e0b"/><path d="M18 24.5L31 30L18 28L5 30Z" fill="#b45309"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
    box.appendChild(drvEl);
-   const n={on:true,watchId:null,ctrl:null,wl:null,mk:null,drvEl:drvEl,onMapMove:null,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,camBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
+   const n={on:true,watchId:null,ctrl:null,wl:null,mk:null,drvEl:drvEl,onMapMove:null,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,camBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,lastHeadSyncAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
    _nav=n;
    const syncDrvEl=()=>{
     if(_nav!==n||!drvEl)return;
@@ -749,6 +749,13 @@
     }
     if(posMoved||brgMoved||camBrgMoved){
      syncDrvEl();
+     if(posMoved&&n.headNext&&styleReady&&now-n.lastHeadSyncAt>=90&&map.getSource('route-head-src')){
+      n.lastHeadSyncAt=now;
+      const vx=n.headNext[0]-n.visPos.lon,vy=n.headNext[1]-n.visPos.lat;
+      const vl=Math.hypot(vx*85000,vy*111132);
+      const back=vl>1?(3/vl):0;
+      map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[n.visPos.lon-vx*back,n.visPos.lat-vy*back],n.headNext]}});
+     }
      lastRenderLon=n.visPos.lon;lastRenderLat=n.visPos.lat;
      lastRenderBrg=n.visBrg;
     }
@@ -818,6 +825,7 @@
       }
      }
      if(styleReady&&map.getSource('route-head-src')){
+      n.lastHeadSyncAt=nowTs;
       map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[n.visPos.lon,n.visPos.lat],n.headNext]}});
      }
     }else if(!onRoute&&n.headNext){
