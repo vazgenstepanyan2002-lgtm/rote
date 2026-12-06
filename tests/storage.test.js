@@ -69,3 +69,22 @@ test('storage.js: при ошибках localStorage методы безопас
   const d = loadStorage({ throwOn: 'remove' });
   assert.equal(d.S.remove('x'), false);
 });
+
+test('storage.js: при переполнении квоты удаляет ROUTE_GEO_CACHE и повторяет запись', () => {
+  const store = { ROUTE_GEO_CACHE: '{"key":"old","coords":[[44,40],[44.1,40.1]]}' };
+  const localStorage = {
+    getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => {
+      if (store.ROUTE_GEO_CACHE) throw new Error('QuotaExceededError');
+      store[k] = String(v);
+    },
+    removeItem: k => { delete store[k]; }
+  };
+  const win = { console: { warn: () => {}, error: () => {} }, localStorage };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'storage.js'), 'utf8'), ctx, { filename: 'storage.js' });
+  assert.equal(ctx.window.StorageService.setJSON('R_SAVE', { ok: true }), true);
+  assert.equal(store.ROUTE_GEO_CACHE, undefined);
+  assert.equal(store.R_SAVE, '{"ok":true}');
+});

@@ -255,6 +255,7 @@
    if(n.ctrl){try{n.ctrl.abort()}catch(e){}}
    if(n.wl){try{n.wl.release()}catch(e){}}
    if(n.onMapMove&&_map){try{_map.off('move',n.onMapMove)}catch(e){}}
+   if(n.onVis){try{document.removeEventListener('visibilitychange',n.onVis)}catch(e){}}
    if(n.mk){try{n.mk.remove()}catch(e){}}
    if(n.drvEl){try{n.drvEl.remove()}catch(e){}}
   }
@@ -801,7 +802,10 @@
    hud._html='<div class="nav-hud-ic">'+turnSvg('up')+'</div><div class="nav-hud-d">...</div>';
    hud.innerHTML=hud._html;
    info();
-   try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(w=>{if(_nav===n)n.wl=w;else w.release()}).catch(()=>{})}catch(e){}
+   const reqWakeLock=()=>{try{if(!document.hidden&&navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(w=>{if(_nav===n)n.wl=w;else w.release()}).catch(()=>{})}catch(e){}};
+   reqWakeLock();
+   n.onVis=()=>{if(_nav!==n)return;if(!document.hidden){reqWakeLock();prevT=performance.now();if(!n.raf)n.raf=requestAnimationFrame(tick)}};
+   document.addEventListener('visibilitychange',n.onVis);
    if(n.lastPos){
     map.jumpTo({center:[n.lastPos.lon,n.lastPos.lat],zoom:navZoom(n),pitch:58,padding:navPad()});
     buildNavPath(n.lastPos,n);
@@ -809,7 +813,8 @@
    syncDrvEl();
    let prevT=performance.now(),lastRenderLon=null,lastRenderLat=null,lastRenderBrg=null,lastRenderCamBrg=null,lastRenderZoom=null;
    const tick=now=>{
-    if(_nav!==n||_map!==map)return;
+    if(_nav!==n||_map!==map){n.raf=0;return}
+    if(document.hidden){n.raf=0;return}
     const dt=Math.min(80,Math.max(4,now-prevT));
     prevT=now;
     const aimLat=n.tgtPos.lat,aimLon=n.tgtPos.lon;

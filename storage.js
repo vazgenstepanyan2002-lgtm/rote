@@ -14,12 +14,36 @@
       }
     },
 
+    // Освобождение некритичных кэшей при переполнении квоты localStorage
+    _freeSpace() {
+      let freed = false;
+      try {
+        if (localStorage.getItem('ROUTE_GEO_CACHE') !== null) {
+          localStorage.removeItem('ROUTE_GEO_CACHE');
+          freed = true;
+        }
+        const rawAdr = localStorage.getItem('ADR_CACHE');
+        if (rawAdr) {
+          const arr = JSON.parse(rawAdr);
+          if (Array.isArray(arr) && arr.length > 20) {
+            localStorage.setItem('ADR_CACHE', JSON.stringify(arr.slice(0, Math.floor(arr.length / 2))));
+            freed = true;
+          }
+        }
+      } catch (e) {}
+      return freed;
+    },
+
     // Безопасное сохранение строки
     set(key, value) {
+      const str = String(value);
       try {
-        localStorage.setItem(key, String(value));
+        localStorage.setItem(key, str);
         return true;
       } catch (e) {
+        if (this._freeSpace()) {
+          try { localStorage.setItem(key, str); return true; } catch (e2) {}
+        }
         console.error('StorageService.set error for key:', key, e);
         return false;
       }
@@ -40,9 +64,7 @@
     // Безопасная запись JSON
     setJSON(key, value) {
       try {
-        const raw = JSON.stringify(value);
-        localStorage.setItem(key, raw);
-        return true;
+        return this.set(key, JSON.stringify(value));
       } catch (e) {
         console.error('StorageService.setJSON error for key:', key, e);
         return false;

@@ -151,3 +151,23 @@ test('yandex.js: sugList дедуплицирует подсказки и выс
   assert.equal(items.length, 2);
   assert.equal(items[0].name, 'улица Абовяна, Армения, Ереван 🔎');
 });
+
+test('yandex.js: в офлайне sugList и yan находят адреса из локального ADR_CACHE', async () => {
+  const cached = JSON.stringify([
+    { name: 'Ереван, Абовяна 10', lat: 40.184, lon: 44.516, exact: true },
+    { name: 'Масис, Центральная', lat: 40.068, lon: 44.442, exact: false }
+  ]);
+  const { ctx, win } = loadYandex({
+    onLine: false,
+    storage: { ADR_CACHE: cached }
+  });
+  const sug = await ctx.sugList('Абовяна');
+  assert.equal(win._sugSrc, 'Кэш (офлайн)');
+  assert.equal(sug.length, 1);
+  assert.equal(sug[0].lat, 40.184);
+
+  const geo = await ctx.yan('Масис');
+  assert.equal(geo.length, 1);
+  assert.equal(geo[0].name, 'Масис, Центральная 📍');
+  assert.equal(geo[0].lon, 44.442);
+});
