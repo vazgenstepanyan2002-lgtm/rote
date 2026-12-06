@@ -1,6 +1,6 @@
 [
   {
-    "v": "20261206105946",
+    "v": "20261206111358",
     "title": {
       "ru": "Плавная 3D-стрелка и смещение камеры в навигаторе",
       "hy": "Սահուն 3D սլաք և տեսախցիկի տեղաշարժ նավիգատորում",
@@ -8,14 +8,19 @@
     },
     "items": [
       {
+        "ru": "Маршрутизация через OpenRouteService с автообъездом ремонтов (OSM) и зон",
+        "hy": "Երթուղու կառուցում OpenRouteService-ով՝ վերանորոգումների (OSM) և գոտիների ավտոշրջանցմամբ",
+        "en": "Routing via OpenRouteService with automatic avoidance of roadworks (OSM) and zones"
+      },
+      {
+        "ru": "Офлайн-кэш карты (стили, шрифты, тайлы) и оптимизация при плохом соединении",
+        "hy": "Քարտեզի օֆլայն քեշավորում (ոճեր, տառատեսակներ, սալիկներ) և օպտիմալացում թույլ կապի դեպքում",
+        "en": "Offline map caching (styles, fonts, tiles) and optimization for poor connections"
+      },
+      {
         "ru": "Плавная 3D-стрелка и смещение камеры вниз в навигаторе",
         "hy": "Սահուն 3D սլաք և տեսախցիկի ներքև տեղաշարժ նավիգատորում",
         "en": "Smooth 3D arrow and downward camera offset in navigator"
-      },
-      {
-        "ru": "Маршрутизация через OpenRouteService с автообъездом ремонтов (OSM) и зон",
-        "hy": "Երթուղավորում OpenRouteService-ով՝ վերանորոգվող ճանապարհների և գոտիների ավտոմատ շրջանցմամբ",
-        "en": "OpenRouteService routing with automatic roadwork (OSM) and zone avoidance"
       }
     ]
   },

@@ -68,7 +68,6 @@
   {css:'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css',js:'https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js'}
  ];
  const STYLE_PRIMARY='https://tiles.openfreemap.org/styles/liberty';
- const STYLE_FALLBACK='https://basemaps.cartocdn.com/gl/voyager-gl-style/style.json';
  const SAT_URL='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
  let _lp=null,_map=null,_tok=0,_fit=null,_routeCtrl=null;
  function getSat(){try{return localStorage.getItem('MAP_SAT')!=='0'}catch(e){return true}}
@@ -301,6 +300,9 @@
    center:ll[0]||[44.514271,40.120847],
    zoom:12,
    maxZoom:19,
+   maxParallelImageRequests:6,
+   fadeDuration:0,
+   refreshExpiredTiles:false,
    pitchWithRotate:true,
    dragRotate:true,
    touchZoomRotate:true,
@@ -499,8 +501,7 @@
    if(!styleReady&&_map===map){
     failCount++;
     try{
-     if(failCount===1)map.setStyle(STYLE_FALLBACK);
-     else if(failCount===2)map.setStyle({version:8,sources:{'sat-src':{type:'raster',tiles:[SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:'sat-layer',type:'raster',source:'sat-src'}]});
+     if(failCount===1)map.setStyle({version:8,sources:{'sat-src':{type:'raster',tiles:[SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:'sat-layer',type:'raster',source:'sat-src'}]});
     }catch(e){}
    }
   });
@@ -827,4 +828,7 @@
  const o=g('o');
  if(o)new MutationObserver(inject).observe(o,{childList:true});
  inject();
+ const preLoadMap=()=>{if(navigator.onLine!==false)setTimeout(()=>loadMapLibre().catch(()=>{}),3500)};
+ if(document.readyState==='complete')preLoadMap();
+ else window.addEventListener('load',preLoadMap,{once:true});
 })();

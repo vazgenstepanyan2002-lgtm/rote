@@ -278,7 +278,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     if(S._map){try{S._map.remove()}catch(e){}S._map=null}
     const kentronCenter=[44.515,40.181];
     const baseLL=[BASE_PT.lon,BASE_PT.lat];
-    S._map=new maplibregl.Map({container:'admMap',style:'https://tiles.openfreemap.org/styles/dark',center:kentronCenter,zoom:12.2,attributionControl:false});
+    S._map=new maplibregl.Map({container:'admMap',style:'https://tiles.openfreemap.org/styles/dark',center:kentronCenter,zoom:12.2,maxParallelImageRequests:6,fadeDuration:0,refreshExpiredTiles:false,attributionControl:false});
     S._map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true}),'top-left');
     const bel=document.createElement('div');bel.className='drv-pin';bel.innerHTML='<div class="drv-b base"><i></i><span>База EuroBaza</span></div>';
     S._baseMk=new maplibregl.Marker({element:bel,anchor:'center'}).setLngLat(baseLL).setPopup(new maplibregl.Popup({offset:18}).setHTML('<div class="pop-t">🏁 '+esc(BASE_PT.name)+'</div>')).addTo(S._map);
@@ -340,7 +340,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
      const lat=ev.lngLat.lat,lon=ev.lngLat.lng;
      showSubPoint({name:lat.toFixed(5)+', '+lon.toFixed(5),lat:lat,lon:lon,exact:true},true);
     });
-    S._map.on('error',ev=>{if(ev&&ev.sourceId==='adm-sat-src')return;if(!sr&&S._map){fc++;try{if(fc===1)S._map.setStyle('https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json');else if(fc===2)S._map.setStyle({version:8,sources:{'adm-sat-src':{type:'raster',tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:'adm-sat-layer',type:'raster',source:'adm-sat-src'}]})}catch(e){}}});
+    S._map.on('error',ev=>{if(ev&&ev.sourceId==='adm-sat-src')return;if(!sr&&S._map){fc++;try{if(fc===1)S._map.setStyle({version:8,sources:{'adm-sat-src':{type:'raster',tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:'adm-sat-layer',type:'raster',source:'adm-sat-src'}]})}catch(e){}}});
     if(typeof ResizeObserver!=='undefined'&&g('admMap')){S._mapRO=new ResizeObserver(()=>{if(S._map)S._map.resize()});S._mapRO.observe(g('admMap'))}
     setTimeout(()=>{if(S._map)S._map.resize()},80);setTimeout(()=>{if(S._map)S._map.resize()},350);
    }catch(e){if(g('subMapRes'))g('subMapRes').innerHTML='<div class="box mut">Ошибка карты: '+esc((e&&e.message)||e)+'</div>';return}
@@ -361,7 +361,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}
     if(S._map){try{S._map.remove()}catch(e){}S._map=null}
     const baseLL=[BASE_PT.lon,BASE_PT.lat];
-    S._map=new maplibregl.Map({container:"admMap",style:"https://tiles.openfreemap.org/styles/dark",center:baseLL,zoom:12,attributionControl:false});
+    S._map=new maplibregl.Map({container:"admMap",style:"https://tiles.openfreemap.org/styles/dark",center:baseLL,zoom:12,maxParallelImageRequests:6,fadeDuration:0,refreshExpiredTiles:false,attributionControl:false});
     S._map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true}),"top-left");
     const bel=document.createElement("div");bel.className="drv-pin";bel.innerHTML='<div class="drv-b base"><i></i><span>База EuroBaza</span></div>';
     S._baseMk=new maplibregl.Marker({element:bel,anchor:"center"}).setLngLat(baseLL).setPopup(new maplibregl.Popup({offset:18}).setHTML('<div class="pop-t">🏁 '+esc(BASE_PT.name)+'</div>')).addTo(S._map);
@@ -400,7 +400,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
      if(!S._map.getSource("adm-sat-src")){S._map.addSource("adm-sat-src",{type:"raster",tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18});S._map.addLayer({id:"adm-sat-layer",type:"raster",source:"adm-sat-src",layout:{visibility:S.ADM_SAT?"visible":"none"}},fid)}
      S._applyAdmSat(hs?S.ADM_SAT:true);
     });
-    S._map.on("error",ev=>{if(ev&&ev.sourceId==="adm-sat-src")return;if(!sr&&S._map){fc++;try{if(fc===1)S._map.setStyle("https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json");else if(fc===2)S._map.setStyle({version:8,sources:{"adm-sat-src":{type:"raster",tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:"adm-sat-layer",type:"raster",source:"adm-sat-src"}]})}catch(e){}}});
+    S._map.on("error",ev=>{if(ev&&ev.sourceId==="adm-sat-src")return;if(!sr&&S._map){fc++;try{if(fc===1)S._map.setStyle({version:8,sources:{"adm-sat-src":{type:"raster",tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:"adm-sat-layer",type:"raster",source:"adm-sat-src"}]})}catch(e){}}});
     setTimeout(()=>{if(S._map)S._map.resize()},80);setTimeout(()=>{if(S._map)S._map.resize()},350);
    }catch(e){if(g("mapCards"))g("mapCards").innerHTML='<div class="box mut">Ошибка карты: '+esc((e&&e.message)||e)+'</div>';return}
   }
@@ -415,4 +415,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
  }
 
  Object.assign(Adm, { destroyMap, fitAllDrivers, syncMapMarkers, drawSubMap, drawMap });
+ const preLoadAdmMap=()=>{if(navigator.onLine!==false)setTimeout(()=>ensureMapLibre().catch(()=>{}),3500)};
+ if(document.readyState==="complete")preLoadAdmMap();
+ else window.addEventListener("load",preLoadAdmMap,{once:true});
 })(window.Adm);
