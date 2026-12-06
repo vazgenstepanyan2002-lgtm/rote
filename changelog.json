@@ -1,12 +1,17 @@
 [
   {
-    "v": "20261206111623",
+    "v": "20261206112306",
     "title": {
       "ru": "Плавная 3D-стрелка и смещение камеры в навигаторе",
       "hy": "Սահուն 3D սլաք և տեսախցիկի տեղաշարժ նավիգատորում",
       "en": "Smooth 3D arrow and camera offset in navigator"
     },
     "items": [
+      {
+        "ru": "Единый стиль карты (liberty) у водителей, субадмина и в админке",
+        "hy": "Քարտեզի միասնական ոճ (liberty) վարորդների, ենթաադմինի և ադմինի մոտ",
+        "en": "Unified map style (liberty) for drivers, sub-admin, and admin panel"
+      },
       {
         "ru": "Проверка OpenRouteService в панели диагностики и API",
         "hy": "OpenRouteService-ի ստուգում ախտորոշման և API վահանակում",
@@ -21,11 +26,6 @@
         "ru": "Офлайн-кэш карты (стили, шрифты, тайлы) и оптимизация при плохом соединении",
         "hy": "Քարտեզի օֆլայն քեշավորում (ոճեր, տառատեսակներ, սալիկներ) և օպտիմալացում թույլ կապի դեպքում",
         "en": "Offline map caching (styles, fonts, tiles) and optimization for poor connections"
-      },
-      {
-        "ru": "Плавная 3D-стрелка и смещение камеры вниз в навигаторе",
-        "hy": "Սահուն 3D սլաք և տեսախցիկի ներքև տեղաշարժ նավիգատորում",
-        "en": "Smooth 3D arrow and downward camera offset in navigator"
       }
     ]
   },

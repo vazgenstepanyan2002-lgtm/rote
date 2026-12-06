@@ -18,7 +18,96 @@
  // ===== Живая карта водителей =====
  const BASE_PT={lat:40.120847,lon:44.514271,name:"База EuroBaza (Арин Берд 7)"};
  const ADM_CDNS=[{css:"https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css",js:"https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"},{css:"https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css",js:"https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"}];
+ const ADM_STYLE="https://tiles.openfreemap.org/styles/liberty";
  const ADM_SAT_URL="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+ function initAdmStyle(map,onReady){
+  let sr=false,fc=0,om=[],hs=false;
+  const own=new Set(["adm-sat-layer","sat-housenum","kentron-fill","kentron-line","saralanj-glow","saralanj-line","sub-route-glow","sub-route-dash","sub-route-solid"]);
+  const boostLabels=sat=>{
+   if(S._map!==map)return;
+   const tc=sat?"#ffffff":"#1e293b",hc=sat?"#0f172a":"#ffffff",hw=sat?1.5:1.6;
+   const lng=(window.LANG||(()=>{try{return localStorage.getItem("LANG")}catch(e){return""}})()||"ru");
+   const nameExpr=lng==="hy"
+    ?["coalesce",["get","name:hy"],["get","name:arm"],["get","name"],["get","name:ru"],["get","name_en"]]
+    :lng==="en"
+    ?["coalesce",["get","name:en"],["get","name_en"],["get","name"],["get","name:ru"],["get","name:hy"]]
+    :["coalesce",["get","name:ru"],["get","name"],["get","name:hy"],["get","name_en"]];
+   om.forEach(l=>{
+    if(l.type!=="symbol"||!map.getLayer(l.id)||l.id==="sat-housenum")return;
+    if(/shield|housenum|oneway|one_way|arrow|ref|number/i.test(l.id))return;
+    try{
+     if(map.getLayoutProperty(l.id,"text-field")!==undefined)map.setLayoutProperty(l.id,"text-field",nameExpr);
+     if(map.getPaintProperty(l.id,"text-color")!==undefined){
+      map.setPaintProperty(l.id,"text-color",tc);
+      map.setPaintProperty(l.id,"text-halo-color",hc);
+      map.setPaintProperty(l.id,"text-halo-width",hw);
+      map.setPaintProperty(l.id,"text-halo-blur",0.4);
+     }
+    }catch(e){}
+   });
+   if(map.getLayer("sat-housenum")){
+    try{map.setPaintProperty("sat-housenum","text-color",tc);map.setPaintProperty("sat-housenum","text-halo-color",hc)}catch(e){}
+   }
+  };
+  S._applyAdmSat=sat=>{
+   if(S._map!==map||!map.getLayer("adm-sat-layer"))return;
+   map.setLayoutProperty("adm-sat-layer","visibility",sat?"visible":"none");
+   om.forEach(l=>{
+    if(!map.getLayer(l.id))return;
+    let v=l.vis;
+    const isRoad=/^(road_|bridge_|tunnel_|highway_)/.test(l.id)&&!/rail|one_way|area_pattern/.test(l.id);
+    if(l.type==="symbol"&&/shield|motorway/i.test(l.id)){v="none"}
+    else if(sat){
+     if(l.type==="symbol")v=l.vis;
+     else if(l.type==="line"&&(isRoad||/admin|boundary/i.test(l.id)))v=l.vis;
+     else v="none";
+    }
+    try{
+     map.setLayoutProperty(l.id,"visibility",v);
+     if(l.type==="line"&&isRoad){
+      if(sat){
+       const isCasing=/casing/i.test(l.id),isMinor=/minor|service|path/i.test(l.id);
+       map.setPaintProperty(l.id,"line-color",isCasing?"rgba(15,23,42,0.75)":isMinor?"rgba(226,232,240,0.62)":"rgba(254,240,138,0.72)");
+      }else if(l.color!==undefined){map.setPaintProperty(l.id,"line-color",l.color)}
+     }
+    }catch(e){}
+   });
+   boostLabels(sat);
+  };
+  map.on("style.load",()=>{
+   if(S._map!==map)return;
+   sr=true;
+   const st=map.getStyle(),ls=(st&&st.layers)?st.layers.slice():[];
+   om=ls.filter(l=>!own.has(l.id)).map(l=>({id:l.id,type:l.type,vis:(l.layout&&l.layout.visibility)||"visible",color:(l.paint&&l.paint["line-color"])!==undefined?l.paint["line-color"]:undefined}));
+   const sym=ls.find(l=>l.type==="symbol"),fid=sym?sym.id:undefined;
+   const firstVec=ls.find(l=>l.type!=="background"&&l.type!=="raster"),satBeforeId=firstVec?firstVec.id:fid;
+   hs=!!fid;
+   let routeBeforeId;
+   for(let i=ls.length-1;i>=0;i--){if(ls[i].type==="line"){routeBeforeId=ls[i+1]?ls[i+1].id:undefined;break}}
+   if(!routeBeforeId)routeBeforeId=fid;
+   if(!map.getSource("adm-sat-src")){
+    map.addSource("adm-sat-src",{type:"raster",tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18});
+    map.addLayer({id:"adm-sat-layer",type:"raster",source:"adm-sat-src",layout:{visibility:S.ADM_SAT?"visible":"none"}},satBeforeId);
+   }
+   if(map.getSource("openmaptiles")&&!map.getLayer("sat-housenum")){
+    try{
+     const symText=ls.find(l=>l.type==="symbol"&&/name|label/i.test(l.id)&&l.layout&&l.layout["text-font"])||ls.find(l=>l.type==="symbol"&&l.layout&&l.layout["text-font"]);
+     if(symText){
+      map.addLayer({id:"sat-housenum",type:"symbol",source:"openmaptiles","source-layer":"housenumber",minzoom:15,layout:{"text-field":["get","housenumber"],"text-size":11,"text-font":symText.layout["text-font"],visibility:"visible"},paint:{"text-color":"#f8fafc","text-halo-color":"#0f172a","text-halo-width":1.4}});
+     }
+    }catch(e){}
+   }
+   if(typeof onReady==="function")onReady(map,routeBeforeId);
+   S._applyAdmSat(hs?S.ADM_SAT:true);
+  });
+  map.on("error",ev=>{
+   if(ev&&ev.sourceId==="adm-sat-src")return;
+   if(!sr&&S._map===map){
+    fc++;
+    try{if(fc===1)map.setStyle({version:8,sources:{"adm-sat-src":{type:"raster",tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:"adm-sat-layer",type:"raster",source:"adm-sat-src"}]})}catch(e){}
+   }
+  });
+ }
  function ensureMapLibre(){
   if(window.maplibregl&&maplibregl.Map)return Promise.resolve();
   if(S._lfProm)return S._lfProm;
@@ -278,60 +367,29 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     if(S._map){try{S._map.remove()}catch(e){}S._map=null}
     const kentronCenter=[44.515,40.181];
     const baseLL=[BASE_PT.lon,BASE_PT.lat];
-    S._map=new maplibregl.Map({container:'admMap',style:'https://tiles.openfreemap.org/styles/dark',center:kentronCenter,zoom:12.2,maxParallelImageRequests:6,fadeDuration:0,refreshExpiredTiles:false,attributionControl:false});
+    S._map=new maplibregl.Map({container:'admMap',style:ADM_STYLE,center:kentronCenter,zoom:12.2,maxParallelImageRequests:6,fadeDuration:0,refreshExpiredTiles:false,attributionControl:false});
     S._map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true}),'top-left');
     const bel=document.createElement('div');bel.className='drv-pin';bel.innerHTML='<div class="drv-b base"><i></i><span>База EuroBaza</span></div>';
     S._baseMk=new maplibregl.Marker({element:bel,anchor:'center'}).setLngLat(baseLL).setPopup(new maplibregl.Popup({offset:18}).setHTML('<div class="pop-t">🏁 '+esc(BASE_PT.name)+'</div>')).addTo(S._map);
-
-    let sr=false,fc=0,om=[],hs=false;
-    const own=new Set(['adm-sat-layer','kentron-fill','kentron-line','saralanj-glow','saralanj-line','sub-route-glow','sub-route-dash','sub-route-solid']);
-    const boostAdmLabels=sat=>{
-     if(!S._map)return;
-     const tc=sat?'#ffffff':'#f1f5f9',hc=sat?'#000000':'#0f172a',hw=sat?2:1.2;
-     const hyExpr=['coalesce',['get','name:hy'],['get','name:arm'],['get','name:nonlatin'],['get','name'],['get','name_en']];
-     om.forEach(l=>{
-      if(l.type!=='symbol'||!S._map.getLayer(l.id))return;
-      try{
-       if(S._map.getLayoutProperty(l.id,'text-field')!==undefined)S._map.setLayoutProperty(l.id,'text-field',hyExpr);
-       if(S._map.getPaintProperty(l.id,'text-color')!==undefined){
-        S._map.setPaintProperty(l.id,'text-color',tc);
-        S._map.setPaintProperty(l.id,'text-halo-color',hc);
-        S._map.setPaintProperty(l.id,'text-halo-width',hw);
-        S._map.setPaintProperty(l.id,'text-halo-blur',0.5);
-       }
-      }catch(e){}
-     });
-    };
-    S._applyAdmSat=sat=>{
-     if(!S._map||!S._map.getLayer('adm-sat-layer'))return;
-     S._map.setLayoutProperty('adm-sat-layer','visibility',sat?'visible':'none');
-     om.forEach(l=>{if(!S._map.getLayer(l.id))return;let v=l.vis;if(sat)v=(l.type==='symbol'||(l.type==='line'&&/admin|boundary/i.test(l.id)))?l.vis:'none';try{S._map.setLayoutProperty(l.id,'visibility',v)}catch(e){}});
-     boostAdmLabels(sat);
-    };
-    S._map.on('style.load',()=>{
-     if(!S._map)return;sr=true;const st=S._map.getStyle(),ls=(st&&st.layers)?st.layers.slice():[];
-     om=ls.filter(l=>!own.has(l.id)).map(l=>({id:l.id,type:l.type,vis:(l.layout&&l.layout.visibility)||'visible'}));
-     const sym=ls.find(l=>l.type==='symbol'),fid=sym?sym.id:undefined;hs=!!fid;
-     if(!S._map.getSource('adm-sat-src')){S._map.addSource('adm-sat-src',{type:'raster',tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18});S._map.addLayer({id:'adm-sat-layer',type:'raster',source:'adm-sat-src',layout:{visibility:S.ADM_SAT?'visible':'none'}},fid)}
-     if(typeof KENTRON_POLY!=='undefined'&&!S._map.getSource('kentron-src')){
+    initAdmStyle(S._map,(m,fid)=>{
+     if(typeof KENTRON_POLY!=='undefined'&&!m.getSource('kentron-src')){
       const ring=KENTRON_POLY.map(p=>[p[1],p[0]]);ring.push(ring[0]);
-      S._map.addSource('kentron-src',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[ring]}}});
-      S._map.addLayer({id:'kentron-fill',type:'fill',source:'kentron-src',paint:{'fill-color':'#ef4444','fill-opacity':0.2}},fid);
-      S._map.addLayer({id:'kentron-line',type:'line',source:'kentron-src',paint:{'line-color':'#ef4444','line-width':2.4,'line-dasharray':[3,3]}},fid);
+      m.addSource('kentron-src',{type:'geojson',data:{type:'Feature',geometry:{type:'Polygon',coordinates:[ring]}}});
+      m.addLayer({id:'kentron-fill',type:'fill',source:'kentron-src',paint:{'fill-color':'#ef4444','fill-opacity':0.2}},fid);
+      m.addLayer({id:'kentron-line',type:'line',source:'kentron-src',paint:{'line-color':'#ef4444','line-width':2.4,'line-dasharray':[3,3]}},fid);
      }
-     if(typeof SARALANJ_LINE!=='undefined'&&SARALANJ_LINE.length>1&&!S._map.getSource('saralanj-src')){
+     if(typeof SARALANJ_LINE!=='undefined'&&SARALANJ_LINE.length>1&&!m.getSource('saralanj-src')){
       const sLine=SARALANJ_LINE.map(p=>[p[1],p[0]]);
-      S._map.addSource('saralanj-src',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:sLine}}});
-      S._map.addLayer({id:'saralanj-glow',type:'line',source:'saralanj-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ef4444','line-width':14,'line-opacity':0.28}},fid);
-      S._map.addLayer({id:'saralanj-line',type:'line',source:'saralanj-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ef4444','line-width':3.2,'line-dasharray':[3,2]}},fid);
+      m.addSource('saralanj-src',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:sLine}}});
+      m.addLayer({id:'saralanj-glow',type:'line',source:'saralanj-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ef4444','line-width':14,'line-opacity':0.28}},fid);
+      m.addLayer({id:'saralanj-line',type:'line',source:'saralanj-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ef4444','line-width':3.2,'line-dasharray':[3,2]}},fid);
      }
-     if(!S._map.getSource('sub-route-src')){
-      S._map.addSource('sub-route-src',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}});
-      S._map.addLayer({id:'sub-route-glow',type:'line',source:'sub-route-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0284c7','line-width':10,'line-opacity':0.42}},fid);
-      S._map.addLayer({id:'sub-route-dash',type:'line',source:'sub-route-src',layout:{'line-cap':'round','line-join':'round',visibility:'none'},paint:{'line-color':'#38bdf8','line-width':4.5,'line-opacity':0.98,'line-dasharray':[2,2]}},fid);
-      S._map.addLayer({id:'sub-route-solid',type:'line',source:'sub-route-src',layout:{'line-cap':'round','line-join':'round',visibility:'none'},paint:{'line-color':'#38bdf8','line-width':4.5,'line-opacity':1}},fid);
+     if(!m.getSource('sub-route-src')){
+      m.addSource('sub-route-src',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}});
+      m.addLayer({id:'sub-route-glow',type:'line',source:'sub-route-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0284c7','line-width':10,'line-opacity':0.42}},fid);
+      m.addLayer({id:'sub-route-dash',type:'line',source:'sub-route-src',layout:{'line-cap':'round','line-join':'round',visibility:'none'},paint:{'line-color':'#38bdf8','line-width':4.5,'line-opacity':0.98,'line-dasharray':[2,2]}},fid);
+      m.addLayer({id:'sub-route-solid',type:'line',source:'sub-route-src',layout:{'line-cap':'round','line-join':'round',visibility:'none'},paint:{'line-color':'#38bdf8','line-width':4.5,'line-opacity':1}},fid);
      }
-     S._applyAdmSat(hs?S.ADM_SAT:true);
      if(S._subCurPt)showSubPoint(S._subCurPt,false);
     });
     S._map.on('click',ev=>{
@@ -340,7 +398,6 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
      const lat=ev.lngLat.lat,lon=ev.lngLat.lng;
      showSubPoint({name:lat.toFixed(5)+', '+lon.toFixed(5),lat:lat,lon:lon,exact:true},true);
     });
-    S._map.on('error',ev=>{if(ev&&ev.sourceId==='adm-sat-src')return;if(!sr&&S._map){fc++;try{if(fc===1)S._map.setStyle({version:8,sources:{'adm-sat-src':{type:'raster',tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:'adm-sat-layer',type:'raster',source:'adm-sat-src'}]})}catch(e){}}});
     if(typeof ResizeObserver!=='undefined'&&g('admMap')){S._mapRO=new ResizeObserver(()=>{if(S._map)S._map.resize()});S._mapRO.observe(g('admMap'))}
     setTimeout(()=>{if(S._map)S._map.resize()},80);setTimeout(()=>{if(S._map)S._map.resize()},350);
    }catch(e){if(g('subMapRes'))g('subMapRes').innerHTML='<div class="box mut">Ошибка карты: '+esc((e&&e.message)||e)+'</div>';return}
@@ -361,46 +418,11 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}
     if(S._map){try{S._map.remove()}catch(e){}S._map=null}
     const baseLL=[BASE_PT.lon,BASE_PT.lat];
-    S._map=new maplibregl.Map({container:"admMap",style:"https://tiles.openfreemap.org/styles/dark",center:baseLL,zoom:12,maxParallelImageRequests:6,fadeDuration:0,refreshExpiredTiles:false,attributionControl:false});
+    S._map=new maplibregl.Map({container:"admMap",style:ADM_STYLE,center:baseLL,zoom:12,maxParallelImageRequests:6,fadeDuration:0,refreshExpiredTiles:false,attributionControl:false});
     S._map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true}),"top-left");
     const bel=document.createElement("div");bel.className="drv-pin";bel.innerHTML='<div class="drv-b base"><i></i><span>База EuroBaza</span></div>';
     S._baseMk=new maplibregl.Marker({element:bel,anchor:"center"}).setLngLat(baseLL).setPopup(new maplibregl.Popup({offset:18}).setHTML('<div class="pop-t">🏁 '+esc(BASE_PT.name)+'</div>')).addTo(S._map);
-    let sr=false,fc=0,om=[],hs=false;
-    const boostAdmLabels=sat=>{
-     if(!S._map)return;
-     const tc=sat?"#ffffff":"#f1f5f9";
-     const hc=sat?"#000000":"#0f172a";
-     const hw=sat?2:1.2;
-     const hyExpr=["coalesce",["get","name:hy"],["get","name:arm"],["get","name:nonlatin"],["get","name"],["get","name_en"]];
-     om.forEach(l=>{
-      if(l.type!=="symbol"||!S._map.getLayer(l.id))return;
-      try{
-       if(S._map.getLayoutProperty(l.id,"text-field")!==undefined){
-        S._map.setLayoutProperty(l.id,"text-field",hyExpr);
-       }
-       if(S._map.getPaintProperty(l.id,"text-color")!==undefined){
-        S._map.setPaintProperty(l.id,"text-color",tc);
-        S._map.setPaintProperty(l.id,"text-halo-color",hc);
-        S._map.setPaintProperty(l.id,"text-halo-width",hw);
-        S._map.setPaintProperty(l.id,"text-halo-blur",0.5);
-       }
-      }catch(e){}
-     });
-    };
-    S._applyAdmSat=sat=>{
-     if(!S._map||!S._map.getLayer("adm-sat-layer"))return;
-     S._map.setLayoutProperty("adm-sat-layer","visibility",sat?"visible":"none");
-     om.forEach(l=>{if(!S._map.getLayer(l.id))return;let v=l.vis;if(sat)v=(l.type==="symbol"||(l.type==="line"&&/admin|boundary/i.test(l.id)))?l.vis:"none";try{S._map.setLayoutProperty(l.id,"visibility",v)}catch(e){}});
-     boostAdmLabels(sat);
-    };
-    S._map.on("style.load",()=>{
-     if(!S._map)return;sr=true;const st=S._map.getStyle(),ls=(st&&st.layers)?st.layers.slice():[];
-     om=ls.filter(l=>l.id!=="adm-sat-layer").map(l=>({id:l.id,type:l.type,vis:(l.layout&&l.layout.visibility)||"visible"}));
-     const sym=ls.find(l=>l.type==="symbol"),fid=sym?sym.id:undefined;hs=!!fid;
-     if(!S._map.getSource("adm-sat-src")){S._map.addSource("adm-sat-src",{type:"raster",tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18});S._map.addLayer({id:"adm-sat-layer",type:"raster",source:"adm-sat-src",layout:{visibility:S.ADM_SAT?"visible":"none"}},fid)}
-     S._applyAdmSat(hs?S.ADM_SAT:true);
-    });
-    S._map.on("error",ev=>{if(ev&&ev.sourceId==="adm-sat-src")return;if(!sr&&S._map){fc++;try{if(fc===1)S._map.setStyle({version:8,sources:{"adm-sat-src":{type:"raster",tiles:[ADM_SAT_URL],tileSize:256,maxzoom:18}},layers:[{id:"adm-sat-layer",type:"raster",source:"adm-sat-src"}]})}catch(e){}}});
+    initAdmStyle(S._map);
     setTimeout(()=>{if(S._map)S._map.resize()},80);setTimeout(()=>{if(S._map)S._map.resize()},350);
    }catch(e){if(g("mapCards"))g("mapCards").innerHTML='<div class="box mut">Ошибка карты: '+esc((e&&e.message)||e)+'</div>';return}
   }
