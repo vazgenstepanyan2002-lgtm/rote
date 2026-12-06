@@ -101,19 +101,81 @@
   }
 
   // fetch с кроссбраузерным таймаутом и поддержкой внешнего AbortSignal
-  function fetchWithTimeout(url, ms, extSignal) {
+  function fetchWithTimeout(url, ms, extSignal, init) {
+    const cfg = init ? Object.assign({}, init) : {};
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    if (!ctrl) return fetch(url);
+    if (!ctrl) return fetch(url, cfg);
     const onExt = () => ctrl.abort();
     if (extSignal) {
       if (extSignal.aborted) { ctrl.abort(); }
       else extSignal.addEventListener('abort', onExt, { once: true });
     }
+    cfg.signal = ctrl.signal;
     const tid = setTimeout(() => ctrl.abort(), ms);
-    return fetch(url, { signal: ctrl.signal }).finally(() => {
+    return fetch(url, cfg).finally(() => {
       clearTimeout(tid);
       if (extSignal) extSignal.removeEventListener('abort', onExt);
     });
+  }
+
+  let _orsDisabledUntil = 0;
+
+  // Замкнутый полигон коридора Сараландж в формате GeoJSON [lon, lat]
+  function buildSaralanjPoly() {
+    const left = [], right = [];
+    const dLat = 0.00078, dLon = 0.00095;
+    for (let i = 0; i < SARALANJ_LINE.length; i++) {
+      const p = SARALANJ_LINE[i];
+      const prev = SARALANJ_LINE[Math.max(0, i - 1)];
+      const next = SARALANJ_LINE[Math.min(SARALANJ_LINE.length - 1, i + 1)];
+      const dx = next[1] - prev[1], dy = next[0] - prev[0];
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      left.push([+(p[1] + nx * dLon).toFixed(6), +(p[0] + ny * dLat).toFixed(6)]);
+      right.push([+(p[1] - nx * dLon).toFixed(6), +(p[0] - ny * dLat).toFixed(6)]);
+    }
+    const ring = left.concat(right.reverse());
+    if (ring.length) ring.push(ring[0]);
+    return ring;
+  }
+
+  async function getFbIdToken() {
+    try {
+      if (typeof window === 'undefined' || !window.firebase || !firebase.apps || !firebase.apps.length || !firebase.auth) return '';
+      const u = firebase.auth().currentUser;
+      return (u && typeof u.getIdToken === 'function') ? await u.getIdToken() : '';
+    } catch (e) { return ''; }
+  }
+
+  async function fetchOrsRoute(fromPt, toPt, avoidPolys, extSignal, withSteps) {
+    if (Date.now() < _orsDisabledUntil) return null;
+    const tok = await getFbIdToken();
+    if (!tok) return null;
+    const base = (typeof window !== 'undefined' && typeof window.EB_API_PROXY === 'function')
+      ? window.EB_API_PROXY()
+      : 'https://eurobaza.vazgenstepanyan2002.workers.dev';
+    try {
+      const r = await fetchWithTimeout(base + '/ors/route', 6500, extSignal, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        body: JSON.stringify({
+          coordinates: [[fromPt.lon, fromPt.lat], [toPt.lon, toPt.lat]],
+          avoidPolygons: avoidPolys,
+          includeClosures: true,
+          steps: Boolean(withSteps)
+        })
+      });
+      if (r.status === 503 || r.status === 429) {
+        _orsDisabledUntil = Date.now() + 300000;
+        return null;
+      }
+      if (!r.ok) return null;
+      const j = await r.json().catch(() => null);
+      return (j && j.ok && j.route && j.route.geometry) ? j.route : null;
+    } catch (e) {
+      if (extSignal && extSignal.aborted) throw e;
+      return null;
+    }
   }
 
   const ZoneService = {
@@ -205,8 +267,17 @@
       return hits;
     },
 
-    // Построение автомобильного маршрута с объездом дневных запретных зон (Кентрон + Нор хчуги)
+    // Построение автомобильного маршрута с объездом запретных зон и ремонтов дорог (ORS -> OSRM фолбэк)
     async fetchSafeRoute(fromPt, toPt, avoidZone = true, extSignal, withSteps = false) {
+      const avoidPolys = [];
+      if (avoidZone && !this.inKentron(toPt.lat, toPt.lon)) {
+        const kRing = KENTRON_POLY.map(p => [p[1], p[0]]);
+        if (kRing.length) kRing.push(kRing[0]);
+        avoidPolys.push(kRing, buildSaralanjPoly());
+      }
+      const orsRoute = await fetchOrsRoute(fromPt, toPt, avoidPolys, extSignal, withSteps);
+      if (orsRoute) return orsRoute;
+
       const fetchOsrm = pts => {
         const c = pts.map(p => p.lon + ',' + p.lat).join(';');
         const q = '?overview=full&geometries=geojson&alternatives=true' + (withSteps ? '&steps=true' : '');

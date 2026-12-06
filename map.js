@@ -550,8 +550,8 @@
   }
   const isDay=typeof getShift==='function'&&getShift()==='day';
   const fetchNavRoute=async(fromPt,toPt,signal)=>{
-   if(isDay&&window.ZoneService&&ZoneService.fetchSafeRoute){
-    return await ZoneService.fetchSafeRoute(fromPt,toPt,true,signal,true);
+   if(window.ZoneService&&ZoneService.fetchSafeRoute){
+    return await ZoneService.fetchSafeRoute(fromPt,toPt,isDay,signal,true);
    }
    const c=fromPt.lon+','+fromPt.lat+';'+toPt.lon+','+toPt.lat;
    const q='?overview=full&geometries=geojson&steps=true';
@@ -785,13 +785,13 @@
    });
   };
   const loadSafe=async()=>{
-   if(isDay&&window.ZoneService&&ZoneService.fetchSafeRoute&&ll.length<=25){
+   if(window.ZoneService&&ZoneService.fetchSafeRoute&&ll.length<=25){
     const segs=[];let okAny=false;
     for(let i=0;i<ll.length-1;i++){
      if(tok!==_tok||_map!==map)throw 0;
      const a={lat:ll[i][1],lon:ll[i][0]},b={lat:ll[i+1][1],lon:ll[i+1][0]};
      try{
-      const r0=await ZoneService.fetchSafeRoute(a,b,true,routeCtrl?routeCtrl.signal:undefined);
+      const r0=await ZoneService.fetchSafeRoute(a,b,isDay,routeCtrl?routeCtrl.signal:undefined);
       const rc=r0&&r0.geometry&&r0.geometry.coordinates;
       if(rc&&rc.length){segs.push(i===0?rc:rc.slice(1));okAny=true;continue}
      }catch(e){if(routeCtrl&&routeCtrl.signal.aborted)throw e}
