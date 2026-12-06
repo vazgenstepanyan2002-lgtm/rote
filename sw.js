@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261206140453';
+const CACHE_NAME = 'eurobaza-v20261206160110';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const MAP_CORE_CACHE = 'eurobaza-map-core-v1';
 const MAP_TILES_CACHE = 'eurobaza-map-tiles-v1';
@@ -166,8 +166,9 @@ self.addEventListener('fetch', e => {
   }
 
   const isHtml = req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html');
+  const isFastNet = isHtml || url.pathname.endsWith('cameras.json');
   const fetchWithTimeout = () => {
-    if (!isHtml || typeof AbortController === 'undefined') return fetch(req);
+    if (!isFastNet || typeof AbortController === 'undefined') return fetch(req);
     const ac = new AbortController();
     const tm = setTimeout(() => ac.abort(), 4500);
     return fetch(req.url, { cache: 'no-cache', signal: ac.signal }).finally(() => clearTimeout(tm));

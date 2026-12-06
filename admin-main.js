@@ -1182,10 +1182,8 @@ function openSelectModal(){
   else if(a==='csv-single-cur'){e.stopPropagation();const car=b.dataset.car||S.SEL,c=Adm.parseCar(car);exportCarDetailCsv(car,'Текущий_месяц',c.rows,c.qty,c.sum)}
   else if(a==='mapfilter'){S.MAP_ONLY_ONLINE=!S.MAP_ONLY_ONLINE;S._didFit=false;Adm.drawMap()}
   else if(a==='mapsat'){S.ADM_SAT=!S.ADM_SAT;try{localStorage.setItem('ADM_MAP_SAT',S.ADM_SAT?'1':'0')}catch(e){}if(S._applyAdmSat)S._applyAdmSat(S.ADM_SAT);const sb=g('admSatBtn');if(sb){sb.classList.toggle('on',S.ADM_SAT);sb.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg><span>'+(S.ADM_SAT?'Спутник':'Схема')+'</span>'}}
-  else if(a==='submap-north'){if(S._map)S._map.easeTo({bearing:0,pitch:0,duration:300})}
-  else if(a==='submap-fit'){if(S._subFit)S._subFit();else if(S._map)S._map.easeTo({center:[44.515,40.181],zoom:12.2,duration:350})}
   else if(a==='submap-clear'){e.stopPropagation();if(typeof window._subClearPt==='function')window._subClearPt()}
-  else if(a==='submap-hdel'){e.stopPropagation();const idx=+b.dataset.idx;if(idx>=0&&idx<S._subHist.length){const rem=S._subHist.splice(idx,1)[0];if(S._subCurPt&&rem&&S._subCurPt.name===rem.name&&typeof window._subClearPt==='function')window._subClearPt();if(typeof window._subRenderHist==='function')window._subRenderHist()}}
+  else if(a==='submap-hdel'){e.stopPropagation();const idx=+b.dataset.idx;if(idx>=0&&idx<S._subHist.length){const rem=S._subHist.splice(idx,1)[0];try{localStorage.setItem('ADM_SUBMAP_HIST',JSON.stringify(S._subHist))}catch(er){}if(S._subCurPt&&rem&&S._subCurPt.name===rem.name&&typeof window._subClearPt==='function')window._subClearPt();if(typeof window._subRenderHist==='function')window._subRenderHist()}}
   else if(a==='submap-hist'){const it=S._subHist[+b.dataset.idx];if(it&&typeof window._subShowPt==='function')window._subShowPt(it,false)}
   else if(a==='focus'){const mk=S._markers[b.dataset.id];if(mk&&S._map){S._map.easeTo({center:mk.getLngLat(),zoom:16,duration:400});const p=mk.getPopup();if(p&&!p.isOpen())mk.togglePopup()}}
   else if(a==='att-prev'){S.ATT_YM=Adm.attShiftYm(S.ATT_YM,-1);S.ATT_SCROLLED_YM='';syncAttMonthSub();Adm.drawAtt()}

@@ -98,7 +98,7 @@ function showList(list,msg){
  let b=document.getElementById('sg');
  if(!b){b=document.createElement('div');b.id='sg';const w=ia.closest('.inp-w');(w||ia).after(b)}
  b.innerHTML='';
- if(list.length&&msg){
+ if((list.length||msg)&&msg){
   const h=document.createElement('div');
   h.style.cssText='margin-top:8px;font-size:13px';
   h.textContent=msg;
@@ -176,7 +176,8 @@ if (_inpA) _inpA.addEventListener("input", function(){
  _liveSearch = setTimeout(async function(){
   const l = await sugList(q);
   if(_inpA.value.trim() === q){
-   showList(l, l.length ? "Выберите нужный вариант · источник: "+(window._sugSrc||"?")+":" : "");
+   const errMsg = !l.length && window._sugSrc && window._sugSrc !== 'Геосаджест' ? window._sugSrc : '';
+   showList(l, l.length ? "Выберите нужный вариант · источник: "+(window._sugSrc||"?")+":" : errMsg);
   }
  }, 400);
 });

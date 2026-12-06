@@ -8,16 +8,18 @@
       return typeof navigator !== 'undefined' && !!navigator.geolocation;
     },
 
-    // Проверка статуса разрешения геолокации
+    // Проверка статуса разрешения геолокации (с фолбэком для Safari/iOS без Permissions API)
     async hasPermission() {
       if (!this.isSupported()) return false;
       try {
         if (navigator.permissions && navigator.permissions.query) {
           const st = await navigator.permissions.query({ name: 'geolocation' });
-          return st.state === 'granted';
+          const ok = st.state === 'granted';
+          try { if (ok) localStorage.setItem('GEO_OK', '1'); else if (st.state === 'denied') localStorage.removeItem('GEO_OK'); } catch (e) {}
+          return ok;
         }
       } catch (e) {}
-      return false;
+      try { return localStorage.getItem('GEO_OK') === '1'; } catch (e) { return false; }
     },
 
     // Получить текущие координаты водителя (Promise)
@@ -36,6 +38,7 @@
 
         navigator.geolocation.getCurrentPosition(
           pos => {
+            try { localStorage.setItem('GEO_OK', '1'); } catch (e) {}
             resolve({
               lat: pos.coords.latitude,
               lon: pos.coords.longitude,
@@ -45,7 +48,10 @@
               timestamp: pos.timestamp || Date.now()
             });
           },
-          err => reject(err),
+          err => {
+            if (err && err.code === 1) { try { localStorage.removeItem('GEO_OK'); } catch (e) {} }
+            reject(err);
+          },
           opts
         );
       });

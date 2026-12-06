@@ -120,14 +120,23 @@
 
   let _orsDisabledUntil = 0;
 
-  // Замкнутый полигон коридора Сараландж в формате GeoJSON [lon, lat]
+  // Замкнутый полигон коридора Сараландж в формате GeoJSON [lon, lat] с прореживанием во избежание самопересечений
   function buildSaralanjPoly() {
-    const left = [], right = [];
-    const dLat = 0.00078, dLon = 0.00095;
+    const pts = [];
     for (let i = 0; i < SARALANJ_LINE.length; i++) {
       const p = SARALANJ_LINE[i];
-      const prev = SARALANJ_LINE[Math.max(0, i - 1)];
-      const next = SARALANJ_LINE[Math.min(SARALANJ_LINE.length - 1, i + 1)];
+      const isLast = i === SARALANJ_LINE.length - 1;
+      if (!pts.length || isLast) { pts.push(p); continue; }
+      const last = pts[pts.length - 1];
+      const dist = Math.hypot((p[0] - last[0]) * 111320, (p[1] - last[1]) * 85200);
+      if (dist >= 180) pts.push(p);
+    }
+    const left = [], right = [];
+    const dLat = 0.00078, dLon = 0.00095;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
       const dx = next[1] - prev[1], dy = next[0] - prev[0];
       const len = Math.hypot(dx, dy) || 1;
       const nx = -dy / len, ny = dx / len;
@@ -139,17 +148,21 @@
     return ring;
   }
 
-  async function getFbIdToken() {
+  async function getFbIdToken(forceRefresh) {
     try {
-      if (typeof window === 'undefined' || !window.firebase || !firebase.apps || !firebase.apps.length || !firebase.auth) return '';
+      if (typeof window === 'undefined') return '';
+      if (!window._fbAuthDone && window._fbAuthReady) {
+        await Promise.race([window._fbAuthReady, new Promise(r => setTimeout(r, 3500))]);
+      }
+      if (!window.firebase || !firebase.apps || !firebase.apps.length || !firebase.auth) return '';
       const u = firebase.auth().currentUser;
-      return (u && typeof u.getIdToken === 'function') ? await u.getIdToken() : '';
+      return (u && typeof u.getIdToken === 'function') ? await u.getIdToken(!!forceRefresh) : '';
     } catch (e) { return ''; }
   }
 
   async function fetchOrsRoute(fromPt, toPt, avoidPolys, extSignal, withSteps) {
     if (Date.now() < _orsDisabledUntil) return null;
-    const tok = await getFbIdToken();
+    let tok = await getFbIdToken(false);
     if (!tok) return null;
     const base = (typeof window !== 'undefined' && typeof window.EB_API_PROXY === 'function')
       ? window.EB_API_PROXY()
@@ -164,11 +177,17 @@
       if (fromPt && Number.isFinite(fromPt.bearing)) {
         payload.bearings = [[((Math.round(fromPt.bearing) % 360) + 360) % 360, 45], null];
       }
-      const r = await fetchWithTimeout(base + '/ors/route', 6500, extSignal, {
+      const sendReq = tk => fetchWithTimeout(base + '/ors/route', 6500, extSignal, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tk },
         body: JSON.stringify(payload)
       });
+      let r = await sendReq(tok);
+      if (r.status === 401) {
+        tok = await getFbIdToken(true);
+        if (!tok) return null;
+        r = await sendReq(tok);
+      }
       if (r.status === 503 || r.status === 429) {
         _orsDisabledUntil = Date.now() + 300000;
         return null;

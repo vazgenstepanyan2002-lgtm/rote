@@ -51,6 +51,10 @@
   };
   S._applyAdmSat=sat=>{
    if(S._map!==map||!map.getLayer("adm-sat-layer"))return;
+   if(!hs){
+    map.setLayoutProperty("adm-sat-layer","visibility","visible");
+    return;
+   }
    map.setLayoutProperty("adm-sat-layer","visibility",sat?"visible":"none");
    om.forEach(l=>{
     if(!map.getLayer(l.id))return;
@@ -82,6 +86,8 @@
    const sym=ls.find(l=>l.type==="symbol"),fid=sym?sym.id:undefined;
    const firstVec=ls.find(l=>l.type!=="background"&&l.type!=="raster"),satBeforeId=firstVec?firstVec.id:fid;
    hs=!!fid;
+   S._admHasSym=hs;
+   const sb=g("admSatBtn");if(sb)sb.style.display=hs?"":"none";
    let routeBeforeId;
    for(let i=ls.length-1;i>=0;i--){if(ls[i].type==="line"){routeBeforeId=ls[i+1]?ls[i+1].id:undefined;break}}
    if(!routeBeforeId)routeBeforeId=fid;
@@ -114,7 +120,7 @@
   S._lfProm=new Promise((res,rej)=>{let idx=0;const go=()=>{const s0=ADM_CDNS[idx],c=document.createElement("link");c.rel="stylesheet";c.href=s0.css;document.head.appendChild(c);const s=document.createElement("script");s.src=s0.js;s.onload=()=>{if(window.maplibregl&&maplibregl.Map)res();else fail()};const fail=()=>{s.remove();c.remove();idx++;if(idx<ADM_CDNS.length)go();else{S._lfProm=null;rej(new Error("Ошибка загрузки MapLibre"))}};s.onerror=fail;document.head.appendChild(s)};go()});
   return S._lfProm;
  }
-function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}if(S._map){try{S._map.remove()}catch(e){}S._map=null}S._markers={};S._baseMk=null;S._subMk=null;S._subFit=null;S._subRouteTok++;S._didFit=false;S._applyAdmSat=null}
+function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;S._admHasSym=undefined;if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}if(S._map){try{S._map.remove()}catch(e){}S._map=null}S._markers={};S._baseMk=null;S._subMk=null;S._subFit=null;S._subRouteTok++;S._didFit=false;S._applyAdmSat=null;try{delete window._subClearPt;delete window._subRenderHist;delete window._subShowPt}catch(e){window._subClearPt=null;window._subRenderHist=null;window._subShowPt=null}}
  function fitAllDrivers(){
   if(!S._map||!window.maplibregl)return;
   const baseLL=[BASE_PT.lon,BASE_PT.lat],pts=[baseLL];
@@ -124,11 +130,11 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
  }
  function syncMapMarkers(){
   if(!S._map||!window.maplibregl)return;
-  const seen={};
+  const seen={};let cnt=0;
   devs().forEach(d=>{
    if(typeof d.u.lat!=="number"||typeof d.u.lon!=="number")return;
    const live=isLive(d);if(S.MAP_ONLY_ONLINE&&!live)return;
-   seen[d.id]=true;
+   seen[d.id]=true;cnt++;
    const title=dispName(d),spd=typeof d.u.spd==="number"&&d.u.spd>2?" · "+d.u.spd+" км/ч":"";
    const popHtml='<div class="pop-t" data-no-i18n="1">'+esc(title)+'</div><div class="pop-s">'+(live?"🟢 В сети":"⚪ Был(а) "+ago(d.u.gt||d.u.t))+esc(spd)+'</div>';
    const htmlPin='<div class="drv-b'+(live?"":" off")+'"><i></i><span data-no-i18n="1">'+esc(title)+'</span></div>';
@@ -142,9 +148,13 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
    }
   });
   Object.keys(S._markers).forEach(id=>{if(!seen[id]){S._markers[id].remove();delete S._markers[id]}});
-  if(!S._didFit){S._didFit=true;fitAllDrivers()}
+  if(!S._didFit&&cnt>0){S._didFit=true;fitAllDrivers()}
  }
  async function drawSubMap(){
+  if(!S._subHistLoaded){
+   S._subHistLoaded=true;
+   try{const sv=JSON.parse(localStorage.getItem('ADM_SUBMAP_HIST')||'[]');if(Array.isArray(sv))S._subHist=sv}catch(e){}
+  }
   const cleanLbl=t=>String(t||'').replace(/[\s]*[\u{1F50E}\u{1F4CD}]\s*$/u,'').trim();
   const fmtMin=sec=>{
    const m=Math.max(1,Math.round(sec/60));
@@ -239,6 +249,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     if(idx>=0)S._subHist.splice(idx,1);
     S._subHist.unshift(item);
     if(S._subHist.length>6)S._subHist.pop();
+    try{localStorage.setItem('ADM_SUBMAP_HIST',JSON.stringify(S._subHist))}catch(e){}
     renderSubHist();
    }
 
@@ -311,6 +322,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     });
    };
    const resolveAndShow=async it=>{
+    S._subSearchTok=(S._subSearchTok||0)+1;const stok=S._subSearchTok;
     let lat=it.lat,lon=it.lon,name=cleanLbl(it.name),exact=it.exact!==false;
     if(lat==null||lon==null){
      const q=cleanLbl(it.text||it.name);
@@ -320,6 +332,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
       const resEl=g('subMapRes');
       if(resEl){resEl.className='subm-res';resEl.innerHTML='<div class="subm-sub" style="margin:0">Ищу адрес...</div>'}
       const l=await yan(q);
+      if(stok!==S._subSearchTok||S.TAB!=='map')return;
       if(!l.length){toast('Адрес не найден',true);renderSubRes(S._subCurPt,S._subCurPt?{km:S._subCurPt.km,tm:S._subCurPt.tm}:null);return}
       lat=l[0].lat;lon=l[0].lon;name=cleanLbl(l[0].name);exact=l[0].exact;
      }
@@ -334,9 +347,11 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
     if(_picked&&cleanLbl(_picked.name)===q){await resolveAndShow(_picked);return}
     showSugs([]);
     if(typeof yan!=='function')return;
+    S._subSearchTok=(S._subSearchTok||0)+1;const stok=S._subSearchTok;
     const resEl=g('subMapRes');
     if(resEl){resEl.className='subm-res';resEl.innerHTML='<div class="subm-sub" style="margin:0">Ищу адрес...</div>'}
     const l=await yan(q);
+    if(stok!==S._subSearchTok||S.TAB!=='map')return;
     if(!l.length){toast('Адрес не найден',true);renderSubRes(S._subCurPt,S._subCurPt?{km:S._subCurPt.km,tm:S._subCurPt.tm}:null);return}
     if(l.length===1&&l[0].exact){await resolveAndShow(l[0]);return}
     showSugs(l);
@@ -403,7 +418,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
    }catch(e){if(g('subMapRes'))g('subMapRes').innerHTML='<div class="box mut">Ошибка карты: '+esc((e&&e.message)||e)+'</div>';return}
   }
   const icLayers='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
-  const sBtn=g('admSatBtn');if(sBtn){sBtn.classList.toggle('on',S.ADM_SAT);sBtn.innerHTML=icLayers+'<span>'+(S.ADM_SAT?'Спутник':'Схема')+'</span>'}
+  const sBtn=g('admSatBtn');if(sBtn){sBtn.style.display=S._admHasSym===false?'none':'';sBtn.classList.toggle('on',S.ADM_SAT);sBtn.innerHTML=icLayers+'<span>'+(S.ADM_SAT?'Спутник':'Схема')+'</span>'}
  }
 
  async function drawMap(){
@@ -428,7 +443,7 @@ function destroyMap(){S._mapTok++;if(S._mapRO){try{S._mapRO.disconnect()}catch(e
    }catch(e){if(g("mapCards"))g("mapCards").innerHTML='<div class="box mut">Ошибка карты: '+esc((e&&e.message)||e)+'</div>';return}
   }
   const icLayers='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>';
-  const sBtn=g("admSatBtn");if(sBtn){sBtn.classList.toggle("on",S.ADM_SAT);sBtn.innerHTML=icLayers+'<span>'+(S.ADM_SAT?"Спутник":"Схема")+'</span>'}
+  const sBtn=g("admSatBtn");if(sBtn){sBtn.style.display=S._admHasSym===false?"none":"";sBtn.classList.toggle("on",S.ADM_SAT);sBtn.innerHTML=icLayers+'<span>'+(S.ADM_SAT?"Спутник":"Схема")+'</span>'}
   const fBtn=g("mapFilterBtn");if(fBtn){fBtn.classList.toggle("on",S.MAP_ONLY_ONLINE);fBtn.innerHTML='<i class="m-dot'+(S.MAP_ONLY_ONLINE?" on":"")+'"></i><span>'+(S.MAP_ONLY_ONLINE?"Только онлайн":"Все водители")+'</span>'}
   try{syncMapMarkers()}catch(e){}
   let ch='<div class="sec">'+(S.MAP_ONLY_ONLINE?'Сейчас на линии (':'На карте (')+withGeo.length+')</div>';
