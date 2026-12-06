@@ -1003,9 +1003,23 @@
   info();
   if(ll.length<2){note='';info();return}
 
+  const coords=ll.map(p=>p.join(',')).join(';');
+  const cacheKey=coords+'|'+(isDay?1:0);
+  try{
+   const rc=JSON.parse(localStorage.getItem('ROUTE_GEO_CACHE')||'null');
+   if(rc&&rc.key===cacheKey&&Array.isArray(rc.coords)&&rc.coords.length>=2){
+    _overviewCoords=rc.coords;_overviewDashed=false;
+    if(!_nav||!_nav.on)setRouteLine(rc.coords,false);
+    note='Линия построена по дорогам';info();
+    return;
+   }
+  }catch(e){}
+  if(!navigator.onLine){
+   note='Офлайн: линия по прямой';info();
+   return;
+  }
   const routeCtrl=typeof AbortController!=='undefined'?new AbortController():null;
   _routeCtrl=routeCtrl;
-  const coords=ll.map(p=>p.join(',')).join(';');
   const q='?overview=full&geometries=geojson';
   const loadRoad=u=>{
    const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
@@ -1044,6 +1058,7 @@
   loadSafe().then(c=>{
    if(tok!==_tok||_map!==map)return;
    _overviewCoords=c;_overviewDashed=false;
+   try{if(Array.isArray(c)&&c.length>=2&&c.length<=6000)localStorage.setItem('ROUTE_GEO_CACHE',JSON.stringify({key:cacheKey,coords:c}))}catch(e){}
    if(!_nav||!_nav.on){
     setRouteLine(c,false);
    }

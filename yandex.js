@@ -53,9 +53,17 @@ async function _proxyGet(path, ms){
  }
  return r;
 }
+function _searchAdrCache(q){
+ const lq=String(q||'').trim().toLowerCase();
+ if(!lq)return [];
+ return ADR_CACHE.filter(x=>x&&x.name&&x.name.toLowerCase().includes(lq)).slice(0,8).map(x=>({name:x.name+(x.exact?'':' 📍'),lat:x.lat,lon:x.lon,exact:x.exact!==false}));
+}
 async function yan(q){
  const errArr=c=>{const a=[];a.err=c;return a};
- if(!navigator.onLine)return errArr('off');
+ if(!navigator.onLine){
+  const cached=_searchAdrCache(q);
+  return cached.length?cached:errArr('off');
+ }
  try{
   const r=await _proxyGet('/yandex/geocode?q='+encodeURIComponent(q), 10000);
   if(!r)return errArr('net');
@@ -76,10 +84,23 @@ async function yan(q){
 
 async function sugList(q){
  window._sugSrc='';
+ if(!navigator.onLine){
+  const cached=_searchAdrCache(q);
+  window._sugSrc=cached.length?'Кэш (офлайн)':'Офлайн (нет сети)';
+  return cached;
+ }
  try{
   const r=await _proxyGet('/yandex/suggest?q='+encodeURIComponent(q), 9000);
-  if(!r){window._sugSrc='Геосаджест: нет связи';return []}
-  if(!r.ok){window._sugSrc='Геосаджест: ошибка '+r.status;return []}
+  if(!r){
+   const cached=_searchAdrCache(q);
+   window._sugSrc=cached.length?'Кэш (нет связи)':'Геосаджест: нет связи';
+   return cached;
+  }
+  if(!r.ok){
+   const cached=_searchAdrCache(q);
+   window._sugSrc=cached.length?'Кэш':'Геосаджест: ошибка '+r.status;
+   return cached;
+  }
   const j=await r.json();
   window._sugSrc='Геосаджест';
   const items=(j.results||[]).map(x=>{
@@ -90,7 +111,11 @@ async function sugList(q){
   const key=x=>x.text.replace(/\s*[\u{1F4CD}\u{1F50E}]/gu,'').trim().toLowerCase();
   const seen=new Set();
   return items.filter(it=>{const k=key(it);if(!k||seen.has(k))return false;seen.add(k);return true;});
- }catch(e){window._sugSrc='Геосаджест: нет связи';return []}
+ }catch(e){
+  const cached=_searchAdrCache(q);
+  window._sugSrc=cached.length?'Кэш (нет связи)':'Геосаджест: нет связи';
+  return cached;
+ }
 }
 function showList(list,msg){
  const ia=document.getElementById('a');

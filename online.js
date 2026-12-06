@@ -335,6 +335,7 @@
   }
 
   function render(){
+    if (document.hidden) return;
     const now = srvNow();
     let n = 0;
     for (const k in last){
@@ -442,7 +443,7 @@
   let dbRef = null, lastSig = '', lastUid = '';
   function push(){
     const curUid = ls("ADM_UID") || "";
-    if (!dbRef || !curUid || !ls("USER_NAME") || !ls("USER_KEY")) return;
+    if (!dbRef || !navigator.onLine || !curUid || !ls("USER_NAME") || !ls("USER_KEY")) return;
     const ref = dbRef.ref("users/" + curUid);
     if (curUid !== lastUid){ lastUid = curUid; lastSig = ""; }
     const p = payload();
