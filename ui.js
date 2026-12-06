@@ -5,11 +5,13 @@ function iosHaptic(){
  try{
   if(!_iosSw){
    const lb=document.createElement('label');
+   lb.setAttribute('for','_iosHapticSw');
    lb.setAttribute('aria-hidden','true');
-   lb.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.01;pointer-events:none;overflow:hidden;margin:0;padding:0';
+   lb.style.cssText='position:fixed;bottom:0;right:0;width:1px;height:1px;opacity:0.001;overflow:hidden;z-index:-1;margin:0;padding:0';
    const cb=document.createElement('input');
-   cb.type='checkbox';cb.setAttribute('switch','');cb.tabIndex=-1;
-   lb.appendChild(cb);document.body.appendChild(lb);
+   cb.id='_iosHapticSw';cb.type='checkbox';cb.setAttribute('switch','');cb.tabIndex=-1;
+   cb.style.display='none';
+   document.body.appendChild(cb);document.body.appendChild(lb);
    _iosSw=lb;
   }
   _iosSw.click();
