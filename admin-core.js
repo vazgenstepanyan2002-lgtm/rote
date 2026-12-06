@@ -195,9 +195,10 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   try{
    if(!_admIosSw){
     const lb=document.createElement('label');
-    lb.style.cssText='position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none';
+    lb.setAttribute('aria-hidden','true');
+    lb.style.cssText='position:fixed;top:0;left:0;width:1px;height:1px;opacity:0.01;pointer-events:none;overflow:hidden;margin:0;padding:0';
     const cb=document.createElement('input');
-    cb.type='checkbox';cb.setAttribute('switch','');
+    cb.type='checkbox';cb.setAttribute('switch','');cb.tabIndex=-1;
     lb.appendChild(cb);document.body.appendChild(lb);
     _admIosSw=lb;
    }

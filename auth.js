@@ -227,8 +227,9 @@
   }
   function alertNewDm(isDlv){
     try {
-      if (ls("NO_VIB") !== "1" && "vibrate" in navigator) {
-        navigator.vibrate([120, 70, 120]);
+      if (ls("NO_VIB") !== "1") {
+        if (window.vib) window.vib([120, 70, 120]);
+        else if ("vibrate" in navigator) navigator.vibrate([120, 70, 120]);
       }
       playMsgTone();
     } catch(e){}
