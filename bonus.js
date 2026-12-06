@@ -6,6 +6,21 @@
  const r3=n=>Math.round(n*1000)/1000;
  const fm=n=>(Math.round(n*100)/100).toLocaleString('ru-RU',{maximumFractionDigits:2});
  const tst=(t,k)=>{window.toast&&toast(t,k)};
+ let _ocrLoadP=null;
+ function loadOcr(){
+  if(window.openBonusScanner)return Promise.resolve();
+  if(_ocrLoadP)return _ocrLoadP;
+  _ocrLoadP=new Promise((res,rej)=>{
+   const b=document.querySelector('script[src*="bonus.js"]');
+   const q=b&&b.src.includes('?v=')?b.src.slice(b.src.indexOf('?v=')):'';
+   const s=document.createElement('script');
+   s.src='ocr.js'+q;
+   s.onload=()=>res();
+   s.onerror=()=>{_ocrLoadP=null;tst('Не удалось загрузить сканер','e');rej(new Error('ocr_load'))};
+   document.head.appendChild(s);
+  });
+  return _ocrLoadP;
+ }
  function lock(on){document.documentElement.classList.toggle('lock',on);document.body.classList.toggle('lock',on)}
 
  // Фиксированный список: берётся из единого справочника catalog.js (window.EB_CATALOG)
@@ -661,7 +676,7 @@
    +'<div class="bn-btns"><button id="bnSave">💾 Сохранить</button><button id="bnSmCsv" style="background:linear-gradient(135deg,rgba(56,189,248,.24),rgba(14,165,233,.16))!important;color:#7dd3fc!important;border:1px solid rgba(56,189,248,.42)!important">📥 Excel</button></div></div></div></div>';
   document.body.appendChild(m);
   m.onclick=e=>{if(e.target===m)closeBon()};
-  g('bnX').onclick=()=>closeBon();if(g('bnDocsBtn'))g('bnDocsBtn').onclick=openDocsLog;if(g('bnCamBtn'))g('bnCamBtn').onclick=()=>{if(!CAR_CODE){showNoCrewAlert();return}if(window.openBonusScanner)window.openBonusScanner()};
+  g('bnX').onclick=()=>closeBon();if(g('bnDocsBtn'))g('bnDocsBtn').onclick=openDocsLog;if(g('bnCamBtn'))g('bnCamBtn').onclick=()=>{if(!CAR_CODE){showNoCrewAlert();return}loadOcr().then(()=>{if(window.openBonusScanner)window.openBonusScanner()}).catch(()=>{})};
   g('bnRst').onclick=resetQty;
   g('bnSumB').onclick=openSum;g('bnSmList').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(r)showMonth(r.dataset.m)});g('bnSmX').onclick=()=>closeSum();if(g('bnSmCsv'))g('bnSmCsv').onclick=exportBonusMonthCsv;g('bnSave').onclick=saveMonth;g('bnSm').onclick=e=>{if(e.target===g('bnSm'))closeSum()};
   const l=g('bnList');
@@ -774,6 +789,7 @@
   m.classList.add('open');lock(true);
   try{sessionStorage.setItem('BON_WAS_OPEN','1')}catch(e){}
   if(!noPush){try{history.pushState({bn:1},'')}catch(e){}}
+  loadOcr().catch(()=>{});
   checkPrevMonthWarning();
  }
  function closeBon(src){
@@ -828,6 +844,7 @@
  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 
  window.openBon=openBon;window.closeBon=closeBon;
+ window._bonusUi={num,r3,fm,sumRows,monthName,capName};
 
  const f=document.createElement('button');
  f.className='fab fab-l';f.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg><span>Бонусы</span>';f.onclick=openBon;

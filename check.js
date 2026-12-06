@@ -44,6 +44,8 @@ function getRelatedTests(changed, allTests) {
     "zones.js": ["zones.test.js", "sw-assets.test.js"],
     "geo.js": ["geo.test.js", "sw-assets.test.js"],
     "map.js": ["map-geo.test.js", "sw-assets.test.js"],
+    "auth.js": ["auth-utils.test.js", "sw-assets.test.js"],
+    "bonus.js": ["bonus-ui.test.js", "bonus-engine.test.js", "sw-assets.test.js"],
     "yandex.js": ["admin-modules.test.js"],
     "i18n.js": ["sw-assets.test.js"],
     "auto-translations.json": ["sw-assets.test.js"],

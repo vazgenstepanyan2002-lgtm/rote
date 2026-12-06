@@ -907,5 +907,6 @@ let _blkBound = false, _blkRefs = [];
       let tries = 0; const w = setInterval(() => { if (++tries > 60) clearInterval(w); else if (window.firebase && firebase.apps && firebase.apps.length && window._fbAuthDone){ clearInterval(w); startBinds(); } }, 500);
     }
   }
+  window._authUtils = { normKey, getDevId, dayLabel, avColor, crewBadgeHtml, getMsgCar };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
