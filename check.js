@@ -42,6 +42,8 @@ function getRelatedTests(changed, allTests) {
     "sw.js": ["sw-assets.test.js"],
     "table-viewer.js": ["table-viewer.test.js"],
     "zones.js": ["zones.test.js", "sw-assets.test.js"],
+    "geo.js": ["geo.test.js", "sw-assets.test.js"],
+    "map.js": ["map-geo.test.js", "sw-assets.test.js"],
     "yandex.js": ["admin-modules.test.js"],
     "i18n.js": ["sw-assets.test.js"],
     "auto-translations.json": ["sw-assets.test.js"],
@@ -193,6 +195,42 @@ if (isRootTarget("changelog.json") && fs.existsSync("changelog.json")) {
   } catch (e) {
     fail("changelog.json (3 языка)", e);
   }
+}
+
+// 5.7. Проверка безопасности и правил (секреты и системные диалоги)
+try {
+  let tracked = [];
+  try {
+    tracked = execSync("git ls-files", { stdio: ["ignore", "pipe", "ignore"], encoding: "utf8" })
+      .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  } catch (e) {
+    tracked = fs.readdirSync(".").filter(x => fs.statSync(x).isFile());
+  }
+  const targets = changedSet ? tracked.filter(f => changedSet.has(f)) : tracked;
+  const secretRe = [
+    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+    /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/,
+    /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/
+  ];
+  const dialogRe = /(?:^|[^\w$.])(alert|confirm|prompt)\s*\(/m;
+  const secBad = [];
+  const dlgBad = [];
+  for (const f of targets) {
+    if (f === "check.js" || f.startsWith("tests/") || !fs.existsSync(f)) continue;
+    if (!/\.(js|json|html|css|yml|yaml|md|txt)$/i.test(f)) continue;
+    const src = fs.readFileSync(f, "utf8");
+    if (secretRe.some(re => re.test(src))) secBad.push(f);
+    if (f.endsWith(".js") && !f.includes("/") && !["bump-version.js", "update-context.js", "sw.js"].includes(f)) {
+      if (dialogRe.test(src)) dlgBad.push(f);
+    }
+  }
+  if (secBad.length) fail("Секреты в отслеживаемых файлах", secBad.join(", "));
+  if (dlgBad.length) fail("Запрещённые системные диалоги (alert/confirm/prompt)", dlgBad.join(", "));
+  if (!secBad.length && !dlgBad.length && targets.length) {
+    ok(`Безопасность и правила (${targets.length} файлов без секретов и системных диалогов)`);
+  }
+} catch (e) {
+  fail("Проверка безопасности", e);
 }
 
 // 6. Запуск автотестов (node:test)

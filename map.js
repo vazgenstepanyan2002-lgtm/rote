@@ -1063,4 +1063,5 @@
  const preLoadMap=()=>{if(navigator.onLine!==false)setTimeout(()=>loadMapLibre().catch(()=>{}),3500)};
  if(document.readyState==='complete')preLoadMap();
  else window.addEventListener('load',preLoadMap,{once:true});
+ window._mapGeo={ptSegDistM,distToRouteM,routeLenM,routeDistTo,snapToRoute,fmtDistM,calcBearing,turnInfo};
 })();
