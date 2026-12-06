@@ -10,7 +10,7 @@
 .mapm-b button svg{color:#38bdf8;flex-shrink:0}
 .mapm-b button:active{transform:scale(.95);border-color:#38bdf8!important}
 .mapm-b .mapm-c{width:34px!important;padding:0!important;background:rgba(244,63,94,.14)!important;border-color:rgba(244,63,94,.38)!important;color:#fda4af!important}
-#mapBox{flex:1;min-height:0;background:#090e1a;position:relative;overflow:hidden}
+#mapBox{flex:1;min-height:0;background:#1D2432;position:relative;overflow:hidden}
 .map-sat{position:absolute;top:10px;right:10px;z-index:10;height:36px!important;width:auto!important;margin:0!important;padding:0 12px!important;border-radius:12px!important;background:rgba(13,19,31,.88)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.18)!important;color:#e2e8f0!important;font-size:12.5px!important;font-weight:700!important;display:inline-flex!important;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 18px rgba(0,0,0,.48)!important;transition:.14s}
 .map-sat.on{background:rgba(6,78,59,.9)!important;border-color:rgba(52,211,153,.55)!important;color:#6ee7b7!important}
 .map-sat:active{transform:scale(.95)}
@@ -413,11 +413,63 @@
   });
 
   let routeCoords=ll.slice(),routeDashed=true,styleReady=false,failCount=0,origMeta=[],hasSym=false;
+  const schemeRoadColor=id=>{
+   if(/rail_hatching/.test(id))return'#1D2432';
+   if(/rail/.test(id))return'#2E3749';
+   if(/casing/.test(id)){
+    if(/^tunnel_/.test(id))return'#3B465D';
+    if(/service_track|path_pedestrian/.test(id))return'#3D485E';
+    if(/minor|street/.test(id)||(/link/.test(id)&&!/motorway_link/.test(id)))return'#4B5973';
+    if(/secondary_tertiary/.test(id))return'#51607D';
+    return'#586987';
+   }
+   if(/^tunnel_/.test(id))return'#2A3345';
+   if(/path_pedestrian/.test(id))return'#293244';
+   if(/service_track/.test(id))return'#2F384A';
+   if(/minor|bridge_street/.test(id))return'#343E52';
+   if(/link/.test(id)&&!/motorway_link/.test(id))return'#364156';
+   if(/secondary_tertiary/.test(id))return'#384359';
+   return'#3E4A63';
+  };
+  const applyYandexSchemeBase=()=>{
+   if(_map!==map)return;
+   const setP=(id,prop,val)=>{if(!map.getLayer(id))return;try{map.setPaintProperty(id,prop,val)}catch(e){}};
+   setP('background','background-color','#1D2432');
+   setP('park','fill-color','#1F332D');
+   setP('park','fill-opacity',0.85);
+   setP('park','fill-outline-color','#264037');
+   setP('park_outline','line-color','#264037');
+   setP('landcover_wood','fill-color','#1F332D');
+   setP('landcover_wood','fill-opacity',0.8);
+   setP('landcover_grass','fill-color','#1F332D');
+   setP('landcover_grass','fill-opacity',0.8);
+   setP('landuse_residential','fill-color','#232B3B');
+   setP('landuse_pitch','fill-color','#1F2F2B');
+   setP('landuse_track','fill-color','#1F2F2B');
+   setP('landuse_cemetery','fill-color','#202837');
+   setP('landuse_hospital','fill-color','#202837');
+   setP('landuse_school','fill-color','#202837');
+   setP('landcover_sand','fill-color','#242B38');
+   setP('landcover_ice','fill-color','#263244');
+   setP('aeroway_fill','fill-color','#212938');
+   setP('aeroway_fill','fill-opacity',0.85);
+   setP('aeroway_runway','line-color','#323D52');
+   setP('aeroway_taxiway','line-color','#323D52');
+   setP('water','fill-color','#132238');
+   setP('waterway_river','line-color','#132238');
+   setP('waterway_other','line-color','#132238');
+   setP('waterway_tunnel','line-color','#132238');
+   setP('building','fill-color','#2B3446');
+   setP('building','fill-outline-color','#3A465E');
+   setP('boundary_2','line-color','#475569');
+   setP('boundary_3','line-color','#475569');
+   setP('boundary_disputed','line-color','#475569');
+  };
   const boostMapLabels=sat=>{
    if(_map!==map)return;
-   const tc=sat?'#ffffff':'#1e293b';
-   const hc=sat?'#0f172a':'#ffffff';
-   const hw=sat?1.5:1.6;
+   const tc=sat?'#ffffff':'#E6EDF5';
+   const hc=sat?'#0f172a':'#1D2432';
+   const hw=sat?1.5:1.7;
    const lng=(window.LANG||(function(){try{return localStorage.getItem('LANG')}catch(e){return ''}})()||'ru');
    const nameExpr=lng==='hy'
     ?['coalesce',['get','name:hy'],['get','name:arm'],['get','name'],['get','name:ru'],['get','name_en']]
@@ -426,23 +478,32 @@
     :['coalesce',['get','name:ru'],['get','name'],['get','name:hy'],['get','name_en']];
    origMeta.forEach(l=>{
     if(l.type!=='symbol'||!map.getLayer(l.id)||l.id==='sat-housenum')return;
-    if(/shield|housenum|oneway|one_way|arrow|ref|number/i.test(l.id))return;
+    if(/oneway|one_way|arrow/i.test(l.id)){
+     try{map.setPaintProperty(l.id,'icon-opacity',sat?0.7:0.45)}catch(e){}
+     return;
+    }
+    if(/shield|housenum|ref|number/i.test(l.id))return;
+    const isPoi=/^poi_/.test(l.id);
     try{
      if(map.getLayoutProperty(l.id,'text-field')!==undefined){
       map.setLayoutProperty(l.id,'text-field',nameExpr);
      }
+     if(isPoi){
+      map.setPaintProperty(l.id,'icon-opacity',sat?0.9:0.78);
+     }
      if(map.getPaintProperty(l.id,'text-color')!==undefined){
-      map.setPaintProperty(l.id,'text-color',tc);
-      map.setPaintProperty(l.id,'text-halo-color',hc);
-      map.setPaintProperty(l.id,'text-halo-width',hw);
+      map.setPaintProperty(l.id,'text-color',isPoi?(sat?'#e2e8f0':'#B4C0D4'):tc);
+      map.setPaintProperty(l.id,'text-halo-color',isPoi?(sat?'#0f172a':'#1B222F'):hc);
+      map.setPaintProperty(l.id,'text-halo-width',isPoi?(sat?1.4:1.4):hw);
       map.setPaintProperty(l.id,'text-halo-blur',0.4);
      }
     }catch(e){}
    });
    if(map.getLayer('sat-housenum')){
     try{
-     map.setPaintProperty('sat-housenum','text-color',tc);
-     map.setPaintProperty('sat-housenum','text-halo-color',hc);
+     map.setPaintProperty('sat-housenum','text-color',sat?'#f8fafc':'#98A3B5');
+     map.setPaintProperty('sat-housenum','text-halo-color',sat?'#0f172a':'#1D2432');
+     map.setLayoutProperty('sat-housenum','text-size',sat?11:11.5);
     }catch(e){}
    }
   };
@@ -457,22 +518,26 @@
     if(!map.getLayer(l.id))return;
     let v=l.vis;
     const isRoad=/^(road_|bridge_|tunnel_|highway_)/.test(l.id)&&!/rail|one_way|area_pattern/.test(l.id);
+    const isRail=/rail/.test(l.id)&&!/one_way|area_pattern/.test(l.id);
+    const hideInScheme=/^(natural_earth|landcover_wetland|road_area_pattern|building-3d)$/.test(l.id);
     if(l.type==='symbol'&&/shield|motorway/i.test(l.id)){
      v='none';
     }else if(sat){
      if(l.type==='symbol')v=l.vis;
      else if(l.type==='line'&&(isRoad||/admin|boundary/i.test(l.id)))v=l.vis;
      else v='none';
+    }else if(hideInScheme){
+     v='none';
     }
     try{
      map.setLayoutProperty(l.id,'visibility',v);
-     if(l.type==='line'&&isRoad){
-      if(sat){
+     if(l.type==='line'&&(isRoad||isRail)){
+      if(sat&&isRoad){
        const isCasing=/casing/i.test(l.id);
        const isMinor=/minor|service|path/i.test(l.id);
        map.setPaintProperty(l.id,'line-color',isCasing?'rgba(15,23,42,0.75)':isMinor?'rgba(226,232,240,0.62)':'rgba(254,240,138,0.72)');
-      }else if(l.color!==undefined){
-       map.setPaintProperty(l.id,'line-color',l.color);
+      }else if(!sat){
+       map.setPaintProperty(l.id,'line-color',schemeRoadColor(l.id));
       }
      }
     }catch(e){}
@@ -553,6 +618,7 @@
     map.addLayer({id:'route-head-solid',type:'line',source:'route-head-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'none':'visible'},paint:{'line-color':'#22c55e','line-width':['interpolate',['linear'],['zoom'],12,6.5,16,10,19,16],'line-opacity':1}},routeBeforeId);
    }
    satBtn.style.display=hasSym?'':'none';
+   applyYandexSchemeBase();
    applySat(hasSym?isSat:true);
   };
   map.on('style.load',setupLayers);
