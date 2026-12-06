@@ -183,6 +183,35 @@
   }
   return{lat:bLat,lon:bLon,dist:best,bearing:bBrg,idx:bIdx};
  }
+ function advanceAlongRoute(lat,lon,coords,distM){
+  if(!coords||coords.length<2||!(distM>0))return null;
+  const ky=111132,kx=85000;
+  const limit=Math.min(coords.length-1,8);
+  let best=1e9,bIdx=0,bT=0;
+  for(let i=0;i<limit;i++){
+   const la1=coords[i][1],lo1=coords[i][0],la2=coords[i+1][1],lo2=coords[i+1][0];
+   const px=(lon-lo1)*kx,py=(lat-la1)*ky,dx=(lo2-lo1)*kx,dy=(la2-la1)*ky;
+   const l2=dx*dx+dy*dy;
+   let t=l2>0?(px*dx+py*dy)/l2:0;
+   if(t<0)t=0;else if(t>1)t=1;
+   const d=Math.hypot(px-dx*t,py-dy*t);
+   if(d<best){best=d;bIdx=i;bT=t;}
+  }
+  let rem=distM,idx=bIdx,t=bT;
+  while(idx<coords.length-1){
+   const la1=coords[idx][1],lo1=coords[idx][0],la2=coords[idx+1][1],lo2=coords[idx+1][0];
+   const segLen=Math.hypot((la2-la1)*ky,(lo2-lo1)*kx);
+   if(segLen<0.5){idx++;t=0;continue;}
+   const left=segLen*(1-t);
+   if(rem<=left){
+    const nt=t+(rem/segLen);
+    return{lat:la1+(la2-la1)*nt,lon:lo1+(lo2-lo1)*nt,bearing:segLen>2?calcBearing(la1,lo1,la2,lo2):null,idx:idx};
+   }
+   rem-=left;idx++;t=0;
+  }
+  const last=coords[coords.length-1];
+  return{lat:last[1],lon:last[0],bearing:null,idx:coords.length-2};
+ }
  function renderCameras(map,coords,onDone){
   clearCamMarkers();
   if(!coords||coords.length<2){if(onDone)onDone(0);return}
@@ -778,22 +807,24 @@
    drvEl.innerHTML='<svg viewBox="0 0 36 36"><path d="M18 3L31 30L18 24.5L5 30Z" fill="#fde047" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3L31 30L18 24.5Z" fill="#f59e0b"/><path d="M18 24.5L31 30L18 28L5 30Z" fill="#b45309"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
    box.appendChild(drvEl);
-   const n={on:true,watchId:null,ctrl:null,wl:null,mk:null,drvEl:drvEl,onMapMove:null,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,camBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,lastHeadSyncAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
+   const n={on:true,watchId:null,ctrl:null,wl:null,mk:null,drvEl:drvEl,onMapMove:null,onVis:null,target:target,follow:true,onRoute:false,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,camBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,lastHeadSyncAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
    _nav=n;
    const syncDrvEl=()=>{
     if(_nav!==n||!drvEl)return;
     const nowMs=performance.now();
+    let tr='';
     if(n.follow&&!(n.centeringUntil&&nowMs<n.centeringUntil)){
      const p=navPad(),h=box.clientHeight||window.innerHeight||700,w=box.clientWidth||window.innerWidth||360;
      const sx=w/2,sy=p.top+(h-p.top-p.bottom)/2;
      const rel=n.visBrg-n.camBrg;
-     drvEl.style.transform='translate3d('+sx.toFixed(1)+'px,'+sy.toFixed(1)+'px,0) translate(-50%,-50%) perspective(520px) rotateX(55deg) rotateZ('+rel.toFixed(2)+'deg)';
+     tr='translate3d('+sx.toFixed(1)+'px,'+sy.toFixed(1)+'px,0) translate(-50%,-50%) perspective(520px) rotateX(55deg) rotateZ('+rel.toFixed(2)+'deg)';
     }else{
      const pt=map.project([n.visPos.lon,n.visPos.lat]);
      const rel=n.visBrg-map.getBearing();
      const pit=map.getPitch();
-     drvEl.style.transform='translate3d('+pt.x.toFixed(1)+'px,'+pt.y.toFixed(1)+'px,0) translate(-50%,-50%) perspective(520px) rotateX('+pit.toFixed(1)+'deg) rotateZ('+rel.toFixed(2)+'deg)';
+     tr='translate3d('+pt.x.toFixed(1)+'px,'+pt.y.toFixed(1)+'px,0) translate(-50%,-50%) perspective(520px) rotateX('+pit.toFixed(1)+'deg) rotateZ('+rel.toFixed(2)+'deg)';
     }
+    if(drvEl._lastTr!==tr){drvEl._lastTr=tr;drvEl.style.transform=tr;}
    };
    n.onMapMove=()=>{if(_nav===n&&(!n.follow||(n.centeringUntil&&performance.now()<n.centeringUntil)))syncDrvEl()};
    map.on('move',n.onMapMove);
@@ -817,29 +848,36 @@
     if(document.hidden){n.raf=0;return}
     const dt=Math.min(80,Math.max(4,now-prevT));
     prevT=now;
+    if(n.onRoute&&n.rawSpdMs>=0.8&&n.lastGpsAt>0&&(now-n.lastGpsAt)<2500&&n.coords.length>=2){
+     const adv=advanceAlongRoute(n.tgtPos.lat,n.tgtPos.lon,n.coords,n.rawSpdMs*(dt/1000));
+     if(adv){
+      n.tgtPos.lat=adv.lat;n.tgtPos.lon=adv.lon;
+      if(adv.bearing!=null)n.tgtBrg=adv.bearing;
+     }
+    }
     const aimLat=n.tgtPos.lat,aimLon=n.tgtPos.lon;
     const gapM=Math.hypot((aimLat-n.visPos.lat)*111132,(aimLon-n.visPos.lon)*85000);
-    const tauPos=n.rawSpdMs<2.5?640:340;
+    const tauPos=n.rawSpdMs<2.5?360:220;
     const aPos=gapM>120?1:(1-Math.exp(-dt/tauPos));
     n.visPos.lat+=(aimLat-n.visPos.lat)*aPos;
     n.visPos.lon+=(aimLon-n.visPos.lon)*aPos;
     const dBrg=((n.tgtBrg-n.visBrg+540)%360)-180;
-    const tauBrg=n.rawSpdMs<2.5?460:260;
+    const tauBrg=n.rawSpdMs<2.5?360:220;
     const aBrg=1-Math.exp(-dt/tauBrg);
     n.visBrg=(n.visBrg+dBrg*aBrg+360)%360;
     const dCamBrg=((n.tgtBrg-n.camBrg+540)%360)-180;
-    const tauCamBrg=n.rawSpdMs<2.5?820:640;
+    const tauCamBrg=n.rawSpdMs<2.5?460:320;
     let stepCam=dCamBrg*(1-Math.exp(-dt/tauCamBrg));
-    const maxStepCam=(90*dt)/1000;
+    const maxStepCam=(110*dt)/1000;
     if(Math.abs(stepCam)>maxStepCam)stepCam=Math.sign(stepCam)*maxStepCam;
     n.camBrg=(n.camBrg+stepCam+360)%360;
     const tz=navZoom(n);
     const aZoom=1-Math.exp(-dt/450);
     n.visZoom+=(tz-n.visZoom)*aZoom;
-    const posMoved=lastRenderLon==null||Math.abs(n.visPos.lon-lastRenderLon)>0.0000008||Math.abs(n.visPos.lat-lastRenderLat)>0.0000008;
-    const brgMoved=lastRenderBrg==null||Math.abs(((n.visBrg-lastRenderBrg+540)%360)-180)>0.05;
-    const camBrgMoved=lastRenderCamBrg==null||Math.abs(((n.camBrg-lastRenderCamBrg+540)%360)-180)>0.04;
-    const zoomMoved=lastRenderZoom==null||Math.abs(n.visZoom-lastRenderZoom)>0.002;
+    const posMoved=lastRenderLon==null||Math.abs(n.visPos.lon-lastRenderLon)>0.0000005||Math.abs(n.visPos.lat-lastRenderLat)>0.0000005;
+    const brgMoved=lastRenderBrg==null||Math.abs(((n.visBrg-lastRenderBrg+540)%360)-180)>0.04;
+    const camBrgMoved=lastRenderCamBrg==null||Math.abs(((n.camBrg-lastRenderCamBrg+540)%360)-180)>0.03;
+    const zoomMoved=lastRenderZoom==null||Math.abs(n.visZoom-lastRenderZoom)>0.0015;
     if(n.follow&&!(n.centeringUntil&&now<n.centeringUntil)&&(posMoved||camBrgMoved||zoomMoved)){
      map.jumpTo({center:[n.visPos.lon,n.visPos.lat],zoom:n.visZoom,pitch:58,bearing:n.camBrg,padding:navPad()});
      lastRenderCamBrg=n.camBrg;
@@ -847,12 +885,24 @@
     }
     if(posMoved||brgMoved||camBrgMoved){
      syncDrvEl();
-     if(posMoved&&n.headNext&&styleReady&&now-n.lastHeadSyncAt>=90&&map.getSource('route-head-src')){
-      n.lastHeadSyncAt=now;
-      const vx=n.headNext[0]-n.visPos.lon,vy=n.headNext[1]-n.visPos.lat;
-      const vl=Math.hypot(vx*85000,vy*111132);
-      const back=vl>1?(3/vl):0;
-      map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[n.visPos.lon-vx*back,n.visPos.lat-vy*back],n.headNext]}});
+     if(posMoved&&n.onRoute&&styleReady&&n.coords.length>=2){
+      const visSnap=advanceAlongRoute(n.visPos.lat,n.visPos.lon,n.coords,0.01);
+      const tail=visSnap?n.coords.slice(visSnap.idx+1):[];
+      if(tail.length){
+       n.headNext=tail[0];
+       if(n.lastTailHead!==tail[0]){
+        n.lastTailHead=tail[0];
+        if(map.getSource('route-src')){
+         map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:tail.length>=2?tail:[]}});
+        }
+       }
+       if(map.getSource('route-head-src')){
+        const vx=n.headNext[0]-n.visPos.lon,vy=n.headNext[1]-n.visPos.lat;
+        const vl=Math.hypot(vx*85000,vy*111132);
+        const back=vl>1?(3/vl):0;
+        map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[n.visPos.lon-vx*back,n.visPos.lat-vy*back],n.headNext]}});
+       }
+      }
      }
      lastRenderLon=n.visPos.lon;lastRenderLat=n.visPos.lat;
      lastRenderBrg=n.visBrg;
@@ -910,6 +960,7 @@
       n.hasHeading=true;n.anchorPos={lat:dispLat,lon:dispLon};
      }
     }
+    n.onRoute=!!onRoute;
     n.bearing=brg;
     n.tgtBrg=brg;
     n.rawSpdMs=(effSpd!=null&&effSpd>=0.8)?effSpd:0;
