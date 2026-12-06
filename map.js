@@ -244,6 +244,7 @@
   const nh=g('navHud');if(nh)nh.classList.remove('soon','now');
   if(!silent&&_map){
    try{if(_map.getSource('route-head-src'))_map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[]}})}catch(e){}
+   try{if(_map.getLayer('drv-layer'))_map.setLayoutProperty('drv-layer','visibility','none')}catch(e){}
    _map.easeTo({pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:350});
    if(typeof _resetView==='function')_resetView();
   }
@@ -359,12 +360,7 @@
   const adjZoom=d=>{
    if(!_nav||!_nav.on)return;
    _nav.zoomBias=Math.max(-2.0,Math.min(1.8,((_nav.zoomBias||0)+d)));
-   if(_nav.follow){
-    const cp=_nav.visPos||_nav.lastPos;
-    const cb=_nav.camBrg!=null?_nav.camBrg:(_nav.visBrg!=null?_nav.visBrg:(_nav.bearing||0));
-    const nz=navZoom(_nav);_nav.visZoom=nz;
-    if(cp){_nav.centeringUntil=performance.now()+260;map.easeTo({center:[cp.lon,cp.lat],zoom:nz,pitch:58,bearing:cb,padding:navPad(),duration:240})}
-   }else{
+   if(!_nav.follow){
     map.zoomTo(Math.max(12,Math.min(19.5,map.getZoom()+d)),{duration:220});
    }
   };
@@ -543,6 +539,29 @@
     map.addLayer({id:'route-head-dash',type:'line',source:'route-head-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'visible':'none'},paint:{'line-color':'#4ade80','line-width':['interpolate',['linear'],['zoom'],12,5.5,16,8,19,12],'line-opacity':0.98,'line-dasharray':[2,2]}},routeBeforeId);
     map.addLayer({id:'route-head-solid',type:'line',source:'route-head-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'none':'visible'},paint:{'line-color':'#22c55e','line-width':['interpolate',['linear'],['zoom'],12,6.5,16,10,19,16],'line-opacity':1}},routeBeforeId);
    }
+   if(!map.hasImage('drv-arrow')){
+    try{
+     const cv=document.createElement('canvas');cv.width=96;cv.height=96;
+     const cx=cv.getContext('2d'),sc=96/36;
+     cx.scale(sc,sc);
+     cx.save();
+     cx.shadowColor='rgba(0,0,0,0.75)';cx.shadowBlur=4;cx.shadowOffsetY=2.2;
+     cx.beginPath();cx.moveTo(18,3);cx.lineTo(31,30);cx.lineTo(18,24.5);cx.lineTo(5,30);cx.closePath();
+     cx.fillStyle='#fde047';cx.fill();
+     cx.restore();
+     cx.lineWidth=1.6;cx.lineJoin='round';cx.strokeStyle='#78350f';
+     cx.beginPath();cx.moveTo(18,3);cx.lineTo(31,30);cx.lineTo(18,24.5);cx.lineTo(5,30);cx.closePath();cx.stroke();
+     cx.beginPath();cx.moveTo(18,3);cx.lineTo(31,30);cx.lineTo(18,24.5);cx.closePath();cx.fillStyle='#f59e0b';cx.fill();
+     cx.beginPath();cx.moveTo(18,24.5);cx.lineTo(31,30);cx.lineTo(18,28);cx.lineTo(5,30);cx.closePath();cx.fillStyle='#b45309';cx.fill();
+     map.addImage('drv-arrow',cx.getImageData(0,0,96,96),{pixelRatio:2});
+    }catch(e){}
+   }
+   if(!map.getSource('drv-src')){
+    const initPt=(_nav&&_nav.visPos)?[_nav.visPos.lon,_nav.visPos.lat]:[0,0];
+    const initB=(_nav&&_nav.visBrg!=null)?_nav.visBrg:0;
+    map.addSource('drv-src',{type:'geojson',data:{type:'Feature',geometry:{type:'Point',coordinates:initPt},properties:{bearing:initB}}});
+    map.addLayer({id:'drv-layer',type:'symbol',source:'drv-src',layout:{'icon-image':'drv-arrow','icon-size':1.05,'icon-rotation-alignment':'map','icon-pitch-alignment':'map','icon-rotate':['get','bearing'],'icon-allow-overlap':true,'icon-ignore-placement':true,'visibility':(_nav&&_nav.on)?'visible':'none'}});
+   }
    applySat(hasSym?isSat:true);
   };
   map.on('style.load',setupLayers);
@@ -696,8 +715,7 @@
    info();
    try{if(navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(w=>{if(_nav===n)n.wl=w;else w.release()}).catch(()=>{})}catch(e){}
    if(n.lastPos){
-    n.centeringUntil=performance.now()+420;
-    map.easeTo({center:[n.lastPos.lon,n.lastPos.lat],zoom:navZoom(n),pitch:58,padding:navPad(),duration:400});
+    map.jumpTo({center:[n.lastPos.lon,n.lastPos.lat],zoom:navZoom(n),pitch:58,padding:navPad()});
     buildNavPath(n.lastPos,n);
    }
    let prevT=performance.now(),lastRenderLon=null,lastRenderLat=null,lastRenderBrg=null,lastRenderCamBrg=null,lastRenderZoom=null;
@@ -705,20 +723,9 @@
     if(_nav!==n||_map!==map)return;
     const dt=Math.min(80,Math.max(4,now-prevT));
     prevT=now;
-    let aimLat=n.tgtPos.lat,aimLon=n.tgtPos.lon;
-    const turnFade=Math.max(0,1-Math.abs(((n.tgtBrg-n.camBrg+540)%360)-180)/55);
-    if(n.hasGps&&n.rawSpdMs>=2.0&&n.lastGpsAt&&turnFade>0.05){
-     const sinceGps=Math.max(0,now-n.lastGpsAt);
-     const decay=Math.max(0,1-Math.max(0,sinceGps-900)/600);
-     const leadM=n.rawSpdMs*Math.min(0.42,sinceGps/1000)*decay*turnFade;
-     if(leadM>0.1){
-      const rad=n.tgtBrg*Math.PI/180;
-      aimLat+=(leadM*Math.cos(rad))/111132;
-      aimLon+=(leadM*Math.sin(rad))/85000;
-     }
-    }
+    const aimLat=n.tgtPos.lat,aimLon=n.tgtPos.lon;
     const gapM=Math.hypot((aimLat-n.visPos.lat)*111132,(aimLon-n.visPos.lon)*85000);
-    const tauPos=n.rawSpdMs<2.5?620:240;
+    const tauPos=n.rawSpdMs<2.5?560:300;
     const aPos=gapM>120?1:(1-Math.exp(-dt/tauPos));
     n.visPos.lat+=(aimLat-n.visPos.lat)*aPos;
     n.visPos.lon+=(aimLon-n.visPos.lon)*aPos;
@@ -739,17 +746,25 @@
     const brgMoved=lastRenderBrg==null||Math.abs(((n.visBrg-lastRenderBrg+540)%360)-180)>0.05;
     const camBrgMoved=lastRenderCamBrg==null||Math.abs(((n.camBrg-lastRenderCamBrg+540)%360)-180)>0.04;
     const zoomMoved=lastRenderZoom==null||Math.abs(n.visZoom-lastRenderZoom)>0.002;
+    const glDrv=styleReady&&map.getSource('drv-src')&&map.getLayer('drv-layer');
+    if(glDrv){
+     if(drvEl.style.display!=='none')drvEl.style.display='none';
+     try{if(map.getLayoutProperty('drv-layer','visibility')!=='visible')map.setLayoutProperty('drv-layer','visibility','visible')}catch(e){}
+     if(posMoved||brgMoved){
+      map.getSource('drv-src').setData({type:'Feature',geometry:{type:'Point',coordinates:[n.visPos.lon,n.visPos.lat]},properties:{bearing:n.visBrg}});
+     }
+    }else{
+     if(drvEl.style.display==='none')drvEl.style.display='flex';
+     if(posMoved)drvMk.setLngLat([n.visPos.lon,n.visPos.lat]);
+     if(brgMoved&&drvMk.setRotation)drvMk.setRotation(n.visBrg);
+    }
     if(posMoved){
-     drvMk.setLngLat([n.visPos.lon,n.visPos.lat]);
      if(n.headNext&&styleReady&&map.getSource('route-head-src')){
       map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[n.visPos.lon,n.visPos.lat],n.headNext]}});
      }
      lastRenderLon=n.visPos.lon;lastRenderLat=n.visPos.lat;
     }
-    if(brgMoved){
-     if(drvMk.setRotation)drvMk.setRotation(n.visBrg);
-     lastRenderBrg=n.visBrg;
-    }
+    if(brgMoved)lastRenderBrg=n.visBrg;
     if(n.follow&&!(n.centeringUntil&&now<n.centeringUntil)&&(posMoved||camBrgMoved||zoomMoved)){
      map.jumpTo({center:[n.visPos.lon,n.visPos.lat],zoom:n.visZoom,pitch:58,bearing:n.camBrg,padding:navPad()});
      lastRenderCamBrg=n.camBrg;
@@ -761,7 +776,7 @@
    n.watchId=navigator.geolocation.watchPosition(pos=>{
     if(_nav!==n||_map!==map)return;
     const acc=pos.coords.accuracy;
-    if(acc!=null&&Number.isFinite(acc)&&acc>50&&n.lastPos)return;
+    if(acc!=null&&Number.isFinite(acc)&&acc>(n.hasGps?35:50)&&n.lastPos)return;
     const lat=pos.coords.latitude,lon=pos.coords.longitude;
     const prev=n.lastPos;
     const firstGps=!n.hasGps;
@@ -773,6 +788,7 @@
     const dispLat=onRoute?snap.lat:lat;
     const dispLon=onRoute?snap.lon:lon;
     const stepM=prev?Math.hypot((dispLat-prev.lat)*111132,(dispLon-prev.lon)*85000):999;
+    if(!firstGps&&prev&&!moving&&stepM>18&&(acc==null||acc>15))return;
     const minStep=onRoute?(moving?0.5:((acc!=null&&acc<=30)?1.2:3.5)):((acc!=null&&acc<=25)?2.5:6);
     if(!firstGps&&prev&&!moving&&stepM<minStep){
      if(n.spd!==0||n.rawSpdMs!==0){n.spd=0;n.rawSpdMs=0;info();}
