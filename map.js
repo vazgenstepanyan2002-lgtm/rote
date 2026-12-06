@@ -361,7 +361,7 @@
    _nav.zoomBias=Math.max(-2.0,Math.min(1.8,((_nav.zoomBias||0)+d)));
    if(_nav.follow){
     const cp=_nav.visPos||_nav.lastPos;
-    const cb=_nav.visBrg!=null?_nav.visBrg:(_nav.bearing||0);
+    const cb=_nav.camBrg!=null?_nav.camBrg:(_nav.visBrg!=null?_nav.visBrg:(_nav.bearing||0));
     const nz=navZoom(_nav);_nav.visZoom=nz;
     if(cp){_nav.centeringUntil=performance.now()+260;map.easeTo({center:[cp.lon,cp.lat],zoom:nz,pitch:58,bearing:cb,padding:navPad(),duration:240})}
    }else{
@@ -372,7 +372,7 @@
   zOut.onclick=()=>adjZoom(-0.6);
   zWrap.appendChild(zIn);zWrap.appendChild(zOut);box.appendChild(zWrap);
   const cBtn=document.createElement('button');cBtn.type='button';cBtn.id='navCenter';cBtn.className='nav-center';cBtn.textContent='⌖ Центр';box.appendChild(cBtn);
-  cBtn.onclick=()=>{if(_nav&&_nav.on){_nav.follow=true;cBtn.classList.remove('show');const cp=_nav.visPos||_nav.lastPos;const cb=_nav.visBrg!=null?_nav.visBrg:(_nav.bearing||0);const nz=navZoom(_nav);_nav.visZoom=nz;if(cp){_nav.centeringUntil=performance.now()+360;_map.easeTo({center:[cp.lon,cp.lat],zoom:nz,pitch:58,bearing:cb,padding:navPad(),duration:350})}}};
+  cBtn.onclick=()=>{if(_nav&&_nav.on){_nav.follow=true;cBtn.classList.remove('show');const cp=_nav.visPos||_nav.lastPos;const cb=_nav.camBrg!=null?_nav.camBrg:(_nav.visBrg!=null?_nav.visBrg:(_nav.bearing||0));const nz=navZoom(_nav);_nav.visZoom=nz;if(cp){_nav.centeringUntil=performance.now()+360;_map.easeTo({center:[cp.lon,cp.lat],zoom:nz,pitch:58,bearing:cb,padding:navPad(),duration:350})}}};
   map.on('dragstart',()=>{if(_nav&&_nav.on&&_nav.follow){_nav.follow=false;cBtn.classList.add('show')}});
 
   _fit=()=>{
@@ -668,7 +668,7 @@
      if(!n.hasHeading&&rc.length>=2){
       n.bearing=calcBearing(rc[0][1],rc[0][0],rc[1][1],rc[1][0]);
       n.tgtBrg=n.bearing;
-      if(!n.hasGps)n.visBrg=n.bearing;
+      if(!n.hasGps){n.visBrg=n.bearing;n.camBrg=n.bearing;}
       if(n.mk&&n.mk.setRotation)n.mk.setRotation(n.visBrg);
       if(n.follow&&n.lastPos){n.centeringUntil=performance.now()+360;map.easeTo({center:[n.lastPos.lon,n.lastPos.lat],zoom:navZoom(n),pitch:58,bearing:n.bearing,padding:navPad(),duration:350})}
      }
@@ -687,7 +687,7 @@
    drvEl.innerHTML='<svg viewBox="0 0 36 36"><path d="M18 3L31 30L18 24.5L5 30Z" fill="#fde047" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3L31 30L18 24.5Z" fill="#f59e0b"/><path d="M18 24.5L31 30L18 28L5 30Z" fill="#b45309"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
    const drvMk=new maplibregl.Marker({element:drvEl,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([initPos.lon,initPos.lat]).addTo(map);
-   const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
+   const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,camBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
    _nav=n;
    const mEl=g('mapM');if(mEl)mEl.classList.add('nav');
    hud.classList.remove('soon','now');
@@ -700,16 +700,17 @@
     map.easeTo({center:[n.lastPos.lon,n.lastPos.lat],zoom:navZoom(n),pitch:58,padding:navPad(),duration:400});
     buildNavPath(n.lastPos,n);
    }
-   let prevT=performance.now(),lastRenderLon=null,lastRenderLat=null,lastRenderBrg=null,lastRenderZoom=null;
+   let prevT=performance.now(),lastRenderLon=null,lastRenderLat=null,lastRenderBrg=null,lastRenderCamBrg=null,lastRenderZoom=null;
    const tick=now=>{
     if(_nav!==n||_map!==map)return;
     const dt=Math.min(80,Math.max(4,now-prevT));
     prevT=now;
     let aimLat=n.tgtPos.lat,aimLon=n.tgtPos.lon;
-    if(n.hasGps&&n.rawSpdMs>=2.0&&n.lastGpsAt){
+    const turnFade=Math.max(0,1-Math.abs(((n.tgtBrg-n.camBrg+540)%360)-180)/55);
+    if(n.hasGps&&n.rawSpdMs>=2.0&&n.lastGpsAt&&turnFade>0.05){
      const sinceGps=Math.max(0,now-n.lastGpsAt);
      const decay=Math.max(0,1-Math.max(0,sinceGps-900)/600);
-     const leadM=n.rawSpdMs*Math.min(0.42,sinceGps/1000)*decay;
+     const leadM=n.rawSpdMs*Math.min(0.42,sinceGps/1000)*decay*turnFade;
      if(leadM>0.1){
       const rad=n.tgtBrg*Math.PI/180;
       aimLat+=(leadM*Math.cos(rad))/111132;
@@ -722,14 +723,21 @@
     n.visPos.lat+=(aimLat-n.visPos.lat)*aPos;
     n.visPos.lon+=(aimLon-n.visPos.lon)*aPos;
     const dBrg=((n.tgtBrg-n.visBrg+540)%360)-180;
-    const tauBrg=n.rawSpdMs<2.5?520:230;
+    const tauBrg=n.rawSpdMs<2.5?450:250;
     const aBrg=1-Math.exp(-dt/tauBrg);
     n.visBrg=(n.visBrg+dBrg*aBrg+360)%360;
+    const dCamBrg=((n.tgtBrg-n.camBrg+540)%360)-180;
+    const tauCamBrg=n.rawSpdMs<2.5?820:640;
+    let stepCam=dCamBrg*(1-Math.exp(-dt/tauCamBrg));
+    const maxStepCam=(90*dt)/1000;
+    if(Math.abs(stepCam)>maxStepCam)stepCam=Math.sign(stepCam)*maxStepCam;
+    n.camBrg=(n.camBrg+stepCam+360)%360;
     const tz=navZoom(n);
     const aZoom=1-Math.exp(-dt/450);
     n.visZoom+=(tz-n.visZoom)*aZoom;
     const posMoved=lastRenderLon==null||Math.abs(n.visPos.lon-lastRenderLon)>0.0000008||Math.abs(n.visPos.lat-lastRenderLat)>0.0000008;
     const brgMoved=lastRenderBrg==null||Math.abs(((n.visBrg-lastRenderBrg+540)%360)-180)>0.05;
+    const camBrgMoved=lastRenderCamBrg==null||Math.abs(((n.camBrg-lastRenderCamBrg+540)%360)-180)>0.04;
     const zoomMoved=lastRenderZoom==null||Math.abs(n.visZoom-lastRenderZoom)>0.002;
     if(posMoved){
      drvMk.setLngLat([n.visPos.lon,n.visPos.lat]);
@@ -742,8 +750,9 @@
      if(drvMk.setRotation)drvMk.setRotation(n.visBrg);
      lastRenderBrg=n.visBrg;
     }
-    if(n.follow&&!(n.centeringUntil&&now<n.centeringUntil)&&(posMoved||brgMoved||zoomMoved)){
-     map.jumpTo({center:[n.visPos.lon,n.visPos.lat],zoom:n.visZoom,pitch:58,bearing:n.visBrg,padding:navPad()});
+    if(n.follow&&!(n.centeringUntil&&now<n.centeringUntil)&&(posMoved||camBrgMoved||zoomMoved)){
+     map.jumpTo({center:[n.visPos.lon,n.visPos.lat],zoom:n.visZoom,pitch:58,bearing:n.camBrg,padding:navPad()});
+     lastRenderCamBrg=n.camBrg;
      lastRenderZoom=n.visZoom;
     }
     n.raf=requestAnimationFrame(tick);
@@ -799,7 +808,7 @@
     n.lastGpsAt=nowTs;
     n.lastPos={lat:dispLat,lon:dispLon};
     n.tgtPos={lat:dispLat,lon:dispLon};
-    if(!prev){n.visPos={lat:dispLat,lon:dispLon};n.visBrg=brg;}
+    if(!prev){n.visPos={lat:dispLat,lon:dispLon};n.visBrg=brg;n.camBrg=brg;}
     const tailCoords=onRoute?n.coords.slice(snap.idx+1):null;
     if(onRoute&&tailCoords&&tailCoords.length){
      n.coords=[[dispLon,dispLat]].concat(tailCoords);
