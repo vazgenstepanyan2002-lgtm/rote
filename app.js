@@ -387,8 +387,13 @@ try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'null');if(sv&&sv.curOrd
  }
 
  async function chk(){
+  if(!navigator.onLine||document.hidden)return;
+  let tm=null;
   try{
-   const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
+   const ac=typeof AbortController!=='undefined'?new AbortController():null;
+   if(ac)tm=setTimeout(()=>ac.abort(),5000);
+   const r=await fetch('version.json?t='+Date.now(),ac?{cache:'no-store',signal:ac.signal}:{cache:'no-store'});
+   if(!r.ok)return;
    const v=(await r.json()).v;
    let old=null;try{old=localStorage.getItem(K)}catch(e){}
    if(!old){try{localStorage.setItem(K,v)}catch(e){}return}
@@ -413,7 +418,7 @@ try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'null');if(sv&&sv.curOrd
      _swReloaded = true;
      window.location.reload();
    }
-  }catch(e){}
+  }catch(e){}finally{if(tm)clearTimeout(tm)}
  }
  chk();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});

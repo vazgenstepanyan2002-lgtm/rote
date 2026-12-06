@@ -42,15 +42,26 @@ const ASSETS = [
   'icon-512.png'
 ];
 
+function fetchTimed(req, ms, opts) {
+  if (typeof AbortController === 'undefined') return fetch(req, opts);
+  const ac = new AbortController();
+  const tm = setTimeout(() => ac.abort(), ms);
+  const cfg = opts ? Object.assign({}, opts, { signal: ac.signal }) : { signal: ac.signal };
+  return fetch(req, cfg).finally(() => clearTimeout(tm));
+}
+
 self.addEventListener('install', e => {
   e.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => Promise.all(ASSETS.map(u =>
-        fetch(new Request(u, { cache: 'no-cache' }))
-          .then(res => (res && res.status === 200) ? cache.put(u, res) : null)
-          .catch(() => {})
-      )))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async cache => {
+      for (let i = 0; i < ASSETS.length; i += 6) {
+        const chunk = ASSETS.slice(i, i + 6);
+        await Promise.all(chunk.map(u =>
+          fetchTimed(new Request(u, { cache: 'no-cache' }), 8000)
+            .then(res => (res && res.status === 200) ? cache.put(u, res) : null)
+            .catch(() => {})
+        ));
+      }
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -153,7 +164,7 @@ self.addEventListener('fetch', e => {
       caches.open(CACHE_NAME).then(cache =>
         cache.match(req, { ignoreSearch: true }).then(cached => {
           if (cached) return cached;
-          return fetch(req).then(res => {
+          return fetchTimed(req, 8000).then(res => {
             if (res && res.status === 200) {
               cache.put(req, res.clone()).catch(() => {});
             }
@@ -168,10 +179,8 @@ self.addEventListener('fetch', e => {
   const isHtml = req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html');
   const isFastNet = isHtml || url.pathname.endsWith('cameras.json');
   const fetchWithTimeout = () => {
-    if (!isFastNet || typeof AbortController === 'undefined') return fetch(req);
-    const ac = new AbortController();
-    const tm = setTimeout(() => ac.abort(), 4500);
-    return fetch(req.url, { cache: 'no-cache', signal: ac.signal }).finally(() => clearTimeout(tm));
+    if (!isFastNet) return fetchTimed(req, 8000);
+    return fetchTimed(req.url, 4500, { cache: 'no-cache' });
   };
   e.respondWith(
     fetchWithTimeout().then(res => {

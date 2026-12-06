@@ -460,7 +460,15 @@
   }
  }
  async function loadPub(){
-  try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});S.PUB=(await r.json()).v||''}catch(e){S.PUB=null}
+  if(!navigator.onLine){S.PUB=null;draw();return}
+  let tm=null;
+  try{
+   const ac=typeof AbortController!=='undefined'?new AbortController():null;
+   if(ac)tm=setTimeout(()=>ac.abort(),5000);
+   const r=await fetch('version.json?t='+Date.now(),ac?{cache:'no-store',signal:ac.signal}:{cache:'no-store'});
+   S.PUB=r.ok?((await r.json()).v||''):null;
+  }catch(e){S.PUB=null}
+  finally{if(tm)clearTimeout(tm)}
   draw();
  }
 
@@ -582,14 +590,22 @@
  }
  async function loadChangelog(){
   if(Array.isArray(S.CHANGELOG))return S.CHANGELOG;
-  try{
-   const r=await fetch('changelog.json?t='+Date.now(),{cache:'no-store'});
-   if(r.ok){S.CHANGELOG=await r.json();return S.CHANGELOG}
-  }catch(e){}
-  try{
-   const r2=await fetch('changelog.json');
-   if(r2.ok){S.CHANGELOG=await r2.json();return S.CHANGELOG}
-  }catch(e){}
+  const fetchJson=async(u,opts)=>{
+   let tm=null;
+   try{
+    const ac=typeof AbortController!=='undefined'?new AbortController():null;
+    if(ac)tm=setTimeout(()=>ac.abort(),5000);
+    const r=await fetch(u,ac?Object.assign({},opts,{signal:ac.signal}):opts);
+    return r.ok?await r.json():null;
+   }catch(e){return null}
+   finally{if(tm)clearTimeout(tm)}
+  };
+  if(navigator.onLine){
+   const d=await fetchJson('changelog.json?t='+Date.now(),{cache:'no-store'});
+   if(d){S.CHANGELOG=d;return S.CHANGELOG}
+  }
+  const d2=await fetchJson('changelog.json',{});
+  if(d2){S.CHANGELOG=d2;return S.CHANGELOG}
   return [];
  }
  function findChangelogEntry(list,v){

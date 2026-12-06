@@ -224,7 +224,7 @@
     ref.on('value', snap => { last = snap.val() || {}; render(); });
 
     const beat = () => {
-      if (document.hidden || isBgOffline || !ref) return;
+      if (document.hidden || isBgOffline || !ref || !navigator.onLine) return;
       let u = '', aid = '', ukey = '';
       try { u = localStorage.getItem('USER_NAME') || ''; aid = localStorage.getItem('ADM_UID') || ''; ukey = localStorage.getItem('USER_KEY') || ''; } catch(e){}
       if (!u || !aid) return;
@@ -300,7 +300,7 @@
 
     beat();
     hbTimer = setInterval(beat, HB);
-    renderTimer = setInterval(render, 5000);
+    renderTimer = setInterval(() => { if (!document.hidden) render(); }, 5000);
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
@@ -535,6 +535,7 @@
     watchName();
     syncPushCtx();
     setInterval(() => {
+      if (document.hidden) return;
       watchCar(); watchName(); syncPushCtx();
     }, 3000);
 
@@ -548,7 +549,7 @@
     } else {
       push();
     }
-    setInterval(() => { if (!document.hidden) push(); }, 30000);
+    setInterval(() => { if (!document.hidden && navigator.onLine) push(); }, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden){ push(); tryFU(); } });
     db.ref('config/forceUpdate').on('value', snap => {
       const v = +snap.val() || 0;
@@ -562,7 +563,7 @@
         window.EB_CATALOG.applyTariffs(v);
       }
     }, () => {});
-    setInterval(tryFU, 10000);
+    setInterval(() => { if (!document.hidden) tryFU(); }, 10000);
   }
 
   if (window._fbAuthReady) {
@@ -599,7 +600,7 @@
   }
 
   async function sendGeo(){
-    if (document.hidden || !ls("USER_NAME")) return;
+    if (document.hidden || !navigator.onLine || !ls("USER_NAME")) return;
     const now = Date.now();
     if (now - lastGeo < 25000) return;
     if (!(await canLocate())) return;

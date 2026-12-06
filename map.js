@@ -120,7 +120,13 @@
  let _camsP=null,_camMarkers=[],_nav=null,_startNavFn=null;
  function loadCams(){
   if(_camsP)return _camsP;
-  _camsP=fetch('cameras.json').then(r=>r.ok?r.json():[]).catch(()=>[]).then(a=>Array.isArray(a)?a:[]);
+  const ac=typeof AbortController!=='undefined'?new AbortController():null;
+  const tm=ac?setTimeout(()=>ac.abort(),5000):null;
+  _camsP=fetch('cameras.json',ac?{signal:ac.signal}:undefined)
+   .then(r=>{if(!r.ok)throw 0;return r.json()})
+   .then(a=>Array.isArray(a)?a:[])
+   .catch(()=>{_camsP=null;return []})
+   .finally(()=>{if(tm)clearTimeout(tm)});
   return _camsP;
  }
  function clearCamMarkers(){
