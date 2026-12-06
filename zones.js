@@ -155,15 +155,19 @@
       ? window.EB_API_PROXY()
       : 'https://eurobaza.vazgenstepanyan2002.workers.dev';
     try {
+      const payload = {
+        coordinates: [[fromPt.lon, fromPt.lat], [toPt.lon, toPt.lat]],
+        avoidPolygons: avoidPolys,
+        includeClosures: true,
+        steps: Boolean(withSteps)
+      };
+      if (fromPt && Number.isFinite(fromPt.bearing)) {
+        payload.bearings = [[((Math.round(fromPt.bearing) % 360) + 360) % 360, 45], null];
+      }
       const r = await fetchWithTimeout(base + '/ors/route', 6500, extSignal, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
-        body: JSON.stringify({
-          coordinates: [[fromPt.lon, fromPt.lat], [toPt.lon, toPt.lat]],
-          avoidPolygons: avoidPolys,
-          includeClosures: true,
-          steps: Boolean(withSteps)
-        })
+        body: JSON.stringify(payload)
       });
       if (r.status === 503 || r.status === 429) {
         _orsDisabledUntil = Date.now() + 300000;
@@ -278,9 +282,14 @@
       const orsRoute = await fetchOrsRoute(fromPt, toPt, avoidPolys, extSignal, withSteps);
       if (orsRoute) return orsRoute;
 
-      const fetchOsrm = pts => {
+      const fetchOsrm = (pts, useBrg = true) => {
         const c = pts.map(p => p.lon + ',' + p.lat).join(';');
-        const q = '?overview=full&geometries=geojson&alternatives=true' + (withSteps ? '&steps=true' : '');
+        let q = '?overview=full&geometries=geojson&alternatives=true' + (withSteps ? '&steps=true' : '');
+        const hasBrg = useBrg && pts[0] && Number.isFinite(pts[0].bearing);
+        if (hasBrg) {
+          const b = ((Math.round(pts[0].bearing) % 360) + 360) % 360;
+          q += '&bearings=' + b + ',45' + ';'.repeat(Math.max(1, pts.length - 1));
+        }
         const one = u => fetchWithTimeout(u + c + q, 12000, extSignal).then(r => {
           if (!r.ok) throw new Error('HTTP ' + r.status);
           return r.json();
@@ -292,6 +301,10 @@
           .catch(e => {
             if (extSignal && extSignal.aborted) throw e;
             return one('https://routing.openstreetmap.de/routed-car/route/v1/driving/');
+          })
+          .catch(e => {
+            if ((extSignal && extSignal.aborted) || !hasBrg) throw e;
+            return fetchOsrm(pts, false);
           });
       };
 

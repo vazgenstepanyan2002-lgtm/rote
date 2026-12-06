@@ -1,12 +1,17 @@
 [
   {
-    "v": "20261206133529",
+    "v": "20261206134124",
     "title": {
       "ru": "Плавная 3D-стрелка и смещение камеры в навигаторе",
       "hy": "Սահուն 3D սլաք և տեսախցիկի տեղաշարժ նավիգատորում",
       "en": "Smooth 3D arrow and camera offset in navigator"
     },
     "items": [
+      {
+        "ru": "Умное перестроение маршрута по курсу движения при съезде с линии",
+        "hy": "Երթուղու խելացի վերակառուցում՝ ըստ վարորդի շարժման ուղղության",
+        "en": "Smart route recalculation along driver heading on detour"
+      },
       {
         "ru": "Синхронизация 3D-стрелки и линии маршрута в 60 FPS без рывков",
         "hy": "3D սլաքի և երթուղու գծի սինխրոնիզացիա 60 FPS-ով՝ առանց ցնցումների",
@@ -26,11 +31,6 @@
         "ru": "Единый стиль карты (liberty) у водителей, субадмина и в админке",
         "hy": "Քարտեզի միասնական ոճ (liberty) վարորդների, ենթաադմինի և ադմինի մոտ",
         "en": "Unified map style (liberty) for drivers, sub-admin, and admin panel"
-      },
-      {
-        "ru": "Проверка OpenRouteService в панели диагностики и API",
-        "hy": "OpenRouteService-ի ստուգում ախտորոշման և API վահանակում",
-        "en": "OpenRouteService check in diagnostics and API panel"
       }
     ]
   },

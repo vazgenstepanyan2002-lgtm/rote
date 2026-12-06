@@ -611,15 +611,19 @@
     return await ZoneService.fetchSafeRoute(fromPt,toPt,isDay,signal,true);
    }
    const c=fromPt.lon+','+fromPt.lat+';'+toPt.lon+','+toPt.lat;
-   const q='?overview=full&geometries=geojson&steps=true';
-   const one=u=>{
-    const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
-    const onExt=()=>ctrl&&ctrl.abort();
-    if(signal&&ctrl){if(signal.aborted)ctrl.abort();else signal.addEventListener('abort',onExt,{once:true})}
-    const tid=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
-    return fetch(u+c+q,ctrl?{signal:ctrl.signal}:undefined).finally(()=>{if(tid)clearTimeout(tid);if(signal)signal.removeEventListener('abort',onExt)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const r0=j&&j.routes&&j.routes[0];if(!r0||!r0.geometry)throw 0;return r0});
+   const runOsrm=useBrg=>{
+    const hasBrg=useBrg&&Number.isFinite(fromPt.bearing);
+    const q='?overview=full&geometries=geojson&steps=true'+(hasBrg?'&bearings='+(((Math.round(fromPt.bearing)%360)+360)%360)+',45;':'');
+    const one=u=>{
+     const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+     const onExt=()=>ctrl&&ctrl.abort();
+     if(signal&&ctrl){if(signal.aborted)ctrl.abort();else signal.addEventListener('abort',onExt,{once:true})}
+     const tid=ctrl?setTimeout(()=>ctrl.abort(),12000):null;
+     return fetch(u+c+q,ctrl?{signal:ctrl.signal}:undefined).finally(()=>{if(tid)clearTimeout(tid);if(signal)signal.removeEventListener('abort',onExt)}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{const r0=j&&j.routes&&j.routes[0];if(!r0||!r0.geometry)throw 0;return r0});
+    };
+    return one('https://router.project-osrm.org/route/v1/driving/').catch(e=>{if(signal&&signal.aborted)throw e;return one('https://routing.openstreetmap.de/routed-car/route/v1/driving/')}).catch(e=>{if((signal&&signal.aborted)||!hasBrg)throw e;return runOsrm(false)});
    };
-   return one('https://router.project-osrm.org/route/v1/driving/').catch(e=>{if(signal&&signal.aborted)throw e;return one('https://routing.openstreetmap.de/routed-car/route/v1/driving/')});
+   return runOsrm(true);
   };
   const updHud=()=>{
    if(!_nav||!_nav.on)return;
@@ -812,8 +816,11 @@
      buildNavPath({lat:lat,lon:lon},n);return;
     }
     if(!prev){buildNavPath({lat:dispLat,lon:dispLon},n);return}
-    if(n.coords.length>=2&&!n.rerouting&&Date.now()-n.lastReroute>8000){
-     if(distToRouteM(lat,lon,n.coords)>65)buildNavPath({lat:lat,lon:lon},n);
+    if(n.coords.length>=2&&!n.rerouting&&Date.now()-n.lastReroute>4500){
+     if(distToRouteM(lat,lon,n.coords)>38){
+      const brgOut=(n.hasHeading&&n.rawSpdMs>=1.5)?Math.round(n.bearing):undefined;
+      buildNavPath({lat:lat,lon:lon,bearing:brgOut},n);
+     }
     }
     if(n.steps.length>1&&n.stepIdx+1<n.steps.length){
      const curSt=n.steps[n.stepIdx+1],nxtSt=n.steps[n.stepIdx+2];
