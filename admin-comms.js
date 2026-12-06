@@ -950,6 +950,16 @@
         probe('Яндекс Подсказки', 'Cloudflare Worker', async () => { const r = await fetch(proxyUrl + '/yandex/suggest?q=Masis', { headers: authHdr }); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
         probe('OSRM Основной', 'project-osrm', async () => { const r = await fetch(p4); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
         probe('OSRM Резервный', 'osm.de', async () => { const r = await fetch(p5); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
+        probe('OpenRouteService', 'Cloudflare Worker', async () => {
+          const r = await fetch(proxyUrl + '/ors/route', {
+            method: 'POST',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, authHdr),
+            body: JSON.stringify({ coordinates: [[44.4425, 40.0686], [44.4500, 40.0750]], includeClosures: false, steps: false })
+          });
+          const d = await r.json().catch(() => null);
+          if (r.ok && d && d.ok) return { ok: true, detail: 'Маршрут ОК' };
+          return { ok: false, detail: (d && d.error) ? String(d.error).slice(0, 32) : ('HTTP ' + r.status) };
+        }),
         probe('Gemini OCR', 'Cloudflare Worker', async () => {
           const r = await fetch(proxyUrl + '/ocr-health', { headers: authHdr });
           const d = r.ok ? await r.json().catch(() => null) : null;

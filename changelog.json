@@ -1,12 +1,17 @@
 [
   {
-    "v": "20261206111358",
+    "v": "20261206111623",
     "title": {
       "ru": "Плавная 3D-стрелка и смещение камеры в навигаторе",
       "hy": "Սահուն 3D սլաք և տեսախցիկի տեղաշարժ նավիգատորում",
       "en": "Smooth 3D arrow and camera offset in navigator"
     },
     "items": [
+      {
+        "ru": "Проверка OpenRouteService в панели диагностики и API",
+        "hy": "OpenRouteService-ի ստուգում ախտորոշման և API վահանակում",
+        "en": "OpenRouteService check in diagnostics and API panel"
+      },
       {
         "ru": "Маршрутизация через OpenRouteService с автообъездом ремонтов (OSM) и зон",
         "hy": "Երթուղու կառուցում OpenRouteService-ով՝ վերանորոգումների (OSM) և գոտիների ավտոշրջանցմամբ",
