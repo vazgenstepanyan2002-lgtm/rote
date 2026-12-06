@@ -1,12 +1,17 @@
 [
   {
-    "v": "20261206133109",
+    "v": "20261206133529",
     "title": {
       "ru": "Плавная 3D-стрелка и смещение камеры в навигаторе",
       "hy": "Սահուն 3D սլաք և տեսախցիկի տեղաշարժ նավիգատորում",
       "en": "Smooth 3D arrow and camera offset in navigator"
     },
     "items": [
+      {
+        "ru": "Синхронизация 3D-стрелки и линии маршрута в 60 FPS без рывков",
+        "hy": "3D սլաքի և երթուղու գծի սինխրոնիզացիա 60 FPS-ով՝ առանց ցնցումների",
+        "en": "Smooth 60 FPS sync between 3D arrow and route line"
+      },
       {
         "ru": "Увеличен интерфейс, добавлен автозум и плавный 60 FPS движок навигатора",
         "hy": "Մեծացվել է ինտերֆեյսը, ավելացվել է ավտոզում և սահուն 60 FPS նավիգատոր",
@@ -26,11 +31,6 @@
         "ru": "Проверка OpenRouteService в панели диагностики и API",
         "hy": "OpenRouteService-ի ստուգում ախտորոշման և API վահանակում",
         "en": "OpenRouteService check in diagnostics and API panel"
-      },
-      {
-        "ru": "Маршрутизация через OpenRouteService с автообъездом ремонтов (OSM) и зон",
-        "hy": "Երթուղու կառուցում OpenRouteService-ով՝ վերանորոգումների (OSM) և գոտիների ավտոշրջանցմամբ",
-        "en": "Routing via OpenRouteService with automatic avoidance of roadworks (OSM) and zones"
       }
     ]
   },

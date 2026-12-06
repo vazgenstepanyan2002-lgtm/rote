@@ -243,6 +243,7 @@
   const cb=g('navCenter');if(cb)cb.classList.remove('show');
   const nh=g('navHud');if(nh)nh.classList.remove('soon','now');
   if(!silent&&_map){
+   try{if(_map.getSource('route-head-src'))_map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[]}})}catch(e){}
    _map.easeTo({pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:350});
    if(typeof _resetView==='function')_resetView();
   }
@@ -536,6 +537,12 @@
     map.addLayer({id:'route-dash',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'visible':'none'},paint:{'line-color':'#4ade80','line-width':['interpolate',['linear'],['zoom'],12,5.5,16,8,19,12],'line-opacity':0.98,'line-dasharray':[2,2]}},routeBeforeId);
     map.addLayer({id:'route-solid',type:'line',source:'route-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'none':'visible'},paint:{'line-color':'#22c55e','line-width':['interpolate',['linear'],['zoom'],12,6.5,16,10,19,16],'line-opacity':1}},routeBeforeId);
    }
+   if(!map.getSource('route-head-src')){
+    map.addSource('route-head-src',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:[]}}});
+    map.addLayer({id:'route-head-glow',type:'line',source:'route-head-src',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#065f46','line-width':['interpolate',['linear'],['zoom'],12,11,16,16,19,24],'line-opacity':0.78}},routeBeforeId);
+    map.addLayer({id:'route-head-dash',type:'line',source:'route-head-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'visible':'none'},paint:{'line-color':'#4ade80','line-width':['interpolate',['linear'],['zoom'],12,5.5,16,8,19,12],'line-opacity':0.98,'line-dasharray':[2,2]}},routeBeforeId);
+    map.addLayer({id:'route-head-solid',type:'line',source:'route-head-src',layout:{'line-cap':'round','line-join':'round',visibility:routeDashed?'none':'visible'},paint:{'line-color':'#22c55e','line-width':['interpolate',['linear'],['zoom'],12,6.5,16,10,19,16],'line-opacity':1}},routeBeforeId);
+   }
    applySat(hasSym?isSat:true);
   };
   map.on('style.load',setupLayers);
@@ -556,8 +563,12 @@
    routeCoords=c;routeDashed=!!dashed;
    if(styleReady&&map.getSource('route-src')){
     map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:c}});
+    if(map.getSource('route-head-src'))map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[]}});
+    if(_nav)_nav.lastTailHead=null;
     if(map.getLayer('route-dash'))map.setLayoutProperty('route-dash','visibility',dashed?'visible':'none');
     if(map.getLayer('route-solid'))map.setLayoutProperty('route-solid','visibility',dashed?'none':'visible');
+    if(map.getLayer('route-head-dash'))map.setLayoutProperty('route-head-dash','visibility',dashed?'visible':'none');
+    if(map.getLayer('route-head-solid'))map.setLayoutProperty('route-head-solid','visibility',dashed?'none':'visible');
    }
   };
   let _overviewCoords=ll.slice(),_overviewDashed=true;
@@ -672,7 +683,7 @@
    drvEl.innerHTML='<svg viewBox="0 0 36 36"><path d="M18 3L31 30L18 24.5L5 30Z" fill="#fde047" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3L31 30L18 24.5Z" fill="#f59e0b"/><path d="M18 24.5L31 30L18 28L5 30Z" fill="#b45309"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
    const drvMk=new maplibregl.Marker({element:drvEl,anchor:'center',rotationAlignment:'map',pitchAlignment:'map'}).setLngLat([initPos.lon,initPos.lat]).addTo(map);
-   const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,lastRouteSyncAt:0,centeringUntil:0,zoomBias:0};
+   const n={on:true,watchId:null,ctrl:null,wl:null,mk:drvMk,drvEl:drvEl,target:target,follow:true,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
    _nav=n;
    const mEl=g('mapM');if(mEl)mEl.classList.add('nav');
    hud.classList.remove('soon','now');
@@ -716,6 +727,9 @@
     const zoomMoved=lastRenderZoom==null||Math.abs(n.visZoom-lastRenderZoom)>0.002;
     if(posMoved){
      drvMk.setLngLat([n.visPos.lon,n.visPos.lat]);
+     if(n.headNext&&styleReady&&map.getSource('route-head-src')){
+      map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[n.visPos.lon,n.visPos.lat],n.headNext]}});
+     }
      lastRenderLon=n.visPos.lon;lastRenderLat=n.visPos.lat;
     }
     if(brgMoved){
@@ -775,11 +789,23 @@
     const tailCoords=onRoute?n.coords.slice(snap.idx+1):null;
     if(onRoute&&tailCoords&&tailCoords.length){
      n.coords=[[dispLon,dispLat]].concat(tailCoords);
-     if(nowTs-n.lastRouteSyncAt>=450){
-      n.lastRouteSyncAt=nowTs;
+     n.headNext=tailCoords[0];
+     if(n.lastTailHead!==tailCoords[0]){
+      n.lastTailHead=tailCoords[0];
       if(styleReady&&map.getSource('route-src')){
-       map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:n.coords}});
+       map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:tailCoords.length>=2?tailCoords:[]}});
       }
+     }
+     if(styleReady&&map.getSource('route-head-src')){
+      map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[[n.visPos.lon,n.visPos.lat],n.headNext]}});
+     }
+    }else if(!onRoute&&n.headNext){
+     n.headNext=null;n.lastTailHead=null;
+     if(styleReady&&map.getSource('route-head-src')){
+      map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[]}});
+     }
+     if(styleReady&&map.getSource('route-src')){
+      map.getSource('route-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:n.coords}});
      }
     }
     if(firstGps&&(!prev||Math.hypot((lat-prev.lat)*111132,(lon-prev.lon)*85000)>25)){
