@@ -8,6 +8,8 @@ EuroBaza СубАгенты/
 
 # Локальные файлы (только на телефоне, не пушить на публичный GitHub)
 GEMINI.md
+LESSONS.md
+deploy.sh
 update-context.js
 bump-version.js
 package.json

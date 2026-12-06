@@ -1,13 +1,91 @@
 const fs = require("fs");
+const path = require("path");
 const vm = require("vm");
 const { execSync } = require("child_process");
 
+const CHANGED_ONLY = process.argv.includes("--changed");
 let errors = 0;
 const ok = msg => console.log("\x1b[32m✔\x1b[0m", msg);
+const info = msg => console.log("\x1b[36mℹ\x1b[0m", msg);
 const fail = (msg, err) => { errors++; console.error("\x1b[31m✖\x1b[0m", msg, "\n ", err.message || err); };
 
-// 1. Проверка всех JS-файлов
-for (const f of fs.readdirSync(".").filter(x => x.endsWith(".js") && x !== "check.js")) {
+function getChangedFiles() {
+  try {
+    const cmds = [
+      "git diff --name-only HEAD",
+      "git diff --name-only",
+      "git diff --cached --name-only",
+      "git ls-files --others --exclude-standard"
+    ];
+    const set = new Set();
+    for (const c of cmds) {
+      try {
+        const out = execSync(c, { stdio: ["ignore", "pipe", "ignore"], encoding: "utf8" });
+        for (const line of out.split(/\r?\n/)) {
+          const f = line.trim();
+          if (f && fs.existsSync(f)) set.add(f.replace(/\\/g, "/"));
+        }
+      } catch (e) {}
+    }
+    return [...set].sort();
+  } catch (e) {
+    return null;
+  }
+}
+
+function getRelatedTests(changed, allTests) {
+  const map = {
+    "bonus-engine.js": ["bonus-engine.test.js", "admin-modules.test.js"],
+    "catalog.js": ["catalog.test.js", "ocr-classifier.test.js", "admin-modules.test.js", "sw-assets.test.js"],
+    "ocr.js": ["ocr-classifier.test.js", "admin-modules.test.js"],
+    "push.js": ["push.test.js", "sw-assets.test.js"],
+    "sw.js": ["sw-assets.test.js"],
+    "table-viewer.js": ["table-viewer.test.js"],
+    "zones.js": ["zones.test.js", "sw-assets.test.js"],
+    "yandex.js": ["admin-modules.test.js"],
+    "i18n.js": ["sw-assets.test.js"],
+    "auto-translations.json": ["sw-assets.test.js"],
+    "manifest.json": ["sw-assets.test.js"],
+    "style.css": ["sw-assets.test.js"],
+    "admin.css": ["sw-assets.test.js"],
+    "index.html": ["sw-assets.test.js", "admin-modules.test.js"],
+    "admin.html": ["sw-assets.test.js", "admin-modules.test.js"]
+  };
+  const pick = new Set();
+  for (const f of changed) {
+    if (f.startsWith("tests/") && f.endsWith(".test.js")) {
+      pick.add(path.basename(f));
+      continue;
+    }
+    if (f.includes("/")) continue;
+    if (map[f]) map[f].forEach(t => pick.add(t));
+    if (/^admin-.*\.js$/.test(f)) {
+      pick.add("admin-modules.test.js");
+      pick.add("sw-assets.test.js");
+    } else if (/\.(js|html)$/i.test(f) && !["check.js", "bump-version.js", "update-context.js"].includes(f)) {
+      pick.add("admin-modules.test.js");
+    }
+  }
+  return allTests.filter(t => pick.has(t));
+}
+
+const changedFiles = CHANGED_ONLY ? getChangedFiles() : null;
+if (CHANGED_ONLY) {
+  if (!changedFiles) {
+    info("Не удалось получить список git diff — запускаю полную проверку");
+  } else if (!changedFiles.length) {
+    info("Нет изменённых файлов для проверки (--changed)");
+    process.exit(0);
+  } else {
+    info(`Режим --changed (${changedFiles.length}): ${changedFiles.join(", ")}`);
+  }
+}
+
+const changedSet = changedFiles ? new Set(changedFiles) : null;
+const isRootTarget = f => !changedSet || changedSet.has(f);
+
+// 1. Проверка JS-файлов
+for (const f of fs.readdirSync(".").filter(x => x.endsWith(".js") && x !== "check.js" && isRootTarget(x))) {
   try {
     execSync(`node --check "${f}"`, { stdio: "pipe" });
     ok(`JS: ${f}`);
@@ -16,8 +94,8 @@ for (const f of fs.readdirSync(".").filter(x => x.endsWith(".js") && x !== "chec
   }
 }
 
-// 2. Проверка всех JSON-файлов
-for (const f of fs.readdirSync(".").filter(x => x.endsWith(".json"))) {
+// 2. Проверка JSON-файлов
+for (const f of fs.readdirSync(".").filter(x => x.endsWith(".json") && isRootTarget(x))) {
   try {
     JSON.parse(fs.readFileSync(f, "utf8"));
     ok(`JSON: ${f}`);
@@ -27,7 +105,7 @@ for (const f of fs.readdirSync(".").filter(x => x.endsWith(".json"))) {
 }
 
 // 3. Проверка встроенных <script> и <style> внутри HTML-файлов
-for (const f of fs.readdirSync(".").filter(x => x.endsWith(".html"))) {
+for (const f of fs.readdirSync(".").filter(x => x.endsWith(".html") && isRootTarget(x))) {
   const html = fs.readFileSync(f, "utf8");
   let idx = 0, htmlOk = true;
   for (const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -51,7 +129,7 @@ for (const f of fs.readdirSync(".").filter(x => x.endsWith(".html"))) {
 }
 
 // 4. Проверка баланса скобок во всех CSS-файлах корня
-for (const f of fs.readdirSync(".").filter(x => x.endsWith(".css")).sort()) {
+for (const f of fs.readdirSync(".").filter(x => x.endsWith(".css") && isRootTarget(x)).sort()) {
   const css = fs.readFileSync(f, "utf8");
   const open = (css.match(/\{/g) || []).length;
   const close = (css.match(/\}/g) || []).length;
@@ -60,7 +138,8 @@ for (const f of fs.readdirSync(".").filter(x => x.endsWith(".css")).sort()) {
 }
 
 // 5. Проверка ASSETS в sw.js и синхронности PWA-версии
-if (fs.existsSync("sw.js") && fs.existsSync("version.json")) {
+const checkPwa = !changedSet || ["sw.js", "version.json", "index.html", "admin.html"].some(f => changedSet.has(f));
+if (checkPwa && fs.existsSync("sw.js") && fs.existsSync("version.json")) {
   try {
     const swSrc = fs.readFileSync("sw.js", "utf8");
     const vJson = JSON.parse(fs.readFileSync("version.json", "utf8")).v;
@@ -90,7 +169,7 @@ if (fs.existsSync("sw.js") && fs.existsSync("version.json")) {
 }
 
 // 5.5. Проверка changelog.json (3 языка ru/hy/en и отсутствие сырых коммитов)
-if (fs.existsSync("changelog.json")) {
+if (isRootTarget("changelog.json") && fs.existsSync("changelog.json")) {
   try {
     const cl = JSON.parse(fs.readFileSync("changelog.json", "utf8"));
     if (!Array.isArray(cl) || !cl.length) throw new Error("changelog.json должен быть непустым массивом");
@@ -118,7 +197,8 @@ if (fs.existsSync("changelog.json")) {
 
 // 6. Запуск автотестов (node:test)
 if (fs.existsSync("tests")) {
-  const testFiles = fs.readdirSync("tests").filter(x => x.endsWith(".test.js")).sort();
+  const allTests = fs.readdirSync("tests").filter(x => x.endsWith(".test.js")).sort();
+  const testFiles = changedFiles ? getRelatedTests(changedFiles, allTests) : allTests;
   if (testFiles.length) {
     try {
       const cmd = `node --test ${testFiles.map(f => `"tests/${f}"`).join(" ")}`;
@@ -127,6 +207,8 @@ if (fs.existsSync("tests")) {
     } catch (e) {
       fail("Автотесты (node --test)", (e.stdout ? e.stdout.toString().trim() + "\n" : "") + (e.stderr ? e.stderr.toString().trim() : e.message));
     }
+  } else if (changedFiles) {
+    info("Связанных автотестов не найдено (--changed)");
   }
 }
 
