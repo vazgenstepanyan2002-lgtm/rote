@@ -629,12 +629,14 @@
     });
 
     m.querySelectorAll("#stShift button").forEach(b => b.onclick = () => {
+      if (window.checkUserPerm && !window.checkUserPerm("route_shift")) return;
       if (window.setShift) window.setShift(b.dataset.v);
       else lsSet("SHIFT_MODE", b.dataset.v);
       m.querySelectorAll("#stShift button").forEach(x => x.classList.toggle("on", x === b));
     });
 
     m.querySelectorAll("#stLang button").forEach(b => b.onclick = () => {
+      if (window.checkUserPerm && !window.checkUserPerm("lang")) return;
       if (window.setAppLang) window.setAppLang(b.dataset.v);
       m.querySelectorAll("#stLang button").forEach(x => x.classList.toggle("on", x === b));
     });
