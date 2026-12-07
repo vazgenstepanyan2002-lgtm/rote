@@ -192,7 +192,7 @@ document.addEventListener('click',e=>{
     let hasModal = false;
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
-      if (el.hidden) continue;
+      if (el.hidden || el.id === 'permDenyMdl') continue;
       if (el.classList.contains("open") || el.classList.contains("show")) { hasModal = true; break; }
       const st = getComputedStyle(el);
       if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0.05) {
@@ -230,6 +230,7 @@ document.addEventListener('click',e=>{
   }
   window.showPermDenied = function(){
     try { if (typeof iosHaptic === 'function') iosHaptic(); } catch(e){}
+    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch(e){}
     const lang = (typeof window.getLang === 'function' ? window.getLang() : 'ru') || 'ru';
     const tr = TXT[lang] || TXT.ru;
     let ov = document.getElementById('permDenyMdl');
@@ -237,7 +238,6 @@ document.addEventListener('click',e=>{
     ov = document.createElement('div');
     ov.id = 'permDenyMdl';
     ov.className = 'perm-deny-ov';
-    ov.setAttribute('role', 'dialog');
     ov.setAttribute('aria-modal', 'true');
     ov.innerHTML =
       '<div class="perm-deny-card" data-no-i18n="1">' +
@@ -246,11 +246,13 @@ document.addEventListener('click',e=>{
         '<div class="perm-deny-b">' + tr.body + '</div>' +
         '<button type="button" class="perm-deny-ok">' + tr.ok + '</button>' +
       '</div>';
-    const close = () => {
+    const close = (e) => {
+      if (e) e.stopPropagation();
+      ov.style.pointerEvents = 'none';
       ov.classList.remove('open');
       setTimeout(() => { if (ov.parentNode) ov.remove(); }, 180);
     };
-    ov.onclick = e => { if (e.target === ov) close(); };
+    ov.onclick = e => { if (e.target === ov) close(e); };
     ov.querySelector('.perm-deny-ok').onclick = close;
     document.body.appendChild(ov);
     requestAnimationFrame(() => ov.classList.add('open'));

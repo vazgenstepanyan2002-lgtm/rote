@@ -1164,7 +1164,7 @@ ol#l.col,#clrDoneBtn.col{display:none!important}
 @supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
 
 /* PERM-DENY: красивое уведомление о запрете функции */
-.perm-deny-ov{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity .18s ease}
+.perm-deny-ov{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity .18s ease;cursor:pointer;touch-action:manipulation}
 .perm-deny-ov.open{opacity:1}
 .perm-deny-card{width:100%;max-width:340px;background:linear-gradient(160deg,#1e293b,#0f172a);border:1px solid rgba(248,113,113,.35);border-radius:22px;padding:24px 20px 18px;text-align:center;color:#f8fafc;box-shadow:0 24px 50px rgba(0,0,0,.5);transform:scale(.94) translateY(8px);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
 .perm-deny-ov.open .perm-deny-card{transform:scale(1) translateY(0)}
