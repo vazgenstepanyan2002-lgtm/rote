@@ -8,14 +8,19 @@
     },
     "items": [
       {
-        "ru": "Дизайн-токены, дневная тема, UX-полировка и автотесты",
-        "hy": "Дизайн-токены, дневная тема, UX-полировка и автотесты",
-        "en": "Дизайн-токены, дневная тема, UX-полировка и автотесты"
+        "ru": "Единые дизайн-токены (:root) и обновлённый стиль базовых кнопок и карточек",
+        "hy": "Միասնական դիզայնի տոկեններ (:root) և հիմնական կոճակների ու քարտերի թարմացված ոճ",
+        "en": "Unified design tokens (:root) and refreshed styling for base buttons and cards"
       },
       {
-        "ru": "Релиз v20261206192629",
-        "hy": "Релиз v20261206192629",
-        "en": "Релиз v20261206192629"
+        "ru": "Тема «Ночь / День / Авто» с переключателем в шапке",
+        "hy": "«Գիշեր / Ցերեկ / Ավտո» թեմա՝ վերնագրի փոխարկիչով",
+        "en": "Dark / Light / Auto theme with header toggle"
+      },
+      {
+        "ru": "Ровные цифры (tabular-nums), скелетон загрузки и поддержка prefers-reduced-motion",
+        "hy": "Հավասար թվեր (tabular-nums), բեռնման սկելետոն և prefers-reduced-motion աջակցություն",
+        "en": "Tabular numerals, loading skeleton, and prefers-reduced-motion support"
       }
     ]
   },
