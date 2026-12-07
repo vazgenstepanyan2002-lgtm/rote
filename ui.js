@@ -213,3 +213,80 @@ document.addEventListener('click',e=>{
     syncDockNow();
   }
 })();
+
+// THEME-SWITCH: Ночь / День / Авто
+(function(){
+  const KEY='EB_THEME';
+  const CYCLE=['dark','light','auto'];
+  const ICONS={
+    dark:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>',
+    light:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+    auto:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" opacity=".35"/></svg>'
+  };
+  const LABELS={
+    dark:'Тема: Ночь',
+    light:'Тема: День',
+    auto:'Тема: Авто (день/ночь)'
+  };
+  function getThemePref(){
+    try{
+      const p=localStorage.getItem(KEY);
+      return (p==='light'||p==='dark'||p==='auto')?p:'dark';
+    }catch(e){return 'dark'}
+  }
+  function resolveTheme(pref,now){
+    const p=(pref==='light'||pref==='dark'||pref==='auto')?pref:getThemePref();
+    if(p!=='auto')return p;
+    const h=(now instanceof Date?now:new Date()).getHours();
+    return (h>=7&&h<19)?'light':'dark';
+  }
+  function applyTheme(pref){
+    if(pref==='light'||pref==='dark'||pref==='auto'){
+      try{localStorage.setItem(KEY,pref)}catch(e){}
+    }
+    const cur=getThemePref();
+    const t=resolveTheme(cur);
+    if(document.documentElement&&document.documentElement.dataset){
+      document.documentElement.dataset.theme=t;
+    }
+    const meta=typeof document.querySelector==='function'?document.querySelector('meta[name="theme-color"]'):null;
+    if(meta&&typeof meta.setAttribute==='function')meta.setAttribute('content',t==='light'?'#f1f5f9':'#0f1722');
+    const btn=document.getElementById('themeBtn');
+    if(btn){
+      btn.setAttribute('data-pref',cur);
+      btn.innerHTML=ICONS[cur]||ICONS.dark;
+      const tip=typeof window.tr==='function'?window.tr(LABELS[cur]):LABELS[cur];
+      btn.setAttribute('title',tip);
+      btn.setAttribute('aria-label',tip);
+    }
+    return t;
+  }
+  function cycleTheme(){
+    const cur=getThemePref();
+    const next=CYCLE[(CYCLE.indexOf(cur)+1)%CYCLE.length];
+    applyTheme(next);
+    if(window.toast)window.toast(LABELS[next]);
+    return next;
+  }
+  function mountThemeBtn(){
+    if(document.getElementById('themeBtn'))return;
+    const hdr=typeof document.querySelector==='function'?document.querySelector('h2'):null;
+    if(!hdr)return;
+    const b=document.createElement('button');
+    b.id='themeBtn';
+    b.type='button';
+    b.className='hdr-th';
+    b.onclick=cycleTheme;
+    const lg=document.getElementById('lgBtn');
+    if(lg&&lg.parentNode===hdr&&typeof hdr.insertBefore==='function')hdr.insertBefore(b,lg);
+    else hdr.appendChild(b);
+    applyTheme();
+  }
+  window.getThemePref=getThemePref;
+  window.resolveTheme=resolveTheme;
+  window.applyTheme=applyTheme;
+  window.cycleTheme=cycleTheme;
+  applyTheme();
+  mountThemeBtn();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&getThemePref()==='auto')applyTheme()});
+})();

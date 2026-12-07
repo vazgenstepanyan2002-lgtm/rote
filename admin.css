@@ -1,4 +1,5 @@
 /* EuroBaza Admin Panel Styles */
+:root{--bg:#070b12;--surface:rgba(19,27,41,.9);--border:rgba(255,255,255,.1);--text:#f8fafc;--muted:#94a3b8;--accent:#10b981;--warn:#fc0;--danger:#ef4444;--r-sm:10px;--r-md:14px;--r-lg:20px;--z-dock:100;--z-modal:300;--z-toast:550}
 *{-webkit-tap-highlight-color:transparent;box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 :root{color-scheme:dark}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
@@ -764,4 +765,8 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .ai-dots i:nth-child(2){animation-delay:.2s}
 .ai-dots i:nth-child(3){animation-delay:.4s}
 @keyframes aiPulse{0%,80%,100%{opacity:.25;transform:scale(.8)}40%{opacity:1;transform:scale(1)}}
+.kpi-v,.stat-v,.att-tbl td,.att-tbl th,.bn-val,td,th{font-variant-numeric:tabular-nums}
+.eb-skel{background:linear-gradient(90deg,rgba(255,255,255,.06) 25%,rgba(255,255,255,.14) 50%,rgba(255,255,255,.06) 75%);background-size:200% 100%;border-radius:10px;animation:ebSkel 1.3s ease-in-out infinite}
+@keyframes ebSkel{0%{background-position:200% 0}100%{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
