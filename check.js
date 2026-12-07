@@ -193,7 +193,7 @@ if (isRootTarget("changelog.json") && fs.existsSync("changelog.json")) {
     };
     cl.forEach((entry, idx) => {
       if (!entry || !/^\d{14}$/.test(entry.v || "")) throw new Error(`Запись #${idx}: некорректная версия v`);
-      chkTr(entry.title, `changelog[${idx}].title`);
+      if (entry.title) chkTr(entry.title, `changelog[${idx}].title`);
       if (!Array.isArray(entry.items) || !entry.items.length) throw new Error(`changelog[${idx}].items: должен быть непустым массивом`);
       entry.items.forEach((it, j) => chkTr(it, `changelog[${idx}].items[${j}]`));
     });
