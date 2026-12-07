@@ -168,35 +168,10 @@ test('ui.js: getVerText форматирует 14-значную версию и
   assert.equal(res, 'Версия от 06.12.2026 18:05');
 });
 
-test('ui.js: getThemePref и resolveTheme корректно определяют тему и авто-режим', () => {
-  const u1 = loadUi();
-  assert.equal(u1.win.getThemePref(), 'dark');
-  assert.equal(u1.win.resolveTheme('auto', new Date('2026-12-08T12:00:00')), 'light');
-  assert.equal(u1.win.resolveTheme('auto', new Date('2026-12-08T23:00:00')), 'dark');
-
-  const u2 = loadUi({ storage: { EB_THEME: 'light' } });
-  assert.equal(u2.win.getThemePref(), 'light');
-  assert.equal(u2.win.resolveTheme(), 'light');
-});
-
-test('ui.js: cycleTheme переключает dark -> light -> auto -> dark и обновляет dataset.theme', () => {
-  const { win, store } = loadUi();
-  assert.equal(win.cycleTheme(), 'light');
-  assert.equal(store.EB_THEME, 'light');
-  assert.equal(win.document.documentElement.dataset.theme, 'light');
-
-  assert.equal(win.cycleTheme(), 'auto');
-  assert.equal(store.EB_THEME, 'auto');
-
-  assert.equal(win.cycleTheme(), 'dark');
-  assert.equal(store.EB_THEME, 'dark');
-  assert.equal(win.document.documentElement.dataset.theme, 'dark');
-});
-
 test('CSS: style.css и admin.css содержат токены, tabular-nums, скелетон и reduced-motion', () => {
   const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const ad = fs.readFileSync(path.join(ROOT, 'admin.css'), 'utf8');
-  for (const token of [':root', 'html[data-theme="light"]', 'tabular-nums', '.eb-skel', 'prefers-reduced-motion']) {
+  for (const token of [':root', 'tabular-nums', '.eb-skel', 'prefers-reduced-motion']) {
     assert.ok(st.includes(token), 'style.css missing ' + token);
   }
   for (const token of [':root', 'tabular-nums', '.eb-skel', 'prefers-reduced-motion']) {
