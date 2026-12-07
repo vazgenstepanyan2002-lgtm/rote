@@ -228,34 +228,28 @@ document.addEventListener('click',e=>{
       return (obj && typeof obj === 'object') ? obj : {};
     } catch(e){ return {}; }
   }
+  let _permTm = null;
   window.showPermDenied = function(){
     try { if (typeof iosHaptic === 'function') iosHaptic(); } catch(e){}
-    try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch(e){}
     const lang = (typeof window.getLang === 'function' ? window.getLang() : 'ru') || 'ru';
     const tr = TXT[lang] || TXT.ru;
-    let ov = document.getElementById('permDenyMdl');
-    if (ov) ov.remove();
-    ov = document.createElement('div');
-    ov.id = 'permDenyMdl';
-    ov.className = 'perm-deny-ov';
-    ov.setAttribute('aria-modal', 'true');
-    ov.innerHTML =
-      '<div class="perm-deny-card" data-no-i18n="1">' +
-        '<div class="perm-deny-ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
-        '<div class="perm-deny-t">' + tr.title + '</div>' +
-        '<div class="perm-deny-b">' + tr.body + '</div>' +
-        '<button type="button" class="perm-deny-ok">' + tr.ok + '</button>' +
-      '</div>';
-    const close = (e) => {
-      if (e) e.stopPropagation();
-      ov.style.pointerEvents = 'none';
-      ov.classList.remove('open');
-      setTimeout(() => { if (ov.parentNode) ov.remove(); }, 180);
-    };
-    ov.onclick = e => { if (e.target === ov) close(e); };
-    ov.querySelector('.perm-deny-ok').onclick = close;
-    document.body.appendChild(ov);
-    requestAnimationFrame(() => ov.classList.add('open'));
+    let el = document.getElementById('permDenyMdl');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'permDenyMdl';
+      el.className = 'perm-deny-toast';
+      el.setAttribute('data-no-i18n', '1');
+      document.body.appendChild(el);
+    }
+    el.innerHTML =
+      '<div class="perm-deny-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
+      '<div class="perm-deny-txt"><div class="perm-deny-t">' + tr.title + '</div><div class="perm-deny-b">' + tr.body + '</div></div>';
+    clearTimeout(_permTm);
+    el.classList.remove('open');
+    requestAnimationFrame(() => el.classList.add('open'));
+    _permTm = setTimeout(() => {
+      el.classList.remove('open');
+    }, 2800);
   };
   window.checkUserPerm = function(key){
     if (!key) return true;

@@ -1163,13 +1163,10 @@ ol#l.col,#clrDoneBtn.col{display:none!important}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 @supports (-webkit-touch-callout:none){input:not([type=checkbox]):not([type=radio]),select,textarea{font-size:16px!important}}
 
-/* PERM-DENY: красивое уведомление о запрете функции */
-.perm-deny-ov{position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;transition:opacity .18s ease;cursor:pointer;touch-action:manipulation}
-.perm-deny-ov.open{opacity:1}
-.perm-deny-card{width:100%;max-width:340px;background:linear-gradient(160deg,#1e293b,#0f172a);border:1px solid rgba(248,113,113,.35);border-radius:22px;padding:24px 20px 18px;text-align:center;color:#f8fafc;box-shadow:0 24px 50px rgba(0,0,0,.5);transform:scale(.94) translateY(8px);transition:transform .2s cubic-bezier(.2,.8,.2,1)}
-.perm-deny-ov.open .perm-deny-card{transform:scale(1) translateY(0)}
-.perm-deny-ic{width:56px;height:56px;margin:0 auto 14px;border-radius:18px;background:rgba(239,68,68,.16);border:1px solid rgba(248,113,113,.32);color:#fca5a5;display:flex;align-items:center;justify-content:center}
-.perm-deny-t{font-size:18px;font-weight:700;letter-spacing:-.01em;margin-bottom:8px;color:#fff}
-.perm-deny-b{font-size:14px;line-height:1.45;color:#cbd5e1;margin-bottom:18px}
-.perm-deny-ok{width:100%;padding:12px 16px;border:none;border-radius:14px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 8px 20px rgba(220,38,38,.32)}
-.perm-deny-ok:active{transform:scale(.98)}
+/* PERM-DENY: плавающее уведомление снизу о запрете функции */
+.perm-deny-toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translate(-50%,18px) scale(.96);z-index:10050;width:min(92vw,360px);display:flex;align-items:center;gap:12px;padding:12px 15px;border-radius:16px;background:linear-gradient(155deg,rgba(30,41,59,.97),rgba(15,23,42,.98));border:1px solid rgba(248,113,113,.45);box-shadow:0 16px 38px rgba(0,0,0,.55);color:#f8fafc;opacity:0;pointer-events:none;transition:opacity .22s ease,transform .22s cubic-bezier(.2,.8,.2,1);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.perm-deny-toast.open{opacity:1;transform:translate(-50%,0) scale(1)}
+.perm-deny-ic{width:38px;height:38px;flex-shrink:0;border-radius:12px;background:rgba(239,68,68,.18);border:1px solid rgba(248,113,113,.38);color:#fca5a5;display:flex;align-items:center;justify-content:center}
+.perm-deny-txt{min-width:0;flex:1;text-align:left}
+.perm-deny-t{font-size:14px;font-weight:700;color:#fff;line-height:1.25;margin-bottom:2px}
+.perm-deny-b{font-size:12.5px;line-height:1.35;color:#cbd5e1}

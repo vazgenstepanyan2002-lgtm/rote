@@ -108,13 +108,12 @@ test('openBon показывает уведомление при клике (Eve
   assert.match(src, /function openBon\(noPush\)\{\s*if\(noPush===true\)/);
 });
 
-test('уведомление о запрете не скрывает нижний док-бар и отключает pointerEvents при закрытии', () => {
+test('плавающее уведомление о запрете не скрывает нижний док-бар и не блокирует экран', () => {
   const { ctx, byId } = loadUiWithPerms({ winPerms: { chat: true } });
   assert.equal(ctx.window.checkUserPerm('chat'), false);
   const mdl = byId.get('permDenyMdl');
   assert.ok(mdl);
+  assert.equal(mdl.className, 'perm-deny-toast');
   assert.equal(mdl.getAttribute('role'), null);
   assert.equal(ctx.document.body.classList.contains('dock-hide'), false);
-  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
-  assert.match(uiSrc, /ov\.style\.pointerEvents\s*=\s*['"]none['"]/);
 });
