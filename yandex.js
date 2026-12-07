@@ -178,6 +178,7 @@ async function addPick(it){
  save();
 }
 window.add=async function(){
+ if(window.checkUserPerm&&!checkUserPerm('route_add'))return;
  const s=document.getElementById('s'),ia=document.getElementById('a');
  if(!ia)return;
  const q=ia.value.trim();

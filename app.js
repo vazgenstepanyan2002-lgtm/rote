@@ -3,7 +3,7 @@ const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 let P=(()=>{try{return(window.StorageService?window.StorageService.getJSON('P',[]):JSON.parse(localStorage.getItem('P')||'[]'))||[]}catch(e){return[]}})();
 function save(){if(window.StorageService)window.StorageService.setJSON('P',P);else try{localStorage.setItem('P',JSON.stringify(P))}catch(e){}draw()}
 function syncGoGrp(){const g=$('goGrp');if(g)g.classList.toggle('show',P.length>0||!!($('o')&&$('o').innerHTML.trim()))}
-function clearDone(){P=P.filter(p=>!p.done);save();window.toast&&toast('Выполненные адреса убраны')}
+function clearDone(){if(window.checkUserPerm&&!checkUserPerm('route_clear'))return;P=P.filter(p=>!p.done);save();window.toast&&toast('Выполненные адреса убраны')}
 function toggleP(i){if(!P[i])return;P[i].done=!P[i].done;const p=P[i];if(window.CUR){let ch=false;window.CUR.forEach(it=>{if(String(it.name||'').indexOf('🏁')===0)return;if(it.name===p.name||Math.hypot((it.lat-p.lat)*111000,(it.lon-p.lon)*85000)<35){it.done=!!p.done;ch=true}});if(ch){try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{};sv.curOrder=window.CUR;localStorage.setItem('R_SAVE',JSON.stringify(sv));renderOut(window.CUR,sv.startPt,sv.totT,sv.totD,sv.approx)}catch(e){}}}save()}
 function draw(){
  const actCnt=P.filter(p=>!p.done).length;if($('cnt'))$('cnt').textContent=actCnt;syncGoGrp();
@@ -27,6 +27,7 @@ draw();
 
 let _sr=null,_srTimer=null;
 function voice(){
+ if(window.checkUserPerm&&!checkUserPerm('route_voice'))return;
  const isIOS=/iPhone|iPad|iPod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
  const isPWA=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -100,11 +101,13 @@ function drawSpec(me,dists,durs){
  }).join('');
 }
 async function delSpec(i){
+ if(window.checkUserPerm&&!checkUserPerm('route_pts_add'))return;
  if(!SPEC_PTS[i])return;
  if(!await askC('Удалить точку «'+SPEC_PTS[i].name+'»?','Удалить'))return;
  SPEC_PTS.splice(i,1);saveSpec();window.toast&&toast('Точка удалена');openPts();
 }
 function openAddSpec(){
+ if(window.checkUserPerm&&!checkUserPerm('route_pts_add'))return;
  $('pn').value='';$('pc').value='';$('ptMsg').textContent='';
  $('ptAddMdl').classList.add('open');
 }
@@ -136,6 +139,7 @@ async function fillPos(){
  catch(e){m.textContent='Нет доступа к геолокации. Разрешите её для Chrome'}
 }
 async function openPts(){
+ if(window.checkUserPerm&&!checkUserPerm('route_pts'))return;
  const tok=++_spTok;
  $('ptMdl').classList.add('open');
  drawSpec(null,null,null);
@@ -277,6 +281,7 @@ function segCrossesKentron(a,b){
 }
 function getShift(){try{return localStorage.getItem("SHIFT_MODE")==="night"?"night":"day"}catch(e){return"day"}}
 function setShift(mode){
+ if(window.checkUserPerm&&!checkUserPerm('route_shift'))return;
   const m=mode==="night"?"night":"day";
   try{localStorage.setItem("SHIFT_MODE",m)}catch(e){}
   const dBtn=$("shDay"),nBtn=$("shNight");
@@ -286,6 +291,7 @@ function setShift(mode){
 }
 setShift(getShift());
 async function go(){
+ if(window.checkUserPerm&&!checkUserPerm('route_go'))return;
   if(!P.length)return;
   const isDay=getShift()==="day",back=$("ret").checked;
   let activeP=P.filter(p=>!p.done),allowKentron=false;

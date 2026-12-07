@@ -212,3 +212,54 @@ document.addEventListener('click',e=>{
     syncDockNow();
   }
 })();
+
+// PERMS: проверка запретов функций от администратора
+(function(){
+  const TXT = {
+    ru: { title: 'Доступ ограничен', body: 'Администратор запретил данную функцию для вашего аккаунта.', ok: 'Понятно' },
+    hy: { title: 'Մուտքը սահմանափակված է', body: 'Ադմինիստրատորը արգելել է այս գործառույթը ձեր հաշվի համար։', ok: 'Հասկանալի է' },
+    en: { title: 'Access restricted', body: 'The administrator has disabled this feature for your account.', ok: 'Got it' }
+  };
+  function readPerms(){
+    if (window._userPerms && typeof window._userPerms === 'object') return window._userPerms;
+    try {
+      const raw = window.StorageService ? window.StorageService.get('USER_PERMS', '') : (localStorage.getItem('USER_PERMS') || '');
+      const obj = raw ? JSON.parse(raw) : {};
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch(e){ return {}; }
+  }
+  window.showPermDenied = function(){
+    try { if (typeof iosHaptic === 'function') iosHaptic(); } catch(e){}
+    const lang = (typeof window.getLang === 'function' ? window.getLang() : 'ru') || 'ru';
+    const tr = TXT[lang] || TXT.ru;
+    let ov = document.getElementById('permDenyMdl');
+    if (ov) ov.remove();
+    ov = document.createElement('div');
+    ov.id = 'permDenyMdl';
+    ov.className = 'perm-deny-ov';
+    ov.setAttribute('role', 'dialog');
+    ov.setAttribute('aria-modal', 'true');
+    ov.innerHTML =
+      '<div class="perm-deny-card" data-no-i18n="1">' +
+        '<div class="perm-deny-ic"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>' +
+        '<div class="perm-deny-t">' + tr.title + '</div>' +
+        '<div class="perm-deny-b">' + tr.body + '</div>' +
+        '<button type="button" class="perm-deny-ok">' + tr.ok + '</button>' +
+      '</div>';
+    const close = () => {
+      ov.classList.remove('open');
+      setTimeout(() => { if (ov.parentNode) ov.remove(); }, 180);
+    };
+    ov.onclick = e => { if (e.target === ov) close(); };
+    ov.querySelector('.perm-deny-ok').onclick = close;
+    document.body.appendChild(ov);
+    requestAnimationFrame(() => ov.classList.add('open'));
+  };
+  window.checkUserPerm = function(key){
+    if (!key) return true;
+    const perms = readPerms();
+    if (!perms || !perms[key]) return true;
+    window.showPermDenied();
+    return false;
+  };
+})();

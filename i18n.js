@@ -1376,6 +1376,7 @@
  }
  function setLang(l){
   if(!LANGS[l])return;
+  if(window.checkUserPerm&&!window.checkUserPerm('lang'))return;
   L=l;try{localStorage.setItem('LANG',l)}catch(e){}
   document.documentElement.lang=l;window.LANG_SR=SR[l];
   walk(document.body);lab();updTitle();

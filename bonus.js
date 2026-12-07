@@ -264,6 +264,7 @@
  function onInput(e){
   const t=e.target,c=B[+t.dataset.c],s=c&&c.subs[+t.dataset.s];
   if(!c||!s||!t.classList.contains('bn-q'))return;
+  if(window.checkUserPerm&&!checkUserPerm('bon_edit')){const kk='qty'+(t.dataset.k||'');t.value=num(s[kk]);return}
   if(!CAR_CODE){t.value=0;showNoCrewAlert();return}
   const k=t.dataset.k||'',kk='qty'+k,oldV=num(s[kk]),newV=num(t.value);
   s[kk]=newV;
@@ -278,6 +279,7 @@
   if(!c)return;
   if(a==='inc'||a==='dec'){
    if(!s)return;
+   if(window.checkUserPerm&&!checkUserPerm('bon_edit'))return;
    if(!CAR_CODE){showNoCrewAlert();return}
    const k=b.dataset.k||'',kk='qty'+k,oldV=num(s[kk]);
    const newV=Math.max(0,r3(oldV+(a==='inc'?1:-1)));
@@ -292,6 +294,7 @@
  }
 
  async function resetQty(){
+  if(window.checkUserPerm&&!checkUserPerm('bon_reset'))return;
   if(!CAR_CODE){showNoCrewAlert();return}
   let rs=0,rq=0;B.forEach(c=>c.subs.forEach(s=>{const q1=num(s.qty),q2=num(s.qty2);rs+=q1*num(s.price)+q2*num(s.price2);rq+=q1+q2}));
   const msg=rq>0?(CAR_CODE==='ADMIN'?'Обнулить '+fm(rq)+' шт на сумму '+fm(rs)+' '+CUR+'?':'Обнулить '+fm(rq)+' шт ('+fm(rs)+' '+CUR+') у экипажа '+CAR_CODE+' и очистить журнал накладных?'):'Количества по нулям. Очистить журнал накладных?';
@@ -370,6 +373,7 @@
   else{b.textContent='💾 Сохранить';b.classList.remove('bn-del');b.onclick=saveMonth}
  }
  function deleteMonth(k){
+  if(window.checkUserPerm&&!checkUserPerm('bon_save'))return;
   const d=HIST()[k];if(!d)return;
   askC('Удалить эти итоги? Это действие нельзя отменить.','Удалить','🗑️').then(y=>{
    if(!y)return;
@@ -482,6 +486,7 @@
   setFoot(k);detailView(d.rows,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'long'}));
  }
  async function saveMonth(defaultMK){
+  if(window.checkUserPerm&&!checkUserPerm('bon_save'))return;
   if(!CAR_CODE){showNoCrewAlert();return}
   if(!sumRows().length){tst('Пока ничего не выбрано','err');return}
   const mk=await pickMonth(typeof defaultMK==='string'?defaultMK:'');if(!mk)return;
@@ -500,6 +505,7 @@
   tst('Итоги сохранены');
  }
  function openSum(){
+  if(window.checkUserPerm&&!checkUserPerm('bon_sum'))return;
   histView();
   g('bnSm').classList.add('open');
   try{history.pushState({bs:1},'')}catch(e){}
@@ -525,6 +531,7 @@
   tst('Таблица Excel скачана');
  }
  function exportBonusMonthCsv(){
+  if(window.checkUserPerm&&!checkUserPerm('bon_excel'))return;
   const isCur=!CUR_VIEW||CUR_VIEW.k==='cur';
   const rows=isCur?sumRows():(CUR_VIEW.rows||[]);
   if(!rows.length){tst('Пока ничего не выбрано','err');return}
@@ -592,6 +599,7 @@
   return s?(is2?num(s.price2):num(s.price)):0;
  }
  async function openDocsLog(){
+  if(window.checkUserPerm&&!checkUserPerm('bon_docs'))return;
   if(!CAR_CODE){showNoCrewAlert();return}
   flushQty();
   flushManualLog();
@@ -676,7 +684,7 @@
    +'<div class="bn-btns"><button id="bnSave">💾 Сохранить</button><button id="bnSmCsv" style="background:linear-gradient(135deg,rgba(56,189,248,.24),rgba(14,165,233,.16))!important;color:#7dd3fc!important;border:1px solid rgba(56,189,248,.42)!important">📥 Excel</button></div></div></div></div>';
   document.body.appendChild(m);
   m.onclick=e=>{if(e.target===m)closeBon()};
-  g('bnX').onclick=()=>closeBon();if(g('bnDocsBtn'))g('bnDocsBtn').onclick=openDocsLog;if(g('bnCamBtn'))g('bnCamBtn').onclick=()=>{if(!CAR_CODE){showNoCrewAlert();return}loadOcr().then(()=>{if(window.openBonusScanner)window.openBonusScanner()}).catch(()=>{})};
+  g('bnX').onclick=()=>closeBon();if(g('bnDocsBtn'))g('bnDocsBtn').onclick=openDocsLog;if(g('bnCamBtn'))g('bnCamBtn').onclick=()=>{if(window.checkUserPerm&&!checkUserPerm('ocr_cam'))return;if(!CAR_CODE){showNoCrewAlert();return}loadOcr().then(()=>{if(window.openBonusScanner)window.openBonusScanner()}).catch(()=>{})};
   g('bnRst').onclick=resetQty;
   g('bnSumB').onclick=openSum;g('bnSmList').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(r)showMonth(r.dataset.m)});g('bnSmX').onclick=()=>closeSum();if(g('bnSmCsv'))g('bnSmCsv').onclick=exportBonusMonthCsv;g('bnSave').onclick=saveMonth;g('bnSm').onclick=e=>{if(e.target===g('bnSm'))closeSum()};
   const l=g('bnList');
@@ -779,6 +787,8 @@
  }
 
  function openBon(noPush){
+  if(noPush){try{const raw=window.StorageService?window.StorageService.get('USER_PERMS',''):(localStorage.getItem('USER_PERMS')||'');const pm=raw?JSON.parse(raw):{};if(pm&&pm.bon_open)return}catch(e){}}
+  else if(window.checkUserPerm&&!checkUserPerm('bon_open'))return;
   if (!CAR_CODE) {
    try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
    showNoCrewAlert();

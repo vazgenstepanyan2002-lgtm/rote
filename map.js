@@ -316,6 +316,7 @@
   return el;
  }
  async function openMap(){
+  if(window.checkUserPerm&&!checkUserPerm('route_map'))return;
   const cur=(window.CUR||[]).map((x,idx)=>Object.assign({},x,{_origIdx:idx})).filter(x=>!x.done);
   if(!cur||!cur.length){window.toast&&toast('Сначала постройте маршрут','err');return}
   let sv={};try{sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}

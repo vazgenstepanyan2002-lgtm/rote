@@ -1887,6 +1887,7 @@ async function askGemini(b64){
   }
 
   window.openBonusScanner = () => {
+    if (window.checkUserPerm && !window.checkUserPerm("ocr_cam")) return;
     warmGeminiHost();
     const { cam, gal } = ensureOcrInputs();
     let m = g('ocrSrcMdl'); if (m) m.remove();

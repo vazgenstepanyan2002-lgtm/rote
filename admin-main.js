@@ -536,10 +536,15 @@
    const icKey='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>';
    const icBlk='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m4.9 4.9 14.2 14.2"/></svg>';
    const icOk='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+   const icPerm='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
    const icX='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
    const un=Adm.dmUnread(d.id);
    const dmBtn='<button class="dm-btn" data-act="dm" data-id="'+esc(d.id)+'" aria-label="Личный чат">'+icMsg+(un?'<span class="dm-bdg">'+(un>99?'99+':un)+'</span>':'')+'</button>';
    const editNameBtn=sub?'':'<button class="xb" style="background:rgba(168,85,247,.16);border-color:rgba(192,132,252,.38);color:#d8b4fe;display:inline-flex;align-items:center;justify-content:center" data-act="editname" data-id="'+esc(d.id)+'" aria-label="Изменить имя">'+icEd+'</button>';
+   const parsePermsObj=raw=>{try{const o=typeof raw==='string'?JSON.parse(raw):raw;return(o&&typeof o==='object')?o:{}}catch(e){return{}}};
+   const uPermsObj=parsePermsObj(d.u.perms);
+   const deniedCnt=Object.keys(uPermsObj).filter(k=>uPermsObj[k]).length;
+   const permBtn=sub?'':'<button class="xb" style="'+(deniedCnt?'background:rgba(239,68,68,.2);border-color:rgba(248,113,113,.5);color:#fca5a5':'background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.35);color:#7dd3fc')+';display:inline-flex;align-items:center;justify-content:center;gap:3px" data-act="perms" data-id="'+esc(d.id)+'" aria-label="Права и ограничения">'+icPerm+(deniedCnt?'<span style="font-size:10px;font-weight:800">'+deniedCnt+'</span>':'')+'</button>';
    const pinBtn=(!sub&&acc)?'<button class="xb" style="background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.35);color:#fde047;display:inline-flex;align-items:center;justify-content:center" data-act="pin" data-key="'+esc(acc.key)+'" aria-label="ПИН">'+icKey+'</button>':'';
    const blkBtn=sub?'':(blk
     ?'<button class="xb" style="background:rgba(16,185,129,.18);border-color:rgba(52,211,153,.4);color:#34d399;display:inline-flex;align-items:center;justify-content:center" data-act="block" data-id="'+esc(d.id)+'" data-key="'+esc(acc?acc.key:'')+'" data-blk="1" aria-label="Разблокировать">'+icOk+'</button>'
@@ -552,7 +557,7 @@
     +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">'+row1.join('')+'</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:4px">'+row2.join('')+'</div></div>'
     +'<div class="rv">'+sumVal+'</div>'
-    +dmBtn+editNameBtn+pinBtn+blkBtn+delBtn+'</div>';
+    +dmBtn+editNameBtn+permBtn+pinBtn+blkBtn+delBtn+'</div>';
   }).join('');
   const tail='</div>'+(L.length&&!isSubAdm()?'<div class="mut hint">Нажмите на имя водителя, чтобы задать префикс. Кнопка ✏️ меняет имя профиля.</div>':'');
   if(g('onlSrch')&&document.activeElement===g('onlSrch')&&g('onlRows')){
@@ -756,6 +761,93 @@ function openOnlCrewModal(){
     drawOnline();
   };
   requestAnimationFrame(() => ov.classList.add('show'));
+}
+
+function openPermsModal(uid){
+  if(isSubAdm()||!uid||!S.USERS[uid])return;
+  const d=parseDev(uid,S.USERS[uid]);
+  const curPerms=(()=>{try{const o=typeof d.u.perms==='string'?JSON.parse(d.u.perms):d.u.perms;return Object.assign({},(o&&typeof o==='object')?o:{})}catch(e){return{}}})();
+  const GROUPS=[
+    {title:'Маршруты и навигация',items:[
+      {k:'route_add',n:'Добавление адресов'},
+      {k:'route_voice',n:'Голосовой ввод адреса'},
+      {k:'route_go',n:'Построение маршрута'},
+      {k:'route_clear',n:'Очистка списка / маршрута'},
+      {k:'route_shift',n:'Переключение смены (День/Ночь)'},
+      {k:'route_map',n:'Карта маршрута'},
+      {k:'route_pts',n:'Точки без адреса (просмотр)'},
+      {k:'route_pts_add',n:'Добавление / удаление точек'}
+    ]},
+    {title:'Бонусы и накладные',items:[
+      {k:'bon_open',n:'Открытие раздела «Бонусы»'},
+      {k:'bon_edit',n:'Изменение количества (+ / − / ввод)'},
+      {k:'bon_save',n:'Сохранение / удаление итогов месяца'},
+      {k:'bon_reset',n:'Обнуление количеств'},
+      {k:'bon_sum',n:'Просмотр итогов и сумм'},
+      {k:'bon_excel',n:'Выгрузка таблицы Excel'},
+      {k:'bon_docs',n:'История изменений и накладных'}
+    ]},
+    {title:'Сканер и связь',items:[
+      {k:'ocr_cam',n:'Сканер накладных (OCR)'},
+      {k:'chat',n:'Общий чат'},
+      {k:'dm',n:'Личные сообщения (ЛС)'}
+    ]},
+    {title:'Профиль и настройки',items:[
+      {k:'pin',n:'Смена ПИН-кода'},
+      {k:'lang',n:'Смена языка'}
+    ]}
+  ];
+  const ov=document.createElement('div');ov.className='ov';
+  const renderList=()=>{
+    let h='<div class="perm-hint">Включите переключатель на функции, чтобы <b>запретить</b> её для этого пользователя.</div>';
+    h+='<div class="perm-qacts"><button type="button" class="perm-qbtn deny" id="permAllDeny">🔒 Запретить всё</button><button type="button" class="perm-qbtn allow" id="permAllAllow">🔓 Разрешить всё</button></div>';
+    GROUPS.forEach(gr=>{
+      h+='<div class="perm-grp-t">'+esc(gr.title)+'</div>';
+      gr.items.forEach(it=>{
+        const denied=!!curPerms[it.k];
+        h+='<div class="perm-row'+(denied?' is-denied':'')+'" data-pk="'+it.k+'"><div><div class="perm-row-t">'+esc(it.n)+'</div><div class="perm-row-s">'+(denied?'Запрещено администратором':'Разрешено')+'</div></div><div class="perm-sw"></div></div>';
+      });
+    });
+    return h;
+  };
+  ov.innerHTML='<div class="dlg perm-dlg"><div class="sel-hd"><b>🔒 <span>Права</span>: <span data-no-i18n="1">'+esc(dispName(d))+'</span></b><button type="button" class="sel-x">✕</button></div><div class="perm-body" id="permBody">'+renderList()+'</div><div class="perm-ft"><button type="button" class="perm-cnl" id="permCnl">Отмена</button><button type="button" class="perm-save" id="permSave">Сохранить</button></div></div>';
+  document.body.appendChild(ov);
+  requestAnimationFrame(()=>ov.classList.add('show'));
+  const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
+  ov.querySelector('.sel-x').onclick=close;
+  ov.querySelector('#permCnl').onclick=close;
+  ov.onclick=e=>{if(e.target===ov)close()};
+  const body=ov.querySelector('#permBody');
+  const syncRows=()=>{
+    body.querySelectorAll('.perm-row').forEach(r=>{
+      const k=r.dataset.pk,denied=!!curPerms[k];
+      r.classList.toggle('is-denied',denied);
+      const sb=r.querySelector('.perm-row-s');
+      if(sb)sb.textContent=denied?'Запрещено администратором':'Разрешено';
+    });
+  };
+  body.addEventListener('click',e=>{
+    if(e.target.closest('#permAllDeny')){GROUPS.forEach(g=>g.items.forEach(it=>{curPerms[it.k]=true}));syncRows();return}
+    if(e.target.closest('#permAllAllow')){Object.keys(curPerms).forEach(k=>delete curPerms[k]);syncRows();return}
+    const row=e.target.closest('.perm-row');
+    if(!row)return;
+    const k=row.dataset.pk;
+    if(curPerms[k])delete curPerms[k];else curPerms[k]=true;
+    syncRows();
+  });
+  ov.querySelector('#permSave').onclick=async()=>{
+    const btn=ov.querySelector('#permSave');btn.disabled=true;btn.textContent='Сохранение...';
+    const out={};
+    Object.keys(curPerms).forEach(k=>{if(curPerms[k])out[k]=true});
+    try{
+      await db.ref('users/'+uid+'/perms').set(Object.keys(out).length?JSON.stringify(out):null);
+      toast('Права пользователя обновлены');
+      close();
+    }catch(err){
+      btn.disabled=false;btn.textContent='Сохранить';
+      toast('Ошибка сохранения прав',true);
+    }
+  };
 }
 
 function openCarModal(uid){
@@ -1157,6 +1249,7 @@ function openSelectModal(){
   else if(a==='force')force();
   else if(a==='del'){e.stopPropagation();if(!isSubAdm())del(b.dataset.id)}
   else if(a==='setcar'){e.stopPropagation();openCarModal(b.dataset.id)}
+  else if(a==='perms'){e.stopPropagation();if(!isSubAdm())openPermsModal(b.dataset.id)}
   else if(a==='rename'){if(!isSubAdm())rename(b.dataset.id)}
   else if(a==='editname'){e.stopPropagation();if(!isSubAdm())editUserName(b.dataset.id)}
   else if(a==='dm'){e.stopPropagation();Adm.openAdmDm(b.dataset.id)}

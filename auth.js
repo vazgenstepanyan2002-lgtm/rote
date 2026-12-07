@@ -171,6 +171,11 @@
             if (typeof uData.bonRaw === "string" && uData.bonRaw.length > 2) lsSet("BON", uData.bonRaw);
             if (typeof uData.specPts === "string" && uData.specPts.length > 1) lsSet("SPEC", uData.specPts);
             if (uData.car) lsSet("USER_CAR", String(uData.car).toUpperCase()); else lsDel("USER_CAR");
+            try {
+              const pObj = typeof uData.perms === "string" ? JSON.parse(uData.perms) : uData.perms;
+              if (pObj && typeof pObj === "object") { window._userPerms = pObj; lsSet("USER_PERMS", JSON.stringify(pObj)); }
+              else { window._userPerms = {}; lsDel("USER_PERMS"); }
+            } catch(e) { window._userPerms = {}; lsDel("USER_PERMS"); }
             if (uData.chatSeen) lsSet("CHAT_SEEN", String(uData.chatSeen));
             if (uData.dmSeenAdm) lsSet("DM_SEEN_ADM", String(uData.dmSeenAdm));
             if (uData.dmSeenDlv) lsSet("DM_SEEN_DLV", String(uData.dmSeenDlv));
@@ -321,6 +326,7 @@
     box.innerHTML=h;box.scrollTop=box.scrollHeight;
   }
   function openChat(){
+    if (window.checkUserPerm && !window.checkUserPerm("chat")) return;
     reqNotifyPerm();
     _chatOpen = true; markChatSeen();
     let m = g("chatMdl");
@@ -411,6 +417,7 @@
     box.innerHTML=h;box.scrollTop=box.scrollHeight;
   }
   function openDmChat(targetCh){
+    if (window.checkUserPerm && !window.checkUserPerm("dm")) return;
     reqNotifyPerm();
     if(targetCh === "dlv" || targetCh === "adm") {
       _dmActiveCh = targetCh;
@@ -643,6 +650,7 @@
     const p1 = g("stOldPin"), p2 = g("stNewPin");
     [p1, p2].forEach(el => el.addEventListener("input", () => { el.value = el.value.replace(/\D/g, "").slice(0, 4); }));
     g("stSavePin").onclick = async () => {
+      if (window.checkUserPerm && !window.checkUserPerm("pin")) return;
       const key = ls("USER_KEY"), oldV = p1.value.trim(), newV = p2.value.trim();
       if (!key) return;
       if (!/^\d{4}$/.test(oldV) || !/^\d{4}$/.test(newV)) { window.toast && toast("Введите 4 цифры старого и нового ПИН-кода", "err"); return; }
@@ -715,7 +723,7 @@ function openProfileMenu(){
   g("pmSet").onclick=()=>{close();openUserSettings()};
   g("pmAdm").onclick=()=>{close();location.href="admin.html"};
   if(window.getVerText)window.getVerText(v=>{const ve=g("pmVer");if(!ve)return;ve.innerHTML='<span>'+esc(v)+'</span> <span style="opacity:.65">›</span>';ve.style.cursor='pointer';ve.onclick=()=>{if(window.openChangelogModal)window.openChangelogModal(ls('APP_V')||'')}});
-  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");location.replace(location.pathname)};
+  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");lsDel("USER_PERMS");window._userPerms={};location.replace(location.pathname)};
   updBadges();
 }
 let _blkBound = false, _blkRefs = [];
@@ -740,7 +748,7 @@ let _blkBound = false, _blkRefs = [];
       if (typeof _dmOffs !== "undefined" && _dmOffs.length) { _dmOffs.forEach(fn => { try { fn(); } catch(e){} }); _dmOffs = []; }
       if (typeof _chatOff === "function") { try { _chatOff(); } catch(e){} _chatOff = null; }
       _dmBound = false; _chatBound = false;
-      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR");
+      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR"); lsDel("USER_PERMS"); window._userPerms = {};
       ensureModal();
       const err = g("auErr"), btn = g("auGo");
       if (err) err.textContent = byDev ? "Это устройство заблокировано администратором" : "Ваш профиль заблокирован администратором";
@@ -757,6 +765,16 @@ let _blkBound = false, _blkRefs = [];
       const rU = db.ref("users/" + uid + "/blocked");
       const fU = rU.on("value", s => { if (s.val()) kick(false); }, () => {});
       _blkRefs.push([rU, fU]);
+      const rP = db.ref("users/" + uid + "/perms");
+      const fP = rP.on("value", s => {
+        const raw = s.val();
+        try {
+          const v = typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (v && typeof v === "object") { window._userPerms = v; lsSet("USER_PERMS", JSON.stringify(v)); }
+          else { window._userPerms = {}; lsDel("USER_PERMS"); }
+        } catch(e) { window._userPerms = {}; lsDel("USER_PERMS"); }
+      }, () => {});
+      _blkRefs.push([rP, fP]);
     }
     if (key) {
       const rA = db.ref("accounts/" + key + "/blocked");
