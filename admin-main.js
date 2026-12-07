@@ -797,28 +797,36 @@ function openPermsModal(uid){
       {k:'lang',n:'Смена языка'}
     ]}
   ];
+  const totalPerms=GROUPS.reduce((a,g)=>a+g.items.length,0);
+  const icLock='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+  const icLockSm='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+  const icUnlkSm='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
+  const countDenied=()=>Object.keys(curPerms).filter(k=>curPerms[k]).length;
   const ov=document.createElement('div');ov.className='ov';
   const renderList=()=>{
     let h='<div class="perm-hint">Включите переключатель на функции, чтобы <b>запретить</b> её для этого пользователя.</div>';
-    h+='<div class="perm-qacts"><button type="button" class="perm-qbtn deny" id="permAllDeny">🔒 Запретить всё</button><button type="button" class="perm-qbtn allow" id="permAllAllow">🔓 Разрешить всё</button></div>';
+    h+='<div class="perm-qacts"><button type="button" class="perm-qbtn deny" id="permAllDeny">'+icLockSm+'<span>Запретить всё</span></button><button type="button" class="perm-qbtn allow" id="permAllAllow">'+icUnlkSm+'<span>Разрешить всё</span></button></div>';
     GROUPS.forEach(gr=>{
-      h+='<div class="perm-grp-t">'+esc(gr.title)+'</div>';
+      h+='<div class="perm-grp-t">'+esc(gr.title)+'</div><div class="perm-grp-card">';
       gr.items.forEach(it=>{
         const denied=!!curPerms[it.k];
         h+='<div class="perm-row'+(denied?' is-denied':'')+'" data-pk="'+it.k+'"><div><div class="perm-row-t">'+esc(it.n)+'</div><div class="perm-row-s">'+(denied?'Запрещено администратором':'Разрешено')+'</div></div><div class="perm-sw"></div></div>';
       });
+      h+='</div>';
     });
     return h;
   };
-  ov.innerHTML='<div class="dlg perm-dlg"><div class="sel-hd"><b>🔒 <span>Права</span>: <span data-no-i18n="1">'+esc(dispName(d))+'</span></b><button type="button" class="sel-x">✕</button></div><div class="perm-body" id="permBody">'+renderList()+'</div><div class="perm-ft"><button type="button" class="perm-cnl" id="permCnl">Отмена</button><button type="button" class="perm-save" id="permSave">Сохранить</button></div></div>';
+  ov.innerHTML='<div class="dlg perm-dlg"><div class="perm-hd"><div class="perm-hd-l"><div class="perm-hd-ic">'+icLock+'</div><div style="min-width:0"><div class="perm-hd-t" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="perm-hd-s" id="permHdStat"></div></div></div><button type="button" class="perm-hd-x" aria-label="Закрыть">✕</button></div><div class="perm-body" id="permBody">'+renderList()+'</div><div class="perm-ft"><button type="button" class="perm-cnl" id="permCnl">Отмена</button><button type="button" class="perm-save" id="permSave">Сохранить</button></div></div>';
   document.body.appendChild(ov);
   requestAnimationFrame(()=>ov.classList.add('show'));
   const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
-  ov.querySelector('.sel-x').onclick=close;
+  ov.querySelector('.perm-hd-x').onclick=close;
   ov.querySelector('#permCnl').onclick=close;
   ov.onclick=e=>{if(e.target===ov)close()};
-  const body=ov.querySelector('#permBody');
+  const body=ov.querySelector('#permBody'),statEl=ov.querySelector('#permHdStat');
   const syncRows=()=>{
+    const dc=countDenied();
+    if(statEl)statEl.textContent=dc?('Запрещено функций: '+dc+' из '+totalPerms):'Все функции разрешены';
     body.querySelectorAll('.perm-row').forEach(r=>{
       const k=r.dataset.pk,denied=!!curPerms[k];
       r.classList.toggle('is-denied',denied);
@@ -826,6 +834,7 @@ function openPermsModal(uid){
       if(sb)sb.textContent=denied?'Запрещено администратором':'Разрешено';
     });
   };
+  syncRows();
   body.addEventListener('click',e=>{
     if(e.target.closest('#permAllDeny')){GROUPS.forEach(g=>g.items.forEach(it=>{curPerms[it.k]=true}));syncRows();return}
     if(e.target.closest('#permAllAllow')){Object.keys(curPerms).forEach(k=>delete curPerms[k]);syncRows();return}

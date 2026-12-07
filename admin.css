@@ -775,25 +775,36 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .perm-top-btn{flex-shrink:0;height:26px;min-width:26px;padding:0 7px;border-radius:9px;border:1px solid rgba(56,189,248,.38);background:rgba(56,189,248,.14);color:#7dd3fc;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:11px;font-weight:800;cursor:pointer;line-height:1;transition:.15s}
 .perm-top-btn:active{transform:scale(.94)}
 .perm-top-btn.has-deny{background:rgba(239,68,68,.2);border-color:rgba(248,113,113,.55);color:#fca5a5}
-.perm-dlg{max-width:460px;width:94vw;max-height:86dvh;display:flex;flex-direction:column;padding:0;overflow:hidden}
-.perm-body{flex:1;overflow:auto;padding:12px 14px 20px;-webkit-overflow-scrolling:touch}
-.perm-hint{font-size:12px;color:#94a3b8;margin-bottom:10px;line-height:1.4;text-align:left}
-.perm-qacts{display:flex;gap:8px;margin-bottom:12px}
-.perm-qbtn{flex:1;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e2e8f0;font-size:12px;font-weight:600;cursor:pointer}
+.perm-dlg{max-width:460px;width:94vw;max-height:86dvh;display:flex;flex-direction:column;padding:0!important;overflow:hidden;border-radius:22px!important;background:linear-gradient(170deg,#162033,#0f172a)!important;border:1px solid rgba(255,255,255,.12)!important;box-shadow:0 24px 60px rgba(0,0,0,.65)!important}
+.perm-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px 13px;border-bottom:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.02);flex-shrink:0}
+.perm-hd-l{display:flex;align-items:center;gap:11px;min-width:0;flex:1;text-align:left}
+.perm-hd-ic{width:36px;height:36px;border-radius:11px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(56,189,248,.2),rgba(59,130,246,.12));border:1px solid rgba(56,189,248,.32);color:#7dd3fc}
+.perm-hd-t{font-size:15.5px;font-weight:700;color:#f8fafc;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.perm-hd-s{font-size:12px;color:#94a3b8;margin-top:2px;line-height:1.2}
+.perm-hd-x{width:32px;height:32px;border-radius:50%;flex-shrink:0;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.06);color:#94a3b8;font-size:14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;transition:.15s}
+.perm-hd-x:active{transform:scale(.92);background:rgba(255,255,255,.12)}
+.perm-body{flex:1;overflow:auto;padding:14px 16px 22px;-webkit-overflow-scrolling:touch}
+.perm-hint{font-size:12.5px;color:#94a3b8;margin-bottom:12px;line-height:1.45;text-align:left}
+.perm-qacts{display:flex;gap:8px;margin-bottom:14px}
+.perm-qbtn{flex:1;height:36px;padding:0 12px;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#e2e8f0;font-size:12.5px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:.15s}
+.perm-qbtn:active{transform:scale(.97)}
 .perm-qbtn.deny{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.12);color:#fca5a5}
 .perm-qbtn.allow{border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.12);color:#6ee7b7}
-.perm-grp-t{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin:12px 2px 6px;text-align:left}
-.perm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);margin-bottom:6px;cursor:pointer;text-align:left;transition:background .15s,border-color .15s}
+.perm-grp-t{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#64748b;margin:14px 2px 7px;text-align:left}
+.perm-grp-card{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);border-radius:14px;overflow:hidden}
+.perm-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer;text-align:left;transition:background .15s}
+.perm-row:last-child{border-bottom:none}
 .perm-row>div:first-child{min-width:0;flex:1;text-align:left}
-.perm-row.is-denied{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.4)}
+.perm-row.is-denied{background:rgba(239,68,68,.09)}
 .perm-row-t{font-size:13.5px;font-weight:600;color:#f1f5f9;text-align:left}
-.perm-row-s{font-size:11px;color:#94a3b8;margin-top:2px;text-align:left}
+.perm-row-s{font-size:11.5px;color:#64748b;margin-top:2px;text-align:left}
 .perm-row.is-denied .perm-row-s{color:#fca5a5}
-.perm-sw{position:relative;width:42px;height:24px;border-radius:999px;background:rgba(148,163,184,.22);border:1px solid rgba(148,163,184,.35);flex-shrink:0;transition:background .18s,border-color .18s}
+.perm-sw{position:relative;width:42px;height:24px;border-radius:999px;background:rgba(148,163,184,.2);border:1px solid rgba(148,163,184,.32);flex-shrink:0;transition:background .18s,border-color .18s}
 .perm-sw::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#e2e8f0;transition:transform .18s,background .18s}
 .perm-row.is-denied .perm-sw{background:rgba(239,68,68,.85);border-color:rgba(248,113,113,.9)}
 .perm-row.is-denied .perm-sw::after{transform:translateX(18px);background:#fff}
-.perm-ft{padding:12px 14px;border-top:1px solid rgba(255,255,255,.1);box-shadow:0 -8px 20px rgba(0,0,0,.35);display:flex;gap:8px;background:rgba(15,23,42,.96);flex-shrink:0}
-.perm-ft button{flex:1;padding:11px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer}
+.perm-ft{padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid rgba(255,255,255,.09);box-shadow:0 -10px 24px rgba(0,0,0,.38);display:flex;gap:10px;background:rgba(15,23,42,.98);flex-shrink:0}
+.perm-ft button{flex:1;height:42px;border-radius:12px;border:none;font-size:14px;font-weight:700;cursor:pointer;transition:.15s}
+.perm-ft button:active{transform:scale(.98)}
 .perm-ft .perm-cnl{background:rgba(255,255,255,.08);color:#cbd5e1}
-.perm-ft .perm-save{background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff}
+.perm-ft .perm-save{background:linear-gradient(135deg,#3b82f6,#2563eb);color:#fff;box-shadow:0 6px 18px rgba(37,99,235,.3)}
