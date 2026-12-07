@@ -787,7 +787,7 @@
  }
 
  function openBon(noPush){
-  if(noPush){try{const raw=window.StorageService?window.StorageService.get('USER_PERMS',''):(localStorage.getItem('USER_PERMS')||'');const pm=raw?JSON.parse(raw):{};if(pm&&pm.bon_open)return}catch(e){}}
+  if(noPush===true){try{const raw=window.StorageService?window.StorageService.get('USER_PERMS',''):(localStorage.getItem('USER_PERMS')||'');const pm=raw?JSON.parse(raw):{};if(pm&&pm.bon_open)return}catch(e){}}
   else if(window.checkUserPerm&&!checkUserPerm('bon_open'))return;
   if (!CAR_CODE) {
    try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}

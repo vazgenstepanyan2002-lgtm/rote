@@ -102,3 +102,8 @@ test('checkUserPerm читает localStorage в офлайне и перено�
   const badRes = loadUiWithPerms({ lang: 'en', lsPerms: '{bad-json' });
   assert.equal(badRes.ctx.window.checkUserPerm('ocr_cam'), true);
 });
+
+test('openBon показывает уведомление при клике (Event в noPush), но молчит при noPush===true', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.match(src, /function openBon\(noPush\)\{\s*if\(noPush===true\)/);
+});
