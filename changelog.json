@@ -1,26 +1,16 @@
 [
   {
-    "v": "20261208010612",
+    "v": "20261208011440",
     "title": {
-      "ru": "Дизайн-токены, дневная тема, UX-полировка и автотесты",
-      "hy": "Դիզայնի տոկեններ, ցերեկային թեմա, UX բարելավում և ավտոթեստեր",
-      "en": "Design tokens, light theme, UX polish and tests"
+      "ru": "Тёмная тема по умолчанию и полировка стилей",
+      "hy": "Մուգ թեմա լռելյայն և ոճերի բարելավում",
+      "en": "Default dark theme and style polish"
     },
     "items": [
       {
-        "ru": "Единые дизайн-токены (:root) и обновлённый стиль базовых кнопок и карточек",
-        "hy": "Միասնական դիզայնի տոկեններ (:root) և հիմնական կոճակների ու քարտերի թարմացված ոճ",
-        "en": "Unified design tokens (:root) and refreshed styling for base buttons and cards"
-      },
-      {
-        "ru": "Тема «Ночь / День / Авто» с переключателем в шапке",
-        "hy": "«Գիշեր / Ցերեկ / Ավտո» թեմա՝ վերնագրի փոխարկիչով",
-        "en": "Dark / Light / Auto theme with header toggle"
-      },
-      {
-        "ru": "Ровные цифры (tabular-nums), скелетон загрузки и поддержка prefers-reduced-motion",
-        "hy": "Հավասար թվեր (tabular-nums), բեռնման սկելետոն և prefers-reduced-motion աջակցություն",
-        "en": "Tabular numerals, loading skeleton, and prefers-reduced-motion support"
+        "ru": "Удалено переключение светлой темы — интерфейс всегда остаётся тёмным",
+        "hy": "Հեռացվել է բաց թեմայի փոխարկումը՝ միջերեսը միշտ մուգ է",
+        "en": "Removed light theme toggle — interface stays dark"
       }
     ]
   },
