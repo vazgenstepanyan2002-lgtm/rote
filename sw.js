@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261208021757';
+const CACHE_NAME = 'eurobaza-v20261210125940';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const MAP_CORE_CACHE = 'eurobaza-map-core-v1';
 const MAP_TILES_CACHE = 'eurobaza-map-tiles-v1';
