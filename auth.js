@@ -205,9 +205,18 @@
         resetBtn();
       }
     }
-    setTimeout(() => nm.focus(), 100);
+    setTimeout(() => { if (nm.value.trim()) pn.focus(); else nm.focus(); }, 100);
     return m;
   }
+  function openAuth(){
+    const savedName = ls("USER_NAME");
+    const m = ensureModal();
+    const nm = g("auName"), pn = g("auPin");
+    if (savedName && nm && !nm.value) nm.value = savedName;
+    if (nm && nm.value.trim() && pn) setTimeout(() => pn.focus(), 110);
+    return m;
+  }
+  window.openAuth = openAuth;
 
   let _chatList = [], _chatOpen = false, _chatBound = false, _chatOff = null, _dmOffs = [], _msgAudioCtx = null;
   function playMsgTone(){
@@ -921,7 +930,14 @@ let _blkBound = false, _blkRefs = [];
       }
     });
     window.addEventListener("pageshow", () => { if (!ls("USER_NAME")) lockBack(); });
-    const startBinds = () => { if (ls("USER_NAME") && ls("ADM_UID")) { bindChat(); bindDm(); } bindBlockWatch(); };
+    const startBinds = () => {
+      if (ls("USER_NAME") && (!ls("ADM_UID") || window._fbSessionMissing) && !window._sessReauthShown && !g("authMdl")) {
+        window._sessReauthShown = true;
+        openAuth();
+      }
+      if (ls("USER_NAME") && ls("ADM_UID")) { bindChat(); bindDm(); }
+      bindBlockWatch();
+    };
     if (window._fbAuthReady) {
       window._fbAuthReady.then(() => { if (window.firebase && firebase.apps && firebase.apps.length) startBinds(); });
     } else {
