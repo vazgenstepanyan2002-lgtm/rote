@@ -148,9 +148,16 @@
     return ring;
   }
 
+  function makeAbortError() {
+    const err = new Error('Aborted');
+    err.name = 'AbortError';
+    return err;
+  }
+
   async function getFbIdToken(forceRefresh) {
     try {
       if (typeof window === 'undefined') return '';
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return '';
       if (!window._fbAuthDone && window._fbAuthReady) {
         await Promise.race([window._fbAuthReady, new Promise(r => setTimeout(r, 3500))]);
       }
@@ -161,6 +168,8 @@
   }
 
   async function fetchOrsRoute(fromPt, toPt, avoidPolys, extSignal, withSteps) {
+    if (extSignal && extSignal.aborted) throw makeAbortError();
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
     if (Date.now() < _orsDisabledUntil) return null;
     let tok = await getFbIdToken(false);
     if (!tok) return null;
@@ -267,11 +276,12 @@
       for (let i = 0; i < coords.length - 1; i++) {
         const p1 = coords[i], p2 = coords[i + 1];
         if (!p1 || !p2) continue;
-        // Пропускаем первую и последнюю точки как конечные адреса, проверяем тело сегмента и внутренние узлы
+        // Пропускаем первую и последнюю точки как конечные адреса, проверяем тело сегмента, середину отрезка и внутренние узлы
         const a = { lat: p1[1], lon: p1[0] }, b = { lat: p2[1], lon: p2[0] };
         const aIn = i > 0 && this.inKentron(a.lat, a.lon);
         const bIn = i + 1 < coords.length - 1 && this.inKentron(b.lat, b.lon);
-        if (aIn || bIn) {
+        const midIn = this.inKentron((a.lat + b.lat) / 2, (a.lon + b.lon) / 2);
+        if (aIn || bIn || midIn) {
           hits++;
           continue;
         }
@@ -293,6 +303,7 @@
 
     // Построение автомобильного маршрута с объездом запретных зон и ремонтов дорог (ORS -> OSRM фолбэк)
     async fetchSafeRoute(fromPt, toPt, avoidZone = true, extSignal, withSteps = false) {
+      if (extSignal && extSignal.aborted) throw makeAbortError();
       const avoidPolys = [];
       if (avoidZone && !this.inKentron(toPt.lat, toPt.lon)) {
         const kRing = KENTRON_POLY.map(p => [p[1], p[0]]);
@@ -346,6 +357,7 @@
         [fromPt, { lat: 40.1680, lon: 44.5400 }, { lat: 40.1945, lon: 44.5350 }, toPt]
       ];
       const extra = await Promise.allSettled(bypasses.map(pts => fetchOsrm(pts)));
+      if (extSignal && extSignal.aborted) throw makeAbortError();
       extra.forEach(res => {
         if (res.status !== 'fulfilled' || !res.value) return;
         res.value.forEach(r => {

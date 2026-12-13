@@ -9,11 +9,11 @@
     isValidCrewCode, syncCrewsFromLabels, getCrewsConfigList, saveCrewsConfig,
     getCrewDefOff, getCrewOff, getCrewOffLbl, getCarsList,
     SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
-    OCR_CAT_NAMES, SUB_EMAIL, isSubAdm, admRawName, admTag,
+    OCR_CAT_NAMES, ADM_EMAIL, SUB_EMAIL, isSubAdm, admRawName, admTag,
     admVib, toast, showErr, denied,
     parseDev, accByUid, profName, dispName, dispHtml, srvNow, isLive, devs, aggMonths,
     downloadCsv, exportCrewMonthCsv, exportCarDetailCsv, copyReport, detail,
-    openDialog, ask, askInput
+    openDialog, closeDialog, ask, askInput
   } = Adm;
  let offs=[],tick=null;
  let _attMonthOff=null,_attMonthYm='';
@@ -140,14 +140,17 @@
   };
  }
  async function ensureCarsDocsLoaded(codes){
+  const tok=S._sessTok;
   const list=(Array.isArray(codes)&&codes.length)?codes:getCarsList();
   const need=list.filter(code=>code&&!_carDocsOffs[code]);
   if(!need.length)return;
   await Promise.all(need.map(code=>db.ref('cars/'+code+'/docs').once('value').then(s=>{
+   if(tok!==S._sessTok)return;
    ensureCarBucket(code).docs=s.val()||{};
-  }).catch(e=>denied(e,'cars/'+code+'/docs'))));
+  }).catch(e=>{if(tok===S._sessTok)denied(e,'cars/'+code+'/docs')})));
  }
  async function ensureCarsHistLoaded(codes,opts){
+  const tok=S._sessTok;
   const force=!!(opts&&opts.force);
   const ttl=(opts&&opts.ttl)||60000;
   const list=(Array.isArray(codes)&&codes.length)?codes:getCarsList();
@@ -164,11 +167,12 @@
   const tasks=need.map(code=>{
    if(_carHistInFlight[code])return _carHistInFlight[code];
    const p=db.ref('cars/'+code+'/hist').once('value').then(s=>{
+    if(tok!==S._sessTok)return;
     ensureCarBucket(code).hist=s.val()||{};
     if(!S._carsHistAt)S._carsHistAt={};
     S._carsHistAt[code]=Date.now();
-   }).catch(e=>denied(e,'cars/'+code+'/hist')).finally(()=>{
-    delete _carHistInFlight[code];
+   }).catch(e=>{if(tok===S._sessTok)denied(e,'cars/'+code+'/hist')}).finally(()=>{
+    if(_carHistInFlight[code]===p)delete _carHistInFlight[code];
    });
    _carHistInFlight[code]=p;
    return p;
@@ -176,7 +180,7 @@
   try{
    await Promise.all(tasks);
   }finally{
-   if(!Object.keys(_carHistInFlight).length){
+   if(tok===S._sessTok&&!Object.keys(_carHistInFlight).length){
     S._carsHistLoading=false;
     if(S.TAB==='totals'||S.TAB==='crews'){scheduleDraw(60);refreshCrewsMgr()}
    }
@@ -251,6 +255,7 @@
   }
  }
  function stop(){
+  S._sessTok=(S._sessTok||0)+1;
   offs.forEach(f=>{try{f()}catch(e){}});offs=[];
   if(_attMonthOff){try{_attMonthOff()}catch(e){}_attMonthOff=null;_attMonthYm=''}
   Object.keys(_carQtyOffs).forEach(k=>{try{_carQtyOffs[k]()}catch(e){}});_carQtyOffs={};
@@ -258,6 +263,21 @@
   _carDocsModalCounts={};_carHistInFlight={};
   Object.keys(_dmChOffs).forEach(k=>{try{_dmChOffs[k]()}catch(e){}});_dmChOffs={};
   clearInterval(tick);tick=null;clearTimeout(_drawT);_drawT=null;
+  if(typeof closeDialog==='function')closeDialog();
+  if(typeof Adm.destroyMap==='function')Adm.destroyMap();
+  if(typeof Adm.clearOcrPruneCache==='function')Adm.clearOcrPruneCache();
+  if(typeof Adm.resetAiState==='function')Adm.resetAiState();
+  if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();
+  if(typeof Adm.clearAttBusy==='function')Adm.clearAttBusy();
+  _lastUsersCrewSig='';
+  S.USERS={};S.ONLINE={};S.SRV_OFF=0;S.LABELS={};S.ACCOUNTS={};S.CARS={};S.OCR_MAP={};S.OCR_Q='';S.TARIFFS={};
+  S.CHAT=[];S.CHAT_OPEN=false;S.DMS={};S.DM_UID=null;S.DM_TAB='adm';
+  S.ATT={};S.ATT_ERR=false;S.ATT_LOADING=false;S.ATT_SCROLLED_YM='';
+  S._carsHistAt={};S._carsHistLoading=false;
+  S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S.SUB_LOG_CAT='all';S.SUB_LOG_Q='';
+  S.OPEN={};S.ONL_CAR='all';S.ONL_Q='';
+  S._admChatInit=false;S._admDmInit=false;S._admDmChInit={};S._admDmLegacyLoaded={};S._admDmNotif={};
+  S._subCurPt=null;S._subFit=null;
  }
  function start(){
   stop();
@@ -327,11 +347,9 @@
    S.TARIFFS=(v&&typeof v==='object')?v:{};
    if(window.EB_CATALOG&&typeof window.EB_CATALOG.applyTariffs==='function')window.EB_CATALOG.applyTariffs(S.TARIFFS);
    updTarTabBdg();
-   if(S.TAB==='online'||S.TAB==='totals')scheduleDraw(120);
-   else if(S.TAB==='tariffs'&&typeof Adm.hasUnsavedTariffs==='function'&&!Adm.hasUnsavedTariffs()){
-    if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();
-    scheduleDraw(120);
-   }
+   const noUnsaved=!(typeof Adm.hasUnsavedTariffs==='function'&&Adm.hasUnsavedTariffs());
+   if(noUnsaved&&typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();
+   if(S.TAB==='online'||S.TAB==='totals'||(S.TAB==='tariffs'&&noUnsaved))scheduleDraw(120);
    const sumOv=g('admSumOv');
    if(sumOv&&sumOv.classList.contains('show')&&typeof sumOv._refresh==='function')sumOv._refresh();
   });
@@ -437,17 +455,29 @@
    const roleRef=db.ref('roles/'+auth.currentUser.uid);
    const roleFn=roleRef.on('value',s=>{
     const rv=s.val();
-    const nextRole=(rv==='admin'||rv==='subadmin')?rv:null;
+    const em=String((auth.currentUser&&auth.currentUser.email)||'').toLowerCase();
+    let nextRole=(rv==='admin'||rv==='subadmin')?rv:null;
+    if(!nextRole){
+     if(em===ADM_EMAIL)nextRole='admin';
+     else if(em===SUB_EMAIL)nextRole='subadmin';
+    }
+    if(!nextRole){
+     toast('Доступ к админ-панели отозван',true);
+     auth.signOut().catch(()=>{});
+     return;
+    }
     if(nextRole!==S.MY_ROLE){
      const wasSub=isSubAdm();
      S.MY_ROLE=nextRole;
      const nowSub=isSubAdm();
      if(wasSub!==nowSub){
       showErr('');
+      if(typeof closeDialog==='function')closeDialog();
+      if(typeof Adm.destroyMap==='function')Adm.destroyMap();
+      if(nowSub&&(S.TAB==='crews'||S.TAB==='sublog'))S.TAB='online';
       S.DM_UID=null;S.CHAT_OPEN=false;
-      document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv'||o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
+      document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv')return;if(o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
       if(g('who')&&auth.currentUser)g('who').innerHTML=(nowSub?'<span>Доставка</span> · ':'')+'<span data-no-i18n="1">'+esc(auth.currentUser.email||'')+'</span>';
-      if(window.EuroPush)EuroPush.init({role:nowSub?'subadmin':'admin',uid:nowSub?'dlv':'admin',db,auth});
       start();draw();
       if(nowSub&&!S._subLoginLogged){
        S._subLoginLogged=true;
@@ -708,7 +738,7 @@
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',!!b.dataset.tab&&b.dataset.tab===S.TAB));
   const st=window.scrollY;
   const keepAttScroll=S.TAB==='att'&&!!g('attWrap');
-  if(S.TAB!=='map'&&S._map)Adm.destroyMap();
+  if(S.TAB!=='map'&&typeof Adm.destroyMap==='function')Adm.destroyMap();
   if(S.TAB==='online')drawOnline();
   else if(S.TAB==='map')Adm.drawMap();
   else if(S.TAB==='att')Adm.drawAtt();
@@ -1103,14 +1133,12 @@ function openSelectModal(){
     }else{
      list.push({code:newCode,off:selOff,note:newNote});
     }
+    let oldSnap=null;
     if(isRename){
-     const oldSnap=(await db.ref('cars/'+oldCode).once('value')).val();
+     oldSnap=(await db.ref('cars/'+oldCode).once('value')).val();
      if(oldSnap){
       await db.ref('cars/'+newCode).set(oldSnap);
-      await db.ref('cars/'+oldCode).remove();
      }
-     if(S._carsHistAt){delete S._carsHistAt[oldCode];delete S._carsHistAt[newCode]}
-     if(S.CARS){delete S.CARS[oldCode];if(oldSnap)S.CARS[newCode]=oldSnap}
      const wObj=(S.ATT&&S.ATT.workers)||{};
      const wOps=[];
      Object.keys(wObj).forEach(wid=>{
@@ -1143,6 +1171,11 @@ function openSelectModal(){
      });
     }
     if(drvOps.length)await Promise.all(drvOps);
+    if(isRename){
+     if(oldSnap)await db.ref('cars/'+oldCode).remove();
+     if(S._carsHistAt){delete S._carsHistAt[oldCode];delete S._carsHistAt[newCode]}
+     if(S.CARS){delete S.CARS[oldCode];if(oldSnap)S.CARS[newCode]=oldSnap}
+    }
     if(wasSel)S.SEL=newCode;
     if(wasOnl)S.ONL_CAR=newCode;
     close();
@@ -1247,8 +1280,27 @@ function openSelectModal(){
  }
  async function del(id){
   if(!(await ask('Удалить запись об этом устройстве из панели? Данные в самом приложении останутся.', { title: 'Удалить устройство', okText: 'Удалить', danger: true })))return;
-  try{const acc=accByUid(id);await db.ref('users/'+id).remove();await db.ref('labels/'+id).remove();if(acc)await db.ref('accounts/'+acc.key).remove();toast('Удалено')}
-  catch(e){toast('Не удалось: '+((e&&e.message)||e),true)}
+  try{
+   const acc=accByUid(id);
+   await db.ref('users/'+id).remove();
+   await db.ref('labels/'+id).remove();
+   if(acc)await db.ref('accounts/'+acc.key).remove();
+   await db.ref('online/'+id).remove().catch(()=>{});
+   try{
+    const sSnap=await db.ref('sessions').once('value');
+    const sessObj=(sSnap&&typeof sSnap.val==='function'?sSnap.val():null)||{};
+    const ops=[];
+    Object.keys(sessObj).forEach(fbUid=>{
+     const s=sessObj[fbUid];
+     if(s&&s.uid===id){
+      ops.push(db.ref('sessions/'+fbUid).remove().catch(()=>{}));
+      ops.push(db.ref('pushSubs/'+fbUid).remove().catch(()=>{}));
+     }
+    });
+    if(ops.length)await Promise.all(ops);
+   }catch(se){}
+   toast('Удалено');
+  }catch(e){toast('Не удалось: '+((e&&e.message)||e),true)}
  }
  g('view').addEventListener('click',async e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
@@ -1268,7 +1320,7 @@ function openSelectModal(){
   else if(a==='subopen'){Adm.openAdmSumModal(S.SEL,b.dataset.sub)}
   else if(a==='subback'){delete S.OPEN['sub|'+S.SEL];draw()}
   else if(a==='open-car-sum'){e.stopPropagation();Adm.openAdmSumModal(b.dataset.id,b.dataset.sub||"cur")}
-  else if(a==='open-car-month'){e.stopPropagation();const cv=Adm.parseCar(b.dataset.id);const hk=Object.keys(cv.hist).find(k=>cv.hist[k]&&cv.hist[k].m===b.dataset.m);if(hk)Adm.openAdmSumModal(b.dataset.id,hk);else{S.SEL=b.dataset.id;draw()}}
+  else if(a==='open-car-month'){e.stopPropagation();const cv=Adm.parseCar(b.dataset.id);const hk=Object.keys(cv.hist).find(k=>cv.hist[k]&&cv.hist[k].m===b.dataset.m);if(hk)Adm.openAdmSumModal(b.dataset.id,hk,false,{mergeMonth:true});else{S.SEL=b.dataset.id;draw()}}
   else if(a==='opensel'){e.stopPropagation();openSelectModal()}
   else if(a==='open-tariffs'){e.stopPropagation();Adm.openTariffsModal()}
   else if(a==='cpcur'){e.stopPropagation();const curList=Adm.allCars().filter(c=>c.qty>0||c.sum>0).map(c=>({name:'Экипаж '+c.code+(c.crew.length?' ('+c.crew.join(', ')+')':''),sum:c.sum,qty:c.qty})).sort((a,b)=>b.sum-a.sum);copyReport('Текущий месяц (по экипажам)',curList,curList.reduce((a,x)=>a+x.qty,0),curList.reduce((a,x)=>a+x.sum,0))}
@@ -1347,21 +1399,49 @@ function openSelectModal(){
  g('lgPw').onkeydown=e=>{if(e.key==='Enter')login()};
  g('lgEm').onkeydown=e=>{if(e.key==='Enter')g('lgPw').focus()};
  
- auth.onAuthStateChanged(u=>{
+ let _authSeq=0;
+ auth.onAuthStateChanged(async u=>{
+  const seq=++_authSeq;
   if(u&&!u.isAnonymous&&u.email){
+   let role=null;
+   try{
+    const snap=await db.ref('roles/'+u.uid).once('value');
+    const rv=snap&&typeof snap.val==='function'?snap.val():null;
+    if(rv==='admin'||rv==='subadmin')role=rv;
+   }catch(e){}
+   if(seq!==_authSeq||!auth.currentUser||auth.currentUser.uid!==u.uid)return;
+   if(!role){
+    const em=String(u.email||'').toLowerCase();
+    if(em===ADM_EMAIL)role='admin';
+    else if(em===SUB_EMAIL)role='subadmin';
+   }
+   if(role!=='admin'&&role!=='subadmin'){
+    stop();
+    S.MY_ROLE=null;
+    S.TAB='online';S.SEL='all';S._subLoginLogged=false;
+    syncCrewsFromLabels();updSubLogBdg();
+    document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv')return;if(o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
+    g('panel').hidden=true;g('login').hidden=false;
+    if(g('lgMsg'))g('lgMsg').textContent='Нет доступа к админ-панели для этого аккаунта';
+    toast('Нет доступа к админ-панели',true);
+    try{await auth.signOut()}catch(e){}
+    return;
+   }
+   S.MY_ROLE=role;
    let profNick='';try{profNick=(localStorage.getItem('USER_NAME')||'').trim()}catch(e){}
    if(g('admNick'))g('admNick').textContent=profNick||'Admin';
    g('login').hidden=true;g('panel').hidden=false;g('who').innerHTML=(isSubAdm()?'<span>Доставка</span> · ':'')+'<span data-no-i18n="1">'+esc(u.email||'')+'</span>';
    start();draw();
+   if(typeof Adm.flushPendingPushNav==='function')Adm.flushPendingPushNav();
    if(isSubAdm()&&!S._subLoginLogged){
     S._subLoginLogged=true;
     logSubAct('sys','login','Вход в админ-панель',devInfo(navigator.userAgent));
    }
   }else{
    stop();
-   if(S._map)Adm.destroyMap();
-   S.USERS={};S.ONLINE={};S.LABELS={};syncCrewsFromLabels();S.ACCOUNTS={};S.ATT={};S.ATT_ERR=false;S.ATT_LOADING=false;S.ATT_SCROLLED_YM='';S._carsHistAt={};S._carsHistLoading=false;S.SUB_LOG=[];S.SUB_LOG_ERR=false;S.SUB_LOG_OPEN=false;S._subLoginLogged=false;updSubLogBdg();S.CARS={};S.OCR_MAP={};S.TARIFFS={};S.MY_ROLE=null;if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();S.TAB='online';S.CHAT=[];S.DMS={};S.DM_UID=null;S.CHAT_OPEN=false;S._admChatInit=false;S._admDmInit=false;S._admDmChInit={};S._admDmLegacyLoaded={};S.SEL='all';
-   document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv'||o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
+   S.MY_ROLE=null;S.TAB='online';S.SEL='all';S._subLoginLogged=false;
+   syncCrewsFromLabels();updSubLogBdg();
+   document.querySelectorAll('.ov').forEach(o=>{if(o.id==='cOv')return;if(o.id==='dlgOv'){o.classList.remove('show');o.hidden=true}else if(typeof o._close==='function')o._close();else o.remove()});
    g('panel').hidden=true;g('login').hidden=false;
   }
  });
@@ -1374,7 +1454,7 @@ function openSelectModal(){
  });
 
  Object.assign(Adm, {
-  draw, scheduleDraw, drawOnline, drawVer, drawCrews, refreshCrewsMgr, openCrewsManagerModal, loadPub,
+  draw, scheduleDraw, drawOnline, drawVer, drawCrews, refreshCrewsMgr, openCrewsManagerModal, loadPub, del,
   ensureCarsDocsLoaded, ensureCarsHistLoaded, watchCarDocs, syncAttMonthSub, syncDmSubs, syncTabSubscriptions, pruneOlderByKey
  });
 })(window.Adm);
@@ -1393,15 +1473,15 @@ function openSelectModal(){
     } else if (cur < depth && !fromPop) {
       const diff = depth - cur;
       for (let i = 0; i < diff; i++) {
-        try { if (history.state && history.state.admOv) { skipPop++; history.back(); } } catch (e) {}
+        try { if (history.state && history.state.admOv) { skipPop++; window._admSkipBack = true; history.back(); } } catch (e) {}
       }
     }
     depth = cur;
   };
   const scheduleSync = () => { if (!rafId) rafId = requestAnimationFrame(sync); };
-  window.addEventListener("popstate", () => {
+  window.addEventListener("popstate", e => {
     if (Date.now() < (window._tvSkipPopUntil || 0)) return;
-    if (skipPop > 0) { skipPop--; return; }
+    if (skipPop > 0) { skipPop--; window._admSkipBack = true; if (e && typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation(); return; }
     const tv = document.getElementById("tvMdl");
     if (tv) {
       window._admSkipBack = true;

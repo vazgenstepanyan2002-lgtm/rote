@@ -78,3 +78,29 @@ test('BonusEngine: пустой ввод не падает', () => {
   assert.equal(E.totalQuantity([]), 0);
   assert.equal(E.totalSum([]), 0);
 });
+
+test('BonusEngine (B-30): пробелы в num, отрицательные в formatMoney, пропуск qty2 при one=1', () => {
+  const E = loadBonusEngine();
+  assert.equal(E.num('1 250,5'), 1250.5);
+  assert.equal(E.num('1\u00A0250,5'), 1250.5);
+  assert.equal(E.num(''), 0);
+  assert.equal(E.num(true), 0);
+
+  assert.equal(E.formatMoney(-500), (-500).toLocaleString('ru-RU'));
+  assert.equal(E.formatMoney('-1 250,5'), (-1250.5).toLocaleString('ru-RU'));
+  assert.equal(E.formatMoney(-0.001), '0');
+  assert.equal(E.formatMoney(null), '0');
+
+  const rows = E.computeSummaryRows([
+    {
+      name: 'Այլ',
+      subs: [
+        { name: 'Դուռ', one: 1, qty: 2, price: 500, qty2: 5, price2: 900 }
+      ]
+    }
+  ]);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].items[0].parts.length, 1, 'При one=1 зона qty2 должна игнорироваться');
+  assert.equal(rows[0].sum, 1000);
+  assert.equal(E.totalQuantity(rows), 2);
+});

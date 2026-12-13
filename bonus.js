@@ -16,7 +16,7 @@
    const s=document.createElement('script');
    s.src='ocr.js'+q;
    s.onload=()=>res();
-   s.onerror=()=>{_ocrLoadP=null;tst('Не удалось загрузить сканер','e');rej(new Error('ocr_load'))};
+   s.onerror=()=>{_ocrLoadP=null;tst('Не удалось загрузить сканер','err');rej(new Error('ocr_load'))};
    document.head.appendChild(s);
   });
   return _ocrLoadP;
@@ -28,31 +28,41 @@
  const PRE = CAT.PRE || [];
  const FURNITURE_NAMES_I18N = CAT.FURNITURE_NAMES_I18N || {};
  const furnitureName = CAT.furnitureName || (v => v);
+ const nmRu = CAT.nm || (v => v);
  const ICO = CAT.ICO || {};
  let B=[];
  try{const v=window.StorageService?window.StorageService.getJSON('BON',[]):JSON.parse(localStorage.getItem('BON')||'[]');if(Array.isArray(v))B=v.filter(c=>c&&Array.isArray(c.subs))}catch(e){}
  const fbReady=()=>!!(window.firebase&&firebase.apps&&firebase.apps.length&&window._fbAuthDone);
- let _qtyBuf={},_qtyTimer=null,_qtyWaitAuth=false;
- function flushQty(){
+ let _qtyBuf={},_qtyCar='',_qtyTimer=null,_qtyWaitAuth=false,_bonOpBusy=false;
+ function flushQty(targetCar){
   clearTimeout(_qtyTimer);_qtyTimer=null;
+  const car=targetCar||_qtyCar||CAR_CODE;
   const keys=Object.keys(_qtyBuf);
-  if(!keys.length||!CAR_CODE){_qtyBuf={};return}
+  if(!keys.length||!car||(_qtyCar&&_qtyCar!==car)){_qtyBuf={};_qtyCar='';return}
   if(!fbReady()){
-   if(!_qtyWaitAuth&&window._fbAuthReady){_qtyWaitAuth=true;window._fbAuthReady.then(()=>{_qtyWaitAuth=false;if(Object.keys(_qtyBuf).length)flushQty()})}
+   const waitCar=car;
+   if(!_qtyWaitAuth&&window._fbAuthReady){_qtyWaitAuth=true;window._fbAuthReady.then(()=>{_qtyWaitAuth=false;if(_qtyCar===waitCar&&Object.keys(_qtyBuf).length)flushQty(waitCar)})}
    return;
   }
-  const updObj={t:Date.now()};
-  keys.forEach(k=>{updObj['qty/'+k]=_qtyBuf[k]});
-  _qtyBuf={};
-  firebase.database().ref('cars/'+CAR_CODE).update(updObj).catch(()=>{});
+  const snap={},updObj={t:Date.now()};
+  keys.forEach(k=>{snap[k]=_qtyBuf[k];updObj['qty/'+k]=_qtyBuf[k]});
+  _qtyBuf={};_qtyCar='';
+  firebase.database().ref('cars/'+car).update(updObj).catch(()=>{
+   if(CAR_CODE===car){
+    _qtyCar=car;
+    keys.forEach(k=>{if(!Object.prototype.hasOwnProperty.call(_qtyBuf,k))_qtyBuf[k]=snap[k]});
+   }
+  });
  }
  const save=(pk,sk,k,val)=>{
   if (!CAR_CODE) return;
   if (pk && sk) {
+   if (_qtyCar && _qtyCar !== CAR_CODE) _qtyBuf = {};
+   _qtyCar = CAR_CODE;
    const key = pk + "_" + sk + (k === "2" ? "_2" : "");
    _qtyBuf[key] = val > 0 ? val : null;
    clearTimeout(_qtyTimer);
-   _qtyTimer = setTimeout(flushQty, 400);
+   _qtyTimer = setTimeout(() => flushQty(_qtyCar), 400);
   }
  };
  let CAR_CODE = "";
@@ -75,8 +85,13 @@
  function bindCarPool(code){
   code = String(code || "").trim().toUpperCase();
   if (code === CAR_CODE && _carRef) { updCarBadge(); return; }
-  flushQty();
-  flushManualLog();
+  const prevCar = CAR_CODE;
+  if (prevCar) {
+   flushQty(prevCar);
+   flushManualLog(prevCar);
+  }
+  if (_qtyCar && _qtyCar !== code) { clearTimeout(_qtyTimer); _qtyTimer = null; _qtyBuf = {}; _qtyCar = ''; }
+  if (_manCar && _manCar !== code) { clearTimeout(_manTimer); _manTimer = null; _manBuf = {}; _manCar = ''; }
   if (_carRef && _carFn) { try { _carRef.off("value", _carFn); } catch(e){} }
   if (_histRef && _histFn) { try { _histRef.off("value", _histFn); } catch(e){} }
   _carRef = null; _carFn = null; _histRef = null; _histFn = null; _carHist = {};
@@ -97,8 +112,8 @@
    const qmap = snap.val() || {};
    B.forEach(c => c.subs.forEach(s => {
     const k1 = c.pk + "_" + s.sk, k2 = k1 + "_2";
-    if (!Object.prototype.hasOwnProperty.call(_qtyBuf, k1)) s.qty = num(qmap[k1]);
-    if (!Object.prototype.hasOwnProperty.call(_qtyBuf, k2)) s.qty2 = s.one ? 0 : num(qmap[k2]);
+    if (_qtyCar !== code || !Object.prototype.hasOwnProperty.call(_qtyBuf, k1)) s.qty = num(qmap[k1]);
+    if (_qtyCar !== code || !Object.prototype.hasOwnProperty.call(_qtyBuf, k2)) s.qty2 = s.one ? 0 : num(qmap[k2]);
    }));
    if (g("bnMdl") && g("bnMdl").classList.contains("open")) {
     B.forEach((c, ci) => c.subs.forEach((s, si) => {
@@ -231,31 +246,44 @@
   };
  }
 
- let _manBuf={},_manTimer=null,_manWaitAuth=false;
+ let _manBuf={},_manCar='',_manTimer=null,_manWaitAuth=false;
  function queueManualLog(pk,sk,k,delta,price){
   if(!delta||!CAR_CODE)return;
+  if(_manCar&&_manCar!==CAR_CODE)_manBuf={};
+  _manCar=CAR_CODE;
   const key=pk+'_'+sk+(k==='2'?'_2':'');
   if(!_manBuf[key])_manBuf[key]={d:0,p:num(price)};
   _manBuf[key].d=r3(_manBuf[key].d+delta);
   if(!_manBuf[key].d)delete _manBuf[key];
   clearTimeout(_manTimer);
-  _manTimer=setTimeout(flushManualLog,1800);
+  _manTimer=setTimeout(()=>flushManualLog(_manCar),1800);
  }
- function flushManualLog(){
+ function flushManualLog(targetCar){
   clearTimeout(_manTimer);_manTimer=null;
+  const car=targetCar||_manCar||CAR_CODE;
   const keys=Object.keys(_manBuf).filter(k=>_manBuf[k]&&_manBuf[k].d!==0);
-  if(!keys.length||!CAR_CODE){_manBuf={};return}
+  if(!keys.length||!car||(_manCar&&_manCar!==car)){_manBuf={};_manCar='';return}
   if(!fbReady()){
-   if(!_manWaitAuth&&window._fbAuthReady){_manWaitAuth=true;window._fbAuthReady.then(()=>{_manWaitAuth=false;if(Object.keys(_manBuf).length)flushManualLog()})}
+   const waitCar=car;
+   if(!_manWaitAuth&&window._fbAuthReady){_manWaitAuth=true;window._fbAuthReady.then(()=>{_manWaitAuth=false;if(_manCar===waitCar&&Object.keys(_manBuf).length)flushManualLog(waitCar)})}
    return;
   }
-  const p={};let totQ=0,totS=0;
-  keys.forEach(k=>{const d=_manBuf[k].d;p[k]=d;totQ=r3(totQ+d);totS+=d*_manBuf[k].p});
-  _manBuf={};
+  const snap={},p={};let totQ=0,totS=0;
+  keys.forEach(k=>{const item=_manBuf[k];snap[k]={d:item.d,p:item.p};p[k]=item.d;totQ=r3(totQ+item.d);totS+=item.d*item.p});
+  _manBuf={};_manCar='';
   let by='Водитель',uid='';
   try{by=localStorage.getItem('USER_NAME')||'Водитель';uid=localStorage.getItem('ADM_UID')||''}catch(e){}
   const rec={type:'manual',doc:'Вручную',t:Date.now(),by:by,uid:uid,qty:totQ,sum:Math.round(totS),p:p};
-  firebase.database().ref('cars/'+CAR_CODE+'/docs').push(rec).catch(()=>{});
+  firebase.database().ref('cars/'+car+'/docs').push(rec).catch(()=>{
+   if(CAR_CODE===car){
+    _manCar=car;
+    keys.forEach(k=>{
+     if(!_manBuf[k])_manBuf[k]={d:0,p:snap[k].p};
+     _manBuf[k].d=r3(_manBuf[k].d+snap[k].d);
+     if(!_manBuf[k].d)delete _manBuf[k];
+    });
+   }
+  });
  }
  function flushBonusPending(){flushQty();flushManualLog();}
  window._flushBonusPending=flushBonusPending;
@@ -296,14 +324,37 @@
  async function resetQty(){
   if(window.checkUserPerm&&!checkUserPerm('bon_reset'))return;
   if(!CAR_CODE){showNoCrewAlert();return}
+  if(!fbReady()){tst('Нет связи с базой','err');return}
+  if(_bonOpBusy)return;
   let rs=0,rq=0;B.forEach(c=>c.subs.forEach(s=>{const q1=num(s.qty),q2=num(s.qty2);rs+=q1*num(s.price)+q2*num(s.price2);rq+=q1+q2}));
   const msg=rq>0?(CAR_CODE==='ADMIN'?'Обнулить '+fm(rq)+' шт на сумму '+fm(rs)+' '+CUR+'?':'Обнулить '+fm(rq)+' шт ('+fm(rs)+' '+CUR+') у экипажа '+CAR_CODE+' и очистить журнал накладных?'):'Количества по нулям. Очистить журнал накладных?';
   if(!await askC(msg,'Обнулить','🔄'))return;
-  clearTimeout(_qtyTimer);_qtyTimer=null;_qtyBuf={};
-  clearTimeout(_manTimer);_manTimer=null;_manBuf={};
-  B.forEach(c=>c.subs.forEach(s=>{s.qty=0;s.qty2=0}));
-  if(fbReady()){firebase.database().ref('cars/'+CAR_CODE+'/qty').remove().catch(()=>{});firebase.database().ref('cars/'+CAR_CODE+'/docs').remove().catch(()=>{});}
-  render();tst('Количества обнулены');
+  if(!CAR_CODE||!fbReady()){tst('Нет связи с базой','err');return}
+  if(_bonOpBusy)return;
+  _bonOpBusy=true;
+  const rstBtn=g('bnRst');if(rstBtn)rstBtn.disabled=true;
+  clearTimeout(_qtyTimer);_qtyTimer=null;
+  clearTimeout(_manTimer);_manTimer=null;
+  const targetCar=CAR_CODE;
+  try{
+   await firebase.database().ref('cars/'+targetCar).update({qty:null,docs:null,t:Date.now()});
+   if(CAR_CODE===targetCar){
+    _qtyBuf={};_qtyCar='';
+    _manBuf={};_manCar='';
+    B.forEach(c=>c.subs.forEach(s=>{s.qty=0;s.qty2=0}));
+    render();
+   }
+   tst('Количества обнулены');
+  }catch(e){
+   if(CAR_CODE===targetCar){
+    if(_qtyCar===targetCar&&Object.keys(_qtyBuf).length)_qtyTimer=setTimeout(()=>flushQty(targetCar),400);
+    if(_manCar===targetCar&&Object.keys(_manBuf).length)_manTimer=setTimeout(()=>flushManualLog(targetCar),1800);
+   }
+   tst('Нет связи с базой','err');
+  }finally{
+   _bonOpBusy=false;
+   if(rstBtn)rstBtn.disabled=false;
+  }
  }
 
  let skipPop=0;
@@ -316,6 +367,7 @@
    c.subs.forEach(s=>{
     const parts=[];
     SUMM.forEach(x=>{
+     if(s.one&&x[0]==='2')return;
      const n=num(s['qty'+x[0]]),p=num(s['price'+x[0]]);
      if(n>0)parts.push({l:s.one?'':x[1],n:n,p:p,v:n*p});
     });
@@ -326,27 +378,25 @@
   return out;
  }
  // ===== Итоги: сохранение по кнопке и просмотр =====
- const cqOf=c=>window.BonusEngine?window.BonusEngine.categoryQuantity(c):c.items.reduce((a,it)=>a+it.parts.reduce((b,z)=>b+z.n,0),0);
+ const cqOf=c=>window.BonusEngine?window.BonusEngine.categoryQuantity(c):(c&&Array.isArray(c.items)?c.items:[]).reduce((a,it)=>a+(it&&Array.isArray(it.parts)?it.parts:[]).reduce((b,z)=>b+(+z.n||0),0),0);
  const MK=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
  const HIST=()=>_carHist||{};
- const saveHistRec=(id,rec)=>{if(CAR_CODE&&fbReady())firebase.database().ref('cars/'+CAR_CODE+'/hist/'+id).set(rec).catch(()=>{})};
- const delHistRec=id=>{if(CAR_CODE&&fbReady())firebase.database().ref('cars/'+CAR_CODE+'/hist/'+id).remove().catch(()=>{})};
- const qtyOf=rows=>window.BonusEngine?window.BonusEngine.totalQuantity(rows):rows.reduce((a,c)=>a+cqOf(c),0);
- const sumOf=rows=>window.BonusEngine?window.BonusEngine.totalSum(rows):rows.reduce((a,c)=>a+c.sum,0);
+ const qtyOf=rows=>window.BonusEngine?window.BonusEngine.totalQuantity(rows):(Array.isArray(rows)?rows:[]).reduce((a,c)=>a+cqOf(c),0);
+ const sumOf=rows=>window.BonusEngine?window.BonusEngine.totalSum(rows):(Array.isArray(rows)?rows:[]).reduce((a,c)=>a+(+c.sum||0),0);
  // ===== Названия месяцев на текущем языке =====
  const MN={ru:['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'],hy:['Հունվար','Փետրվար','Մարտ','Ապրիլ','Մայիս','Հունիս','Հուլիս','Օգոստոս','Սեպտեմբեր','Հոկտեմբեր','Նոյեմբեր','Դեկտեմբեր'],en:['January','February','March','April','May','June','July','August','September','October','November','December']};
  function curLang(){try{return window.getLang?window.getLang():'ru'}catch(e){return 'ru'}}
  function capName(n){return n.charAt(0).toUpperCase()+n.slice(1)}
- function monthName(k){
+ function monthName(k,forceLang){
   const p=String(k).split('-');if(p.length<2)return String(k);
-  const L=curLang(),arr=MN[L]||MN.ru,mi=+p[1]-1;
+  const L=forceLang||curLang(),arr=MN[L==='ru_plain'?'ru':L]||MN.ru,mi=+p[1]-1;
   if(!Number.isInteger(mi)||mi<0||mi>=arr.length)return String(k);
   const nm=capName(arr[mi]);
   return L==='ru'?nm+' '+p[0]+' г.':nm+' '+p[0];
  }
  // Окно выбора месяца и года, возвращает 'YYYY-MM' или null
  function pickMonth(defaultMK){return new Promise(res=>{
-  const old=g('mPick');if(old)old.remove();
+  const old=g('mPick');if(old){const c=old.querySelector&&old.querySelector('#pkNo');if(c)c.click();else old.remove();}
   const now=new Date(),L=curLang(),names=MN[L]||MN.ru;
   let defY=now.getFullYear(),defM=now.getMonth();
   if(typeof defaultMK==='string'&&/^\d{4}-\d{2}$/.test(defaultMK)){
@@ -372,26 +422,46 @@
   if(k&&k!=='cur'&&HIST()[k]){b.textContent='🗑️ Удалить';b.classList.add('bn-del');b.onclick=()=>deleteMonth(k)}
   else{b.textContent='💾 Сохранить';b.classList.remove('bn-del');b.onclick=saveMonth}
  }
- function deleteMonth(k){
+ async function deleteMonth(k){
   if(window.checkUserPerm&&!checkUserPerm('bon_save'))return;
   const d=HIST()[k];if(!d)return;
-  askC('Удалить эти итоги? Это действие нельзя отменить.','Удалить','🗑️').then(y=>{
-   if(!y)return;
-   const h=HIST();delete h[k];delHistRec(k);
-   tst('Итоги удалены');histView();
-  });
+  if(!CAR_CODE){showNoCrewAlert();return}
+  if(!fbReady()){tst('Нет связи с базой','err');return}
+  if(_bonOpBusy)return;
+  const y=await askC('Удалить эти итоги? Это действие нельзя отменить.','Удалить','🗑️');
+  if(!y)return;
+  if(!CAR_CODE||!fbReady()){tst('Нет связи с базой','err');return}
+  if(_bonOpBusy)return;
+  _bonOpBusy=true;
+  const saveBtn=g('bnSave');if(saveBtn)saveBtn.disabled=true;
+  const targetCar=CAR_CODE;
+  try{
+   await firebase.database().ref('cars/'+targetCar+'/hist/'+k).remove();
+   if(CAR_CODE===targetCar){
+    const h=HIST();delete h[k];
+    histView();
+   }
+   tst('Итоги удалены');
+  }catch(e){
+   tst('Нет связи с базой','err');
+  }finally{
+   _bonOpBusy=false;
+   if(saveBtn)saveBtn.disabled=false;
+  }
  }
  function rowHtml(k,name,sub,sum,qty,cur){
-  return '<div class="bn-mr'+(cur?' bn-mr-cur':'')+'" data-m="'+k+'" role="button">'
+  return '<div class="bn-mr'+(cur?' bn-mr-cur':'')+'" data-m="'+esc(k)+'" role="button">'
    +'<span class="bn-mi">'+(cur?'🟢':'📅')+'</span>'
    +'<span class="bn-mtx"><span class="bn-mn">'+esc(name)+'</span><span class="bn-mq">'+fm(qty)+' шт'+(sub?' · '+esc(sub):'')+'</span></span>'
    +'<span class="bn-mv">'+fm(sum)+' '+CUR+'</span><span class="bn-mc">›</span></div>';
  }
  function buildModernDetail(rows,title,sub,withBack){
+  rows=Array.isArray(rows)?rows:[];
   let totS=0,totQ=0,cityS=0,regS=0,oneS=0;
-  rows.forEach(c=>c.items.forEach(it=>it.parts.forEach(z=>{
-   totS+=z.v;totQ+=z.n;
-   if(z.l==='Район')regS+=z.v;else if(z.l==='Город')cityS+=z.v;else oneS+=z.v;
+  rows.forEach(c=>(c&&Array.isArray(c.items)?c.items:[]).forEach(it=>(it&&Array.isArray(it.parts)?it.parts:[]).forEach(z=>{
+   const zv=+z.v||0,zn=+z.n||0;
+   totS+=zv;totQ+=zn;
+   if(z.l==='Район')regS+=zv;else if(z.l==='Город')cityS+=zv;else oneS+=zv;
   })));
   const pCity=totS?Math.round(cityS*100/totS):0,pReg=totS?Math.min(100-pCity,Math.round(regS*100/totS)):0,pOne=Math.max(0,100-pCity-pReg);
   let html=(withBack?'<div class="bn-back" data-m="back">← Все итоги</div>':'')
@@ -407,10 +477,10 @@
   if(!rows.length)return html+'<div class="bn-empty">Ничего не выбрано.</div>';
   html+='<div class="sum-tools"><div class="sum-seg" id="bnSeg"><button type="button" class="on" data-f="all">Все</button><button type="button" data-f="Город">Город</button><button type="button" data-f="Район">Район</button><button type="button" data-f="Шт">Фикс</button></div><input id="bnSrch" class="sum-srch" type="search" placeholder="Поиск позиции..."></div>';
   html+='<div id="bnCats">'+rows.map((c,idx)=>{
-   const cq=cqOf(c),pct=totS?Math.round(c.sum*100/totS):0;
-   const body=c.items.map(it=>'<div class="sum-it" data-name="'+esc(furnitureName(it.name).toLowerCase())+'"><div class="sum-it-t">'+esc(furnitureName(it.name))+'</div>'
-    +it.parts.map(z=>{const cls=z.l==='Район'?'reg':(z.l?'city':'one');return '<div class="sum-r" data-zone="'+esc(z.l||'Шт')+'" data-q="'+(+z.n||0)+'" data-v="'+(+z.v||0)+'"><span class="bn-tag '+cls+'">'+(z.l||'Шт')+'</span><span class="sum-f"><b>'+fm(z.n)+'</b> × '+fm(z.p)+' '+CUR+'</span><b class="sum-v">'+fm(z.v)+' '+CUR+'</b></div>';}).join('')+'</div>').join('');
-   return '<div class="sum-cat" data-ci="'+idx+'"><div class="sum-cat-h" data-tog="1"><div class="sum-cat-l"><span class="sum-chv">▸</span><div><div class="sum-cat-n">'+esc(furnitureName(c.name))+'</div><div class="sum-cat-s">'+fm(cq)+' шт · '+pct+'% от суммы</div></div></div><div class="sum-cat-r">'+fm(c.sum)+' '+CUR+'</div></div><div class="sum-cat-b">'+body+'</div></div>';
+   const cq=cqOf(c),cSum=+c.sum||0,pct=totS?Math.round(cSum*100/totS):0;
+   const body=(c&&Array.isArray(c.items)?c.items:[]).map(it=>'<div class="sum-it" data-name="'+esc(furnitureName(it.name).toLowerCase())+'"><div class="sum-it-t">'+esc(furnitureName(it.name))+'</div>'
+    +(it&&Array.isArray(it.parts)?it.parts:[]).map(z=>{const cls=z.l==='Район'?'reg':(z.l?'city':'one');return '<div class="sum-r" data-zone="'+esc(z.l||'Шт')+'" data-q="'+(+z.n||0)+'" data-v="'+(+z.v||0)+'"><span class="bn-tag '+cls+'">'+esc(z.l||'Шт')+'</span><span class="sum-f"><b>'+fm(z.n)+'</b> × '+fm(z.p)+' '+CUR+'</span><b class="sum-v">'+fm(z.v)+' '+CUR+'</b></div>';}).join('')+'</div>').join('');
+   return '<div class="sum-cat" data-ci="'+idx+'"><div class="sum-cat-h" data-tog="1"><div class="sum-cat-l"><span class="sum-chv">▸</span><div><div class="sum-cat-n">'+esc(furnitureName(c.name))+'</div><div class="sum-cat-s">'+fm(cq)+' шт · '+pct+'% от суммы</div></div></div><div class="sum-cat-r">'+fm(cSum)+' '+CUR+'</div></div><div class="sum-cat-b">'+body+'</div></div>';
   }).join('')+'</div>';
   return html;
  }
@@ -468,41 +538,65 @@
   const cr=sumRows(),cs=sumOf(cr),cq=qtyOf(cr);
   let html='<div class="sum-dash sum-dash-btn" data-m="cur"><div class="sum-top"><div><div class="sum-lbl">Текущий месяц · открыть ›</div><div class="sum-val">'+fm(cs)+' <span>'+CUR+'</span></div></div><div class="sum-kpis"><div class="sum-kpi"><b>'+fm(cq)+'</b><span>штук</span></div></div></div></div>';
   html+='<div class="bn-sec">Архив по месяцам ('+ks.length+')</div>';
-  ks.forEach(k=>{const d=h[k];html+=rowHtml(k,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'short'}),d.sum,d.qty,false)});
+  ks.forEach(k=>{const d=h[k];if(!d)return;html+=rowHtml(k,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'short'}),d.sum,d.qty,false)});
   if(!ks.length)html+='<div class="bn-tip">Нажмите «💾 Сохранить», когда захотите зафиксировать итоги. Количества тогда обнулятся.</div>';
   const box=g('bnSmList');box.innerHTML=html;bindSumTools(box);
   g('bnSmTot').textContent=fm(cs)+' '+CUR;g('bnSmQty').textContent=fm(cq);
  }
  function detailView(rows,title,sub){
+  rows=Array.isArray(rows)?rows:[];
   const q=qtyOf(rows),box=g('bnSmList');
   box.innerHTML=buildModernDetail(rows,title,sub,true);bindSumTools(box);
   g('bnSmTot').textContent=fm(sumOf(rows))+' '+CUR;g('bnSmQty').textContent=fm(q);
  }
  function showMonth(k){
   if(k==='back')return histView();
-  if(k==='cur'){CUR_VIEW={k:'cur',title:'Текущий месяц',rows:null};setFoot();return detailView(sumRows(),'Текущий месяц','')}
+  if(k==='cur'){CUR_VIEW={k:'cur',m:'',title:'Текущий месяц',rows:null};setFoot();return detailView(sumRows(),'Текущий месяц','')}
   const d=HIST()[k];if(!d)return;
-  CUR_VIEW={k:k,title:monthName(d.m||k),rows:d.rows||[]};
-  setFoot(k);detailView(d.rows,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'long'}));
+  const safeRows=Array.isArray(d.rows)?d.rows:[];
+  CUR_VIEW={k:k,m:d.m||k,title:monthName(d.m||k),rows:safeRows};
+  setFoot(k);detailView(safeRows,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'long'}));
  }
  async function saveMonth(defaultMK){
   if(window.checkUserPerm&&!checkUserPerm('bon_save'))return;
   if(!CAR_CODE){showNoCrewAlert();return}
+  if(!fbReady()){tst('Нет связи с базой','err');return}
+  if(_bonOpBusy)return;
   if(!sumRows().length){tst('Пока ничего не выбрано','err');return}
   const mk=await pickMonth(typeof defaultMK==='string'?defaultMK:'');if(!mk)return;
   const ok=await askC('Сохранить итоги за выбранный месяц и обнулить количества?','Сохранить','💾');
   if(!ok)return;
-  clearTimeout(_qtyTimer);_qtyTimer=null;_qtyBuf={};
-  clearTimeout(_manTimer);_manTimer=null;_manBuf={};
+  if(!CAR_CODE||!fbReady()){tst('Нет связи с базой','err');return}
+  if(_bonOpBusy)return;
   const rows=sumRows();
   if(!rows.length){tst('Пока ничего не выбрано','err');return}
-  const now=new Date(),id=now.getTime().toString(36);
-  const h=HIST(),rec={m:mk,t:now.getTime(),sum:sumOf(rows),qty:qtyOf(rows),rows:rows};
-  h[id]=rec;
-  saveHistRec(id,rec);
-  B.forEach(c=>c.subs.forEach(s=>{s.qty=0;s.qty2=0}));
-  if(CAR_CODE&&fbReady()){firebase.database().ref('cars/'+CAR_CODE+'/qty').remove().catch(()=>{});firebase.database().ref('cars/'+CAR_CODE+'/docs').remove().catch(()=>{});}render();histView();
-  tst('Итоги сохранены');
+  _bonOpBusy=true;
+  const saveBtn=g('bnSave');if(saveBtn)saveBtn.disabled=true;
+  clearTimeout(_qtyTimer);_qtyTimer=null;
+  clearTimeout(_manTimer);_manTimer=null;
+  const now=new Date(),ts=now.getTime(),id=ts.toString(36);
+  const rec={m:mk,t:ts,sum:sumOf(rows),qty:qtyOf(rows),rows:rows};
+  const targetCar=CAR_CODE;
+  try{
+   await firebase.database().ref('cars/'+targetCar).update({['hist/'+id]:rec,qty:null,docs:null,t:ts});
+   if(CAR_CODE===targetCar){
+    _qtyBuf={};_qtyCar='';
+    _manBuf={};_manCar='';
+    HIST()[id]=rec;
+    B.forEach(c=>c.subs.forEach(s=>{s.qty=0;s.qty2=0}));
+    render();histView();
+   }
+   tst('Итоги сохранены');
+  }catch(e){
+   if(CAR_CODE===targetCar){
+    if(_qtyCar===targetCar&&Object.keys(_qtyBuf).length)_qtyTimer=setTimeout(()=>flushQty(targetCar),400);
+    if(_manCar===targetCar&&Object.keys(_manBuf).length)_manTimer=setTimeout(()=>flushManualLog(targetCar),1800);
+   }
+   tst('Нет связи с базой','err');
+  }finally{
+   _bonOpBusy=false;
+   if(saveBtn)saveBtn.disabled=false;
+  }
  }
  function openSum(){
   if(window.checkUserPerm&&!checkUserPerm('bon_sum'))return;
@@ -535,6 +629,30 @@
   const isCur=!CUR_VIEW||CUR_VIEW.k==='cur';
   const rows=isCur?sumRows():(CUR_VIEW.rows||[]);
   if(!rows.length){tst('Пока ничего не выбрано','err');return}
+  const ruPeriod=isCur?'Текущий месяц':monthName(CUR_VIEW.m||CUR_VIEW.k,'ru_plain');
+  const fn=('EuroBaza_'+(CAR_CODE||'CREW')+'_'+(isCur?'Текущий_месяц':ruPeriod).replace(/[\s\/:*?"<>|]+/g,'_')+'.csv');
+  if(window.TableViewer){
+   const ruHeader=['Категория','Позиция мебели','Зона','Кол-во (шт)','Тариф (֏)','Сумма (֏)'];
+   const ruData=[];let totQ=0,totS=0;
+   rows.forEach(c=>{
+    (c&&Array.isArray(c.items)?c.items:[]).forEach(it=>{
+     (it&&Array.isArray(it.parts)?it.parts:[]).forEach(z=>{
+      const zn=z.l==='Район'?'Район':(z.l==='Город'?'Город':'Шт');
+      totQ+=+z.n||0;totS+=+z.v||0;
+      ruData.push([nmRu(c.name),nmRu(it.name),zn,+z.n||0,+z.p||0,+z.v||0]);
+     });
+    });
+   });
+   const ruTotal=['ИТОГО','','',totQ,'',totS];
+   TableViewer.open({
+    title:(CAR_CODE?'Экипаж '+CAR_CODE+' · ':'')+ruPeriod,
+    filename:fn,
+    headers:ruHeader,
+    rows:ruData,
+    totalRow:ruTotal
+   });
+   return;
+  }
   const L=curLang();
   const H={
    ru:['Категория','Позиция мебели','Зона','Кол-во (шт)','Тариф (֏)','Сумма (֏)','ИТОГО'],
@@ -544,8 +662,8 @@
   const header=[H[0],H[1],H[2],H[3],H[4],H[5]];
   const data=[];let totQ=0,totS=0;
   rows.forEach(c=>{
-   (c.items||[]).forEach(it=>{
-    (it.parts||[]).forEach(z=>{
+   (c&&Array.isArray(c.items)?c.items:[]).forEach(it=>{
+    (it&&Array.isArray(it.parts)?it.parts:[]).forEach(z=>{
      const zn=z.l==='Район'?(L==='hy'?'Մարզ':(L==='en'?'Region':'Район')):(z.l==='Город'?(L==='hy'?'Քաղաք':(L==='en'?'City':'Город')):(L==='hy'?'Հատ':(L==='en'?'Pcs':'Шт')));
      totQ+=+z.n||0;totS+=+z.v||0;
      data.push([furnitureName(c.name),furnitureName(it.name),zn,+z.n||0,+z.p||0,+z.v||0]);
@@ -553,17 +671,6 @@
    });
   });
   const totalRow=[H[6],'','',totQ,'',totS];
-  const fn=('EuroBaza_'+(CAR_CODE||'CREW')+'_'+(isCur?'Текущий_месяц':CUR_VIEW.title).replace(/[\s\/:*?"<>|]+/g,'_')+'.csv');
-  if(window.TableViewer){
-   TableViewer.open({
-    title:(isCur?'Текущий месяц':CUR_VIEW.title)+' · Экипаж '+(CAR_CODE||''),
-    filename:fn,
-    headers:header,
-    rows:data,
-    totalRow:totalRow
-   });
-   return;
-  }
   downloadBonusCsv(fn,[header,...data,totalRow]);
  }
  function copySum(){
@@ -572,10 +679,11 @@
   if(!rows.length){tst('Пока ничего не выбрано','err');return}
   let t=0,q=0,s=(isCur?'Итоги':('Итоги · '+CUR_VIEW.title))+'\n';
   rows.forEach(c=>{
-   t+=c.sum;s+='\n'+furnitureName(c.name)+' — '+fm(c.sum)+' '+CUR+'\n';
-   c.items.forEach(it=>{
+   const cSum=+c.sum||0;
+   t+=cSum;s+='\n'+furnitureName(c.name)+' — '+fm(cSum)+' '+CUR+'\n';
+   (c&&Array.isArray(c.items)?c.items:[]).forEach(it=>{
     s+='• '+furnitureName(it.name)+'\n';
-    it.parts.forEach(z=>{q+=z.n;s+='   '+(z.l?z.l+': ':'')+fm(z.n)+' × '+fm(z.p)+' = '+fm(z.v)+' '+CUR+'\n'});
+    (it&&Array.isArray(it.parts)?it.parts:[]).forEach(z=>{q+=+z.n||0;s+='   '+(z.l?z.l+': ':'')+fm(z.n)+' × '+fm(z.p)+' = '+fm(z.v)+' '+CUR+'\n'});
    });
   });
   s+='\nВсего штук: '+fm(q)+'\nОбщая сумма: '+fm(t)+' '+CUR;
@@ -798,7 +906,7 @@
   const m=ensure();updCarBadge();render();
   m.classList.add('open');lock(true);
   try{sessionStorage.setItem('BON_WAS_OPEN','1')}catch(e){}
-  if(!noPush){try{history.pushState({bn:1},'')}catch(e){}}
+  if(noPush!==true){try{history.pushState({bn:1},'')}catch(e){}}
   loadOcr().catch(()=>{});
   checkPrevMonthWarning();
  }
@@ -810,7 +918,7 @@
   try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
   if(src!=='pop'){try{if(history.state&&history.state.bn)setTimeout(()=>history.back(),0)}catch(e){}}
  }
- window.addEventListener('popstate',()=>{if(Date.now()<(window._tvSkipPopUntil||0))return;if(skipPop>0){skipPop--;return}const repush=()=>{const m=g('bnMdl');if(m&&m.classList.contains('open'))try{history.pushState({bn:1},'')}catch(e){}};const tv=g('tvMdl');if(tv){window._tvSkipPopUntil=Date.now()+150;if(typeof tv._tvClose==='function')tv._tvClose('pop');else tv.remove();return}if(g('bnDocsMdl')){const c=g('bdX');if(c)c.click();else g('bnDocsMdl').remove();repush();return}if(g('prevMonthMdl')){g('prevMonthMdl').remove();repush();return}if(g('noCrewMdl')){g('noCrewMdl').remove();repush();return}if(g('mPick')){g('mPick').remove();repush();return}if(g('ocrLiveCam')){const c=g('olcClose');if(c)c.click();repush();return}if(g('ocrCatMdl')){const c=g('obPkX');if(c)c.click();repush();return}if(g('ocrSrcMdl')){const c=g('ocrPickNo');if(c)c.click();repush();return}if(g('ocrBonMdl')){const c=g('obX');if(c)c.click();repush();return}const o=g('bnSm');if(o&&o.classList.contains('open')){o.classList.remove('open');repush();return}const m=g('bnMdl');if(m&&m.classList.contains('open'))closeBon('pop')});
+ window.addEventListener('popstate',()=>{if(Date.now()<(window._tvSkipPopUntil||0))return;if(skipPop>0){skipPop--;return}const repush=()=>{const m=g('bnMdl');if(m&&m.classList.contains('open'))try{history.pushState({bn:1},'')}catch(e){}};const tv=g('tvMdl');if(tv){window._tvSkipPopUntil=Date.now()+150;if(typeof tv._tvClose==='function')tv._tvClose('pop');else tv.remove();return}if(g('bnDocsMdl')){const c=g('bdX');if(c)c.click();else g('bnDocsMdl').remove();repush();return}if(g('prevMonthMdl')){g('prevMonthMdl').remove();repush();return}if(g('noCrewMdl')){g('noCrewMdl').remove();repush();return}if(g('mPick')){const c=g('pkNo');if(c)c.click();else g('mPick').remove();repush();return}if(g('ocrLiveCam')){const c=g('olcClose');if(c)c.click();repush();return}if(g('ocrCatMdl')){const c=g('obPkX');if(c)c.click();repush();return}if(g('ocrSrcMdl')){const c=g('ocrPickNo');if(c)c.click();repush();return}if(g('ocrBonMdl')){const c=g('obX');if(c)c.click();repush();return}const o=g('bnSm');if(o&&o.classList.contains('open')){o.classList.remove('open');repush();return}const m=g('bnMdl');if(m&&m.classList.contains('open'))closeBon('pop')});
  const restoreBon=()=>{try{if(sessionStorage.getItem('BON_WAS_OPEN')==='1'&&(!g('bnMdl')||!g('bnMdl').classList.contains('open')))openBon(true)}catch(e){}};setTimeout(restoreBon,120);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(restoreBon,150)});
 
  // Обновление цен в реальном времени при изменении тарифов из админки
@@ -854,9 +962,9 @@
  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 
  window.openBon=openBon;window.closeBon=closeBon;
- window._bonusUi={num,r3,fm,sumRows,monthName,capName};
+ window._bonusUi={num,r3,fm,sumRows,monthName,capName,rowHtml,buildModernDetail,exportBonusMonthCsv,saveMonth,resetQty,deleteMonth,bindCarPool,save,flushQty,queueManualLog,flushManualLog,openBon,pickMonth,copySum,getB:()=>B,getHist:HIST};
 
  const f=document.createElement('button');
- f.className='fab fab-l';f.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg><span>Бонусы</span>';f.onclick=openBon;
+ f.className='fab fab-l';f.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg><span>Бонусы</span>';f.onclick=()=>openBon(false);
  document.body.appendChild(f);
 })();

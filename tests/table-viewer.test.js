@@ -80,3 +80,113 @@ test('table-viewer.js: translitPersonName переводит кирилличе�
   assert.equal(en, 'Vazgen');
   assert.equal(TV._test.translitPersonName('BB', 'en'), 'BB');
 });
+
+test('table-viewer.js (B-26): дробные числа в XLSX используют дробный формат, а не округление #,##0', async () => {
+  const blob = TV._test.createXlsxBlob(
+    [
+      ['Категория', 'Позиция мебели', 'Кол-во (шт)', 'Сумма (֏)'],
+      ['Шкафы', '3 двери', 0.5, 500],
+      ['Шкафы', '4 двери', 1.25, 1875],
+      ['ИТОГО', '', 1.75, 2375]
+    ],
+    true,
+    false
+  );
+  const text = Buffer.from(await blob.arrayBuffer()).toString('utf8');
+  assert.ok(text.includes('numFmtId="164"'), 'Должен присутствовать кастомный дробный формат');
+  assert.ok(text.includes('formatCode="#,##0.###"'), 'Формат должен сохранять до 3 знаков после запятой');
+  assert.ok(text.includes('s="18"><v>0.5</v>'), 'Обычная дробная ячейка 0.5 использует дробный стиль s=18');
+  assert.ok(text.includes('s="18"><v>1.25</v>'), 'Обычная дробная ячейка 1.25 использует дробный стиль s=18');
+  assert.ok(text.includes('s="19"><v>1.75</v>'), 'Итоговая дробная ячейка 1.75 использует дробный стиль s=19');
+  assert.ok(text.includes('s="14"><v>500</v>'), 'Целое число 500 остаётся на целочисленном стиле s=14');
+  assert.ok(text.includes('s="15"><v>2375</v>'), 'Целый итог 2375 остаётся на целочисленном стиле s=15');
+});
+
+test('table-viewer.js (B-26): printTable использует язык таблицы и корректный флаг ошибки toast', () => {
+  const mkEnv = (opts = {}) => {
+    let writtenHtml = '';
+    const toasts = [];
+    const win = {
+      console,
+      Blob,
+      TextEncoder,
+      Uint8Array,
+      DataView,
+      ArrayBuffer,
+      navigator: {},
+      history: { pushState() {}, back() {} },
+      addEventListener() {},
+      setTimeout: () => 0,
+      getLang: () => 'ru',
+      Adm: opts.isAdm ? {} : undefined,
+      toast: (msg, type) => toasts.push({ msg, type }),
+      localStorage: { getItem: () => opts.savedExcelLang || null },
+      document: {
+        getElementById: () => null,
+        body: { appendChild() {} },
+        createElement: () => ({
+          style: {},
+          remove() {},
+          contentDocument: opts.noDoc ? null : {
+            open() {},
+            write(h) { writtenHtml = h; },
+            close() {}
+          },
+          contentWindow: opts.noDoc ? null : {
+            addEventListener() {},
+            focus() {},
+            print() {}
+          }
+        })
+      }
+    };
+    win.window = win;
+    const ctx = vm.createContext(win);
+    vm.runInContext(fs.readFileSync(path.join(ROOT, 'table-viewer.js'), 'utf8'), ctx, { filename: 'table-viewer.js' });
+    return { TV: ctx.window.TableViewer, getHtml: () => writtenHtml, toasts };
+  };
+
+  // Язык таблицы по умолчанию (при пустом localStorage и getLang()='ru') -> 'hy'
+  const envHy = mkEnv();
+  envHy.TV._test.printTable({ title: 'Test', headers: ['A'], rows: [['1']] });
+  assert.ok(envHy.getHtml().includes('<html lang="hy">'));
+  assert.ok(envHy.getHtml().includes('Տպման ամսաթիվը՝'));
+
+  // Явно переданный язык таблицы 'en' перекрывает getLang()='ru'
+  const envEn = mkEnv({ savedExcelLang: 'ru' });
+  envEn.TV._test.printTable({ title: 'Test', headers: ['A'], rows: [['1']], lang: 'en' });
+  assert.ok(envEn.getHtml().includes('<html lang="en">'));
+  assert.ok(envEn.getHtml().includes('Print date:'));
+
+  // Ошибка печати в основном приложении -> toast(..., 'err'), в админке -> toast(..., true)
+  const envAppErr = mkEnv({ noDoc: true, isAdm: false });
+  envAppErr.TV._test.printTable({ title: 'Test', headers: ['A'], rows: [['1']] });
+  assert.equal(envAppErr.toasts[0].type, 'err');
+
+  const envAdmErr = mkEnv({ noDoc: true, isAdm: true });
+  envAdmErr.TV._test.printTable({ title: 'Test', headers: ['A'], rows: [['1']] });
+  assert.equal(envAdmErr.toasts[0].type, true);
+});
+
+test('table-viewer.js (B-26): trExcelVal переводит «Экипаж BB · Текущий месяц» сохраняя код экипажа', () => {
+  const win = {
+    console, Blob, TextEncoder, Uint8Array, DataView, ArrayBuffer,
+    navigator: {},
+    history: { pushState() {}, back() {} },
+    addEventListener() {},
+    document: { getElementById: () => null, createElement: () => ({ style: {} }) },
+    localStorage: { getItem: () => 'hy' },
+    i18nTranslateText: (s, l) => {
+      if (s === 'Текущий месяц' && l === 'hy') return 'Ընթացիկ ամիս';
+      if (s === 'Текущий месяц' && l === 'en') return 'Current month';
+      return s;
+    }
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'table-viewer.js'), 'utf8'), ctx, { filename: 'table-viewer.js' });
+  const tr = ctx.window.TableViewer._test.trExcelVal;
+  assert.equal(tr('Экипаж BB · Текущий месяц', 'hy', false, false), 'Անձնակազմ BB · Ընթացիկ ամիս');
+  assert.equal(tr('Экипаж BB · Текущий месяц', 'en', false, false), 'Crew BB · Current month');
+  assert.equal(tr('Экипаж BB · Текущий месяц', 'ru', false, false), 'Экипаж BB · Текущий месяц');
+});

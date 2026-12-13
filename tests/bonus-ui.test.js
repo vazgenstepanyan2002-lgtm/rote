@@ -95,3 +95,274 @@ test('bonus.js: sumRows считает итоги по категориям с �
   assert.deepEqual({ ...rows[0].items[0].parts[1] }, { l: 'Район', n: 1, p: 2000, v: 2000 });
   assert.deepEqual({ ...rows[0].items[1].parts[0] }, { l: '', n: 3, p: 500, v: 1500 });
 });
+
+function createRichBonusEnv(opts = {}) {
+  const noop = () => {};
+  const els = new Map();
+  const listeners = {};
+  const toasts = [];
+  const pushStates = [];
+  const fbUpdates = [];
+  const fbPushes = [];
+  const fbRemoves = [];
+  let tableViewerArg = null;
+  let fabBtn = null;
+
+  const mkEl = (tag = 'div') => {
+    const classes = new Set();
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: '',
+      className: '',
+      innerHTML: '',
+      textContent: '',
+      value: '',
+      disabled: false,
+      onclick: null,
+      click() { if (typeof this.onclick === 'function') this.onclick(); },
+      children: [],
+      classList: {
+        add: c => classes.add(c),
+        remove: c => classes.delete(c),
+        contains: c => classes.has(c),
+        toggle: (c, v) => (v === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (v ? classes.add(c) : classes.delete(c)))
+      },
+      appendChild(child) {
+        this.children.push(child);
+        if (child && child.id) els.set(child.id, child);
+        return child;
+      },
+      remove() {
+        if (this.id && els.get(this.id) === this) els.delete(this.id);
+      },
+      querySelector(sel) {
+        if (sel === '#pkNo') return els.get('pkNo') || null;
+        return null;
+      },
+      querySelectorAll: () => [],
+      addEventListener: noop
+    };
+    return el;
+  };
+
+  // Заранее создаём кнопки, которые ищет bonus.js
+  ['bnMdl', 'bnList', 'bnTot', 'bnQty', 'bnSm', 'bnSmList', 'bnSmTot', 'bnSmQty', 'bnSave', 'bnRst', 'bnSmCsv', 'bnSumB', 'bnSmX'].forEach(id => {
+    const e = mkEl('div');
+    e.id = id;
+    els.set(id, e);
+  });
+
+  const ls = new Map(Object.entries(opts.ls || {}));
+  let authResolve = null;
+  const authReady = new Promise(r => { authResolve = r; });
+
+  const win = {
+    console,
+    Math,
+    Number,
+    Date,
+    setTimeout: () => 0,
+    clearTimeout: noop,
+    addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
+    getLang: () => opts.lang || 'ru',
+    toast: (msg, type) => toasts.push({ msg, type }),
+    askC: opts.askC || (() => Promise.resolve(true)),
+    history: {
+      state: {},
+      pushState: st => pushStates.push(st),
+      back: noop
+    },
+    TableViewer: opts.withTableViewer ? { open: arg => { tableViewerArg = arg; } } : undefined,
+    EB_CATALOG: {
+      PRE: opts.pre || [
+        {
+          pk: 'wardrobe',
+          name: 'Պահարաններ',
+          subs: [{ sk: 'b', name: '3 դուռ', price: 1000, price2: 1300 }]
+        }
+      ],
+      nm: v => ({ 'Պահարաններ': 'Шкафы', '3 դուռ': '3 двери' }[v] || v),
+      furnitureName: v => (opts.lang === 'hy' ? v : ({ 'Պահարաններ': 'Шкафы', '3 դուռ': '3 двери' }[v] || v))
+    },
+    StorageService: {
+      get: (k, def) => (ls.has(k) ? ls.get(k) : def),
+      getJSON: (_k, def) => (opts.bon !== undefined ? opts.bon : def),
+      setJSON: noop
+    },
+    localStorage: {
+      getItem: k => (ls.has(k) ? ls.get(k) : null),
+      setItem: (k, v) => ls.set(k, String(v)),
+      removeItem: k => ls.delete(k)
+    },
+    sessionStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    MutationObserver: class { observe() {} },
+    _fbAuthDone: !!opts.fbAuthDone,
+    _fbAuthReady: authReady,
+    firebase: opts.noFirebase ? undefined : {
+      apps: [{}],
+      database: () => ({
+        ref: p => ({
+          on: () => () => {},
+          off: noop,
+          update: obj => {
+            fbUpdates.push({ path: p, obj });
+            return opts.failUpdate ? Promise.reject(new Error('offline')) : Promise.resolve();
+          },
+          push: obj => {
+            fbPushes.push({ path: p, obj });
+            return opts.failPush ? Promise.reject(new Error('offline')) : Promise.resolve();
+          },
+          remove: () => {
+            fbRemoves.push(p);
+            return opts.failRemove ? Promise.reject(new Error('offline')) : Promise.resolve();
+          }
+        })
+      })
+    },
+    document: {
+      documentElement: { classList: { toggle: noop } },
+      head: { appendChild: noop },
+      body: {
+        classList: { toggle: noop },
+        appendChild(el) {
+          if (el && el.className === 'fab fab-l') fabBtn = el;
+          if (el && el.id) {
+            els.set(el.id, el);
+            if (el.id === 'mPick') {
+              const pkNo = mkEl('button'); pkNo.id = 'pkNo';
+              const pkOk = mkEl('button'); pkOk.id = 'pkOk';
+              const pkM = mkEl('select'); pkM.id = 'pkM'; pkM.value = '12';
+              const pkY = mkEl('input'); pkY.id = 'pkY'; pkY.value = '2026';
+              els.set('pkNo', pkNo); els.set('pkOk', pkOk); els.set('pkM', pkM); els.set('pkY', pkY);
+            }
+          }
+        }
+      },
+      getElementById: id => els.get(id) || null,
+      querySelector: () => null,
+      createElement: tag => mkEl(tag),
+      addEventListener: noop
+    }
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8'), ctx, { filename: 'bonus.js' });
+  return {
+    win,
+    ui: ctx.window._bonusUi,
+    els,
+    listeners,
+    toasts,
+    pushStates,
+    fbUpdates,
+    fbPushes,
+    fbRemoves,
+    getTableViewerArg: () => tableViewerArg,
+    getFab: () => fabBtn,
+    triggerAuthReady: () => { win._fbAuthDone = true; authResolve(); return authReady; }
+  };
+}
+
+test('bonus.js (B-22): saveMonth и resetQty в офлайне или при ошибке БД не обнуляют локальные данные', async () => {
+  const bon = [{ pk: 'wardrobe', subs: [{ sk: 'b', qty: 3, qty2: 1 }] }];
+
+  // 1. Офлайн (!fbAuthDone)
+  const offEnv = createRichBonusEnv({ ls: { USER_CAR: 'BB' }, bon, fbAuthDone: false });
+  await offEnv.ui.resetQty();
+  assert.equal(offEnv.ui.getB()[0].subs[0].qty, 3, 'В офлайне resetQty не должен обнулять B');
+  assert.ok(offEnv.toasts.some(t => t.type === 'err'));
+
+  await offEnv.ui.saveMonth('2026-12');
+  assert.equal(offEnv.ui.getB()[0].subs[0].qty, 3, 'В офлайне saveMonth не должен обнулять B');
+
+  // 2. Ошибка сети в update()
+  const failEnv = createRichBonusEnv({ ls: { USER_CAR: 'BB' }, bon, fbAuthDone: true, failUpdate: true });
+  const saveP = failEnv.ui.saveMonth('2026-12');
+  await new Promise(r => setImmediate(r));
+  failEnv.els.get('pkOk').onclick();
+  await saveP;
+  assert.equal(failEnv.fbUpdates.length, 1);
+  assert.equal(failEnv.ui.getB()[0].subs[0].qty, 3, 'При ошибке update() локальный B не обнуляется');
+  assert.ok(failEnv.toasts.some(t => t.type === 'err'));
+
+  // 3. Успешный атомарный saveMonth -> единый update({ hist/..., qty: null, docs: null, t })
+  const okEnv = createRichBonusEnv({ ls: { USER_CAR: 'BB' }, bon, fbAuthDone: true });
+  const okP = okEnv.ui.saveMonth('2026-12');
+  await new Promise(r => setImmediate(r));
+  okEnv.els.get('pkOk').onclick();
+  await okP;
+  assert.equal(okEnv.fbUpdates.length, 1);
+  assert.equal(okEnv.fbUpdates[0].path, 'cars/BB');
+  const keys = Object.keys(okEnv.fbUpdates[0].obj);
+  assert.ok(keys.some(k => k.startsWith('hist/')), 'В атомарном update должна быть запись hist/<id>');
+  assert.equal(okEnv.fbUpdates[0].obj.qty, null);
+  assert.equal(okEnv.fbUpdates[0].obj.docs, null);
+  assert.equal(okEnv.ui.getB()[0].subs[0].qty, 0, 'После успешного await update() локальный B обнулён');
+});
+
+test('bonus.js (B-24): openBon с Event или кликом по FAB пушит {bn:1} в history, openBon(true) — нет', () => {
+  const env = createRichBonusEnv({ ls: { USER_CAR: 'BB' }, fbAuthDone: true });
+  env.getFab().onclick({ type: 'click' });
+  assert.equal(env.pushStates.length, 1);
+  assert.deepEqual({ ...env.pushStates[0] }, { bn: 1 });
+
+  env.ui.openBon({ type: 'click' });
+  assert.equal(env.pushStates.length, 2, 'Передача Event не должна трактоваться как noPush=true');
+
+  env.ui.openBon(true);
+  assert.equal(env.pushStates.length, 2, 'Явное openBon(true) не должно пушить в history');
+});
+
+test('bonus.js (B-25): смена экипажа изолирует буферы _qtyBuf и _manBuf от нового экипажа', async () => {
+  const env = createRichBonusEnv({ ls: { USER_CAR: 'AA' }, fbAuthDone: false });
+  // Буферизуем правки для экипажа AA до готовности Firebase
+  env.ui.save('wardrobe', 'b', '', 4);
+  env.ui.queueManualLog('wardrobe', 'b', '', 4, 1000);
+  env.ui.flushQty();
+  env.ui.flushManualLog();
+  // Меняем экипаж на BB до прихода _fbAuthReady
+  env.ui.bindCarPool('BB');
+  await env.triggerAuthReady();
+  await new Promise(r => setImmediate(r));
+  assert.equal(env.fbUpdates.filter(u => u.path === 'cars/BB').length, 0, 'Правки старого экипажа AA не должны попасть в cars/BB');
+  assert.equal(env.fbPushes.filter(p => p.path === 'cars/BB/docs').length, 0, 'Лог старого экипажа AA не должен попасть в cars/BB/docs');
+});
+
+test('bonus.js (B-26): exportBonusMonthCsv передаёт в TableViewer.open русские строки даже при lang=hy', () => {
+  const bon = [{ pk: 'wardrobe', subs: [{ sk: 'b', qty: 2, qty2: 1 }] }];
+  const env = createRichBonusEnv({ ls: { USER_CAR: 'BB' }, bon, lang: 'hy', withTableViewer: true });
+  env.ui.exportBonusMonthCsv();
+  const tv = env.getTableViewerArg();
+  assert.ok(tv, 'TableViewer.open должен быть вызван');
+  assert.equal(tv.title, 'Экипаж BB · Текущий месяц');
+  assert.deepEqual([...tv.headers], ['Категория', 'Позиция мебели', 'Зона', 'Кол-во (шт)', 'Тариф (֏)', 'Сумма (֏)']);
+  assert.equal(tv.rows[0][0], 'Шкафы');
+  assert.equal(tv.rows[0][1], '3 двери');
+  assert.equal(tv.rows[0][2], 'Город');
+  assert.equal(tv.rows[1][2], 'Район');
+  assert.equal(tv.totalRow[0], 'ИТОГО');
+});
+
+test('bonus.js (B-30): XSS-экранирование, защита без items/parts и резолв pickMonth при popstate', async () => {
+  const env = createRichBonusEnv({ ls: { USER_CAR: 'BB' } });
+  const rHtml = env.ui.rowHtml('a" onclick="alert(1)', 'Май', '', 100, 1, false);
+  assert.ok(!rHtml.includes('" onclick="'), 'Атрибут data-m должен экранироваться');
+  assert.ok(rHtml.includes('&quot;'));
+
+  const dHtml = env.ui.buildModernDetail([
+    { name: 'Шкафы', sum: 1000, items: [{ name: '3 двери', parts: [{ l: '<img src=x onerror=1>', n: 1, p: 1000, v: 1000 }] }] },
+    { name: 'Битая', sum: 0 } // без items
+  ], 'Тест', '', false);
+  assert.ok(!dHtml.includes('<img src=x'), 'z.l должен экранироваться');
+  assert.ok(dHtml.includes('&lt;img src=x'));
+
+  // Не падает при null/undefined
+  assert.ok(env.ui.buildModernDetail(null, 'Пусто', '', false).includes('Ничего не выбрано'));
+
+  // popstate при открытом mPick резолвит pickMonth в null
+  const pPick = env.ui.pickMonth('2026-12');
+  assert.ok(env.els.get('mPick'));
+  env.listeners.popstate.forEach(fn => fn());
+  const picked = await pPick;
+  assert.equal(picked, null, 'popstate должен резолвить pickMonth(null) через кнопку отмены');
+});

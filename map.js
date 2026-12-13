@@ -113,7 +113,7 @@
   m.innerHTML='<div class="mapm-h"><span class="mapm-t"><span class="mapm-tic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg></span><span>Карта</span></span><span class="mapm-b"><button class="mdl-x" id="mapN"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 19 21 12 17 5 21 12 2"/></svg><span>Север</span></button><button class="mdl-x" id="mapFit"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>Весь маршрут</span></button><button class="mdl-x mapm-c" id="mapX" aria-label="Закрыть"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 5l14 14M19 5L5 19"/></svg></button></span></div><div id="mapBox"></div><div id="mapInfo"></div>';
   document.body.appendChild(m);
   g('mapX').onclick=()=>closeMap();
-  g('mapFit').onclick=()=>{if(typeof stopNav==='function'&&_nav&&_nav.on)stopNav();if(_fit)_fit()};
+  g('mapFit').onclick=()=>{if(typeof stopNav==='function'&&_nav&&_nav.on){stopNav();return;}if(_fit)_fit()};
   g('mapN').onclick=()=>{if(_map)_map.easeTo({bearing:0,pitch:0,duration:350})};
   return m;
  }
@@ -168,27 +168,50 @@
   d+=Math.hypot((s.lat-coords[s.idx][1])*111132,(s.lon-coords[s.idx][0])*85000);
   return d;
  }
- function snapToRoute(lat,lon,coords){
+ function angDiffDeg(a,b){
+  return Math.abs(((a-b+540)%360)-180);
+ }
+ function snapToRoute(lat,lon,coords,curBearing,maxWindowM){
   const ky=111132,kx=85000;
-  let best=1e9,bLat=lat,bLon=lon,bBrg=null,bIdx=0;
-  for(let i=0;i<coords.length-1;i++){
-   const la1=coords[i][1],lo1=coords[i][0],la2=coords[i+1][1],lo2=coords[i+1][0];
-   const px=(lon-lo1)*kx,py=(lat-la1)*ky,dx=(lo2-lo1)*kx,dy=(la2-la1)*ky;
-   const l2=dx*dx+dy*dy;
-   let t=l2>0?(px*dx+py*dy)/l2:0;
-   if(t<0)t=0;else if(t>1)t=1;
-   const sLa=la1+(la2-la1)*t,sLo=lo1+(lo2-lo1)*t;
-   const d=Math.hypot((lat-sLa)*ky,(lon-sLo)*kx);
-   if(d<best){best=d;bLat=sLa;bLon=sLo;bIdx=i;if(l2>4)bBrg=calcBearing(la1,lo1,la2,lo2);}
+  const hasBrg=curBearing!=null&&Number.isFinite(curBearing);
+  const useWin=maxWindowM!=null&&Number.isFinite(maxWindowM)&&maxWindowM>0;
+  const scan=limitM=>{
+   let best=1e9,bLat=lat,bLon=lon,bBrg=null,bIdx=0,bAlong=0;
+   let bestAl=1e9,alLat=lat,alLon=lon,alBrg=null,alIdx=0,alAlong=0;
+   let cumLen=0;
+   for(let i=0;i<coords.length-1;i++){
+    const la1=coords[i][1],lo1=coords[i][0],la2=coords[i+1][1],lo2=coords[i+1][0];
+    const px=(lon-lo1)*kx,py=(lat-la1)*ky,dx=(lo2-lo1)*kx,dy=(la2-la1)*ky;
+    const l2=dx*dx+dy*dy;
+    const segLen=Math.sqrt(l2);
+    let t=l2>0?(px*dx+py*dy)/l2:0;
+    if(t<0)t=0;else if(t>1)t=1;
+    const sLa=la1+(la2-la1)*t,sLo=lo1+(lo2-lo1)*t;
+    const d=Math.hypot((lat-sLa)*ky,(lon-sLo)*kx);
+    const sBrg=l2>4?calcBearing(la1,lo1,la2,lo2):null;
+    const along=cumLen+segLen*t;
+    if(d<best){best=d;bLat=sLa;bLon=sLo;bIdx=i;bBrg=sBrg;bAlong=along;}
+    if(hasBrg&&(sBrg==null||angDiffDeg(sBrg,curBearing)<75)){
+     if(d<bestAl){bestAl=d;alLat=sLa;alLon=sLo;alIdx=i;alBrg=sBrg;alAlong=along;}
+    }
+    cumLen+=segLen;
+    if(limitM>0&&cumLen>=limitM)break;
+   }
+   if(hasBrg&&bestAl<=40)return{lat:alLat,lon:alLon,dist:bestAl,bearing:alBrg,idx:alIdx,along:alAlong};
+   return{lat:bLat,lon:bLon,dist:best,bearing:bBrg,idx:bIdx,along:bAlong};
+  };
+  if(useWin){
+   const winRes=scan(maxWindowM);
+   if(winRes.dist<=40)return winRes;
   }
-  return{lat:bLat,lon:bLon,dist:best,bearing:bBrg,idx:bIdx};
+  return scan(0);
  }
  function advanceAlongRoute(lat,lon,coords,distM){
   if(!coords||coords.length<2||!(distM>0))return null;
   const ky=111132,kx=85000;
-  const limit=Math.min(coords.length-1,8);
-  let best=1e9,bIdx=0,bT=0;
-  for(let i=0;i<limit;i++){
+  const maxSegs=Math.min(coords.length-1,60);
+  let best=1e9,bIdx=0,bT=0,cumLen=0;
+  for(let i=0;i<maxSegs;i++){
    const la1=coords[i][1],lo1=coords[i][0],la2=coords[i+1][1],lo2=coords[i+1][0];
    const px=(lon-lo1)*kx,py=(lat-la1)*ky,dx=(lo2-lo1)*kx,dy=(la2-la1)*ky;
    const l2=dx*dx+dy*dy;
@@ -196,6 +219,8 @@
    if(t<0)t=0;else if(t>1)t=1;
    const d=Math.hypot(px-dx*t,py-dy*t);
    if(d<best){best=d;bIdx=i;bT=t;}
+   cumLen+=Math.sqrt(l2);
+   if(cumLen>=150&&best<=35)break;
   }
   let rem=distM,idx=bIdx,t=bT;
   while(idx<coords.length-1){
@@ -212,6 +237,101 @@
   const last=coords[coords.length-1];
   return{lat:last[1],lon:last[0],bearing:null,idx:coords.length-2};
  }
+ function mapStepsToRoute(steps,coords){
+  if(!Array.isArray(steps)||!steps.length||!Array.isArray(coords)||coords.length<2)return[];
+  const ky=111132,kx=85000;
+  const cum=new Array(coords.length);
+  cum[0]=0;
+  for(let i=0;i<coords.length-1;i++){
+   cum[i+1]=cum[i]+Math.hypot((coords[i+1][1]-coords[i][1])*ky,(coords[i+1][0]-coords[i][0])*kx);
+  }
+  const total=cum[coords.length-1];
+  const out=new Array(steps.length);
+  let minIdx=0,prevAlong=0;
+  for(let s=0;s<steps.length;s++){
+   const st=steps[s];
+   if(s===0){out[s]=0;continue;}
+   if(s===steps.length-1&&st&&st.maneuver&&st.maneuver.type==='arrive'){out[s]=total;continue;}
+   const expStep=steps[s-1]&&Number.isFinite(steps[s-1].distance)?steps[s-1].distance:null;
+   const expAlong=expStep!=null?(prevAlong+expStep):null;
+   const loc=st&&st.maneuver&&st.maneuver.location;
+   if(loc&&loc.length>=2){
+    const lat=loc[1],lon=loc[0];
+    let bestScore=1e18,bestD=1e9,bIdx=minIdx,bAlong=prevAlong;
+    let closeScore=1e18,closeIdx=minIdx,closeAlong=prevAlong,hasClose=false;
+    for(let i=minIdx;i<coords.length-1;i++){
+     const la1=coords[i][1],lo1=coords[i][0],la2=coords[i+1][1],lo2=coords[i+1][0];
+     const px=(lon-lo1)*kx,py=(lat-la1)*ky,dx=(lo2-lo1)*kx,dy=(la2-la1)*ky;
+     const l2=dx*dx+dy*dy;
+     let t=l2>0?(px*dx+py*dy)/l2:0;
+     if(t<0)t=0;else if(t>1)t=1;
+     const d=Math.hypot(px-dx*t,py-dy*t);
+     const along=cum[i]+Math.sqrt(l2)*t;
+     if(along<prevAlong-1)continue;
+     if(d<=35){
+      const sc=expAlong!=null?(Math.abs(along-expAlong)+d*2):(along-prevAlong+d*4);
+      if(sc<closeScore){closeScore=sc;closeIdx=i;closeAlong=along;hasClose=true;}
+     }
+     const gSc=d+(expAlong!=null?Math.abs(along-expAlong)*0.05:0);
+     if(d<bestD||(Math.abs(d-bestD)<1&&gSc<bestScore)){bestD=d;bestScore=gSc;bIdx=i;bAlong=along;}
+    }
+    const chosenIdx=hasClose?closeIdx:bIdx;
+    const chosenAlong=hasClose?closeAlong:bAlong;
+    out[s]=Math.min(total,Math.max(prevAlong,chosenAlong));
+    minIdx=chosenIdx;
+    prevAlong=out[s];
+   }else{
+    const nextA=expAlong!=null?Math.min(total,expAlong):prevAlong;
+    out[s]=Math.max(prevAlong,nextA);
+    prevAlong=out[s];
+   }
+  }
+  return out;
+ }
+ function advanceStepIdx(stepIdx,steps,stepAlongM,routeTotalM,remLenM,posLat,posLon,onRoute){
+  if(!Array.isArray(steps)||steps.length<=1)return 0;
+  let idx=Math.max(0,Math.min(stepIdx||0,steps.length-1));
+  const useAlong=onRoute&&Array.isArray(stepAlongM)&&stepAlongM.length===steps.length&&routeTotalM>0&&Number.isFinite(remLenM);
+  if(useAlong){
+   const progM=Math.max(0,routeTotalM-remLenM);
+   while(idx+1<steps.length-1){
+    const tgtAlong=stepAlongM[idx+1];
+    const dAlong=tgtAlong-progM;
+    if(dAlong<=20){idx++;continue;}
+    const curSt=steps[idx+1],loc1=curSt&&curSt.maneuver&&curSt.maneuver.location;
+    if(dAlong<=45&&loc1&&Number.isFinite(posLat)&&Number.isFinite(posLon)){
+     const d1=Math.hypot((loc1[1]-posLat)*111132,(loc1[0]-posLon)*85000);
+     if(d1<28){idx++;continue;}
+    }
+    break;
+   }
+   return idx;
+  }
+  while(idx+1<steps.length-1){
+   const curSt=steps[idx+1],nxtSt=steps[idx+2];
+   const loc1=curSt&&curSt.maneuver&&curSt.maneuver.location;
+   const d1=(loc1&&Number.isFinite(posLat)&&Number.isFinite(posLon))?Math.hypot((loc1[1]-posLat)*111132,(loc1[0]-posLon)*85000):1e9;
+   if(d1<30){idx++;continue;}
+   const loc2=nxtSt&&nxtSt.maneuver&&nxtSt.maneuver.location;
+   if(loc2&&Number.isFinite(posLat)&&Number.isFinite(posLon)){
+    const d2=Math.hypot((loc2[1]-posLat)*111132,(loc2[0]-posLon)*85000);
+    if(d2+25<d1&&d1>45){idx++;continue;}
+   }
+   break;
+  }
+  return idx;
+ }
+ function evalGpsStep(rawSpd,dtGps,stepM,acc,firstGps,hasPrev){
+  const staleGps=dtGps>15&&(acc==null||acc<=60);
+  let effSpd=rawSpd;
+  if(effSpd==null&&!firstGps&&hasPrev&&dtGps>=0.4&&(dtGps<=15||staleGps)&&stepM>=4&&(acc==null||acc<=(staleGps?60:45))){
+   const est=stepM/dtGps;
+   if(est>=1.2&&est<=42)effSpd=est;
+  }
+  const moving=effSpd!=null?effSpd>=0.7:false;
+  const rejectJump=!firstGps&&hasPrev&&!moving&&!staleGps&&stepM>18&&(acc==null||acc>15);
+  return{effSpd,moving,staleGps,rejectJump};
+ }
  function renderCameras(map,coords,onDone){
   clearCamMarkers();
   if(!coords||coords.length<2){if(onDone)onDone(0);return}
@@ -223,7 +343,7 @@
   }
   minLa-=0.002;maxLa+=0.002;minLo-=0.002;maxLo+=0.002;
   loadCams().then(cams=>{
-   if(_map!==map)return;
+   if(_map!==map||!_nav||!_nav.on)return;
    clearCamMarkers();
    let cnt=0;
    cams.forEach(c=>{
@@ -282,7 +402,7 @@
    if(n.raf){try{cancelAnimationFrame(n.raf)}catch(e){}}
    if(n.watchId!=null&&navigator.geolocation){try{navigator.geolocation.clearWatch(n.watchId)}catch(e){}}
    if(n.ctrl){try{n.ctrl.abort()}catch(e){}}
-   if(n.wl){try{n.wl.release()}catch(e){}}
+   if(n.wl){try{n.wl.release()}catch(e){}n.wl=null}
    if(n.onMapMove&&_map){try{_map.off('move',n.onMapMove)}catch(e){}}
    if(n.onVis){try{document.removeEventListener('visibilitychange',n.onVis)}catch(e){}}
    if(n.mk){try{n.mk.remove()}catch(e){}}
@@ -293,18 +413,19 @@
   const nh=g('navHud');if(nh)nh.classList.remove('soon','now');
   if(!silent&&_map){
    try{if(_map.getSource('route-head-src'))_map.getSource('route-head-src').setData({type:'Feature',geometry:{type:'LineString',coordinates:[]}})}catch(e){}
-   _map.easeTo({pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:350});
-   if(typeof _resetView==='function')_resetView();
+   if(typeof _resetView==='function')_resetView(true);
+   else _map.easeTo({pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:350});
   }
  }
- let _resetView=null,_mapRO=null;
+ let _resetView=null,_mapRO=null,_mapBackTm=null;
  function closeMap(src){
   stopNav(true);
   clearCamMarkers();
   _tok++;_fit=null;_resetView=null;_startNavFn=null;
+  if(_mapBackTm){clearTimeout(_mapBackTm);_mapBackTm=null}
   if(_mapRO){try{_mapRO.disconnect()}catch(e){}_mapRO=null}
   if(_routeCtrl){try{_routeCtrl.abort()}catch(e){}_routeCtrl=null}
-  if(src!=='pop'){try{if(history.state&&history.state.map)setTimeout(()=>history.back(),0)}catch(e){}}
+  if(src!=='pop'){try{if(history.state&&history.state.map){const t=_tok;_mapBackTm=setTimeout(()=>{_mapBackTm=null;if(_tok===t&&history.state&&history.state.map)history.back()},0)}}catch(e){}}
   if(_map){try{_map.remove()}catch(e){}_map=null}
   const m=g('mapM');if(m)m.classList.remove('open');
   lock(false);
@@ -322,7 +443,8 @@
   let sv={};try{sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
   const start=sv.startPt&&typeof sv.startPt.lat==='number'&&Number.isFinite(sv.startPt.lat)&&typeof sv.startPt.lon==='number'&&Number.isFinite(sv.startPt.lon)?sv.startPt:null;
   const m=ensureModal(),tok=++_tok;
-  m.classList.add('open');lock(true);try{history.pushState({map:1},'')}catch(e){}
+  if(_mapBackTm){clearTimeout(_mapBackTm);_mapBackTm=null}
+  m.classList.add('open');lock(true);try{if(!(history.state&&history.state.map))history.pushState({map:1},'')}catch(e){}
   g('mapInfo').textContent='Загружаю карту...';
   try{await loadMapLibre()}catch(e){
    if(tok!==_tok)return;
@@ -417,10 +539,16 @@
   cBtn.onclick=()=>{if(_nav&&_nav.on){_nav.follow=true;cBtn.classList.remove('show');const cp=_nav.visPos||_nav.lastPos;const cb=_nav.camBrg!=null?_nav.camBrg:(_nav.visBrg!=null?_nav.visBrg:(_nav.bearing||0));const nz=navZoom(_nav);_nav.visZoom=nz;if(cp){_nav.centeringUntil=performance.now()+360;_map.easeTo({center:[cp.lon,cp.lat],zoom:nz,pitch:58,bearing:cb,padding:navPad(),duration:350})}}};
   map.on('dragstart',()=>{if(_nav&&_nav.on&&_nav.follow){_nav.follow=false;cBtn.classList.add('show')}});
 
-  _fit=()=>{
+  _fit=(resetOrient)=>{
    if(_map!==map||!ll.length)return;
-   if(ll.length===1)map.easeTo({center:ll[0],zoom:15,duration:350});
-   else map.fitBounds(bounds,{padding:46,maxZoom:16,bearing:map.getBearing(),pitch:map.getPitch(),duration:350});
+   const reset=resetOrient===true;
+   if(ll.length===1){
+    const o={center:ll[0],zoom:15,duration:350};
+    if(reset){o.pitch=0;o.bearing=0;o.padding={top:0,bottom:0,left:0,right:0};}
+    map.easeTo(o);
+   }else{
+    map.fitBounds(bounds,{padding:46,maxZoom:16,bearing:reset?0:map.getBearing(),pitch:reset?0:map.getPitch(),duration:350});
+   }
   };
   if(ll.length>1)map.fitBounds(bounds,{padding:46,maxZoom:16,duration:0});
   else if(ll.length===1)map.jumpTo({center:ll[0],zoom:15});
@@ -507,7 +635,7 @@
    const tc=sat?'#ffffff':'#E6EDF5';
    const hc=sat?'#0f172a':'#1D2432';
    const hw=sat?1.5:1.7;
-   const lng=(window.LANG||(function(){try{return localStorage.getItem('LANG')}catch(e){return ''}})()||'ru');
+   const lng=((typeof window.getLang==='function'?window.getLang():'')||(function(){try{return localStorage.getItem('LANG')}catch(e){return ''}})()||'ru');
    const nameExpr=lng==='hy'
     ?['coalesce',['get','name:hy'],['get','name:arm'],['get','name'],['get','name:ru'],['get','name_en']]
     :lng==='en'
@@ -599,7 +727,7 @@
     styleReady=true;
     const stObj=map.getStyle();
     const layers=(stObj&&stObj.layers)?stObj.layers.slice():[];
-    const own=new Set(['sat-layer','sat-housenum','kentron-fill','kentron-line','saralanj-glow','saralanj-line','route-glow','route-dash','route-solid']);
+    const own=new Set(['sat-layer','sat-housenum','kentron-fill','kentron-line','saralanj-glow','saralanj-line','route-glow','route-dash','route-solid','route-head-glow','route-head-dash','route-head-solid']);
     origMeta=layers.filter(l=>!own.has(l.id)).map(l=>({id:l.id,type:l.type,vis:(l.layout&&l.layout.visibility)||'visible',color:(l.paint&&l.paint['line-color'])!==undefined?l.paint['line-color']:undefined}));
     const sym=layers.find(l=>l.type==='symbol');
     const firstSymId=sym?sym.id:undefined;
@@ -668,7 +796,7 @@
     }catch(e){}
    }
   });
-  setTimeout(()=>{if(_map===map){map.resize();if(ll.length>1)map.fitBounds(bounds,{padding:46,maxZoom:16,duration:0})}},160);
+  setTimeout(()=>{if(_map===map){map.resize();if(!(_nav&&_nav.on)&&ll.length>1)map.fitBounds(bounds,{padding:46,maxZoom:16,duration:0})}},160);
   if(typeof ResizeObserver!=='undefined'&&box){_mapRO=new ResizeObserver(()=>{if(_map===map)map.resize()});_mapRO.observe(box);}
 
   let note='Линия по прямой (загружаю дороги...)',_camCount=0;
@@ -685,12 +813,12 @@
    }
   };
   let _overviewCoords=ll.slice(),_overviewDashed=true;
-  _resetView=()=>{
+  _resetView=(resetOrient)=>{
    clearCamMarkers();
    _camCount=0;
    setRouteLine(_overviewCoords,_overviewDashed);
    info();
-   if(_fit)_fit();
+   if(_fit)_fit(resetOrient);
   };
   function info(){
    const gi=g('mapInfo');if(!gi)return;
@@ -748,9 +876,13 @@
     if(hud._html!==hh){hud._html=hh;hud.innerHTML=hh;}
     return;
    }
-   const showSt=n.steps[n.stepIdx+1]||st;
+   const showIdx=n.stepIdx+1<n.steps.length?n.stepIdx+1:n.stepIdx;
+   const showSt=n.steps[showIdx]||st;
    let dStep=0;
-   if(showSt&&showSt.maneuver&&showSt.maneuver.location&&n.lastPos){
+   if(n.onRoute&&Array.isArray(n.stepAlongM)&&n.stepAlongM[showIdx]!=null&&n.routeTotalM>0&&n.coords.length>=2){
+    const curLen=routeLenM(n.coords);
+    dStep=Math.max(0,n.stepAlongM[showIdx]-(n.routeTotalM-curLen));
+   }else if(showSt&&showSt.maneuver&&showSt.maneuver.location&&n.lastPos){
     const loc=showSt.maneuver.location;
     dStep=n.coords.length>=2?routeDistTo(loc[1],loc[0],n.coords):Math.hypot((loc[1]-n.lastPos.lat)*111132,(loc[0]-n.lastPos.lon)*85000);
    }else if(n.lastPos&&Number.isFinite(dToTgt)){
@@ -767,17 +899,21 @@
    if(!_nav||_nav!==n||_map!==map)return;
    n.rerouting=true;n.lastReroute=Date.now();
    if(n.ctrl){try{n.ctrl.abort()}catch(e){}}
-   n.ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+   const myCtrl=typeof AbortController!=='undefined'?new AbortController():null;
+   n.ctrl=myCtrl;
    try{
-    const r0=await fetchNavRoute(fromPt,{lat:+n.target.lat,lon:+n.target.lon},n.ctrl?n.ctrl.signal:undefined);
-    if(_nav!==n||_map!==map)return;
+    const r0=await fetchNavRoute(fromPt,{lat:+n.target.lat,lon:+n.target.lon},myCtrl?myCtrl.signal:undefined);
+    if(_nav!==n||_map!==map||n.ctrl!==myCtrl)return;
     const rc=r0&&r0.geometry&&r0.geometry.coordinates;
     if(rc&&rc.length){
      n.coords=rc;
-     n.remD=r0.distance||routeLenM(rc);
+     const geomLen=routeLenM(rc);
+     n.routeTotalM=geomLen;
+     n.remD=r0.distance||geomLen;
      n.remT=r0.duration||Math.round(n.remD/11);
      n.origD=n.remD;n.origT=n.remT;
      n.steps=(r0.legs||[]).flatMap(lg=>lg.steps||[]);
+     n.stepAlongM=mapStepsToRoute(n.steps,rc);
      n.stepIdx=0;
      if(!n.hasHeading&&rc.length>=2){
       n.bearing=calcBearing(rc[0][1],rc[0][0],rc[1][1],rc[1][0]);
@@ -790,6 +926,7 @@
      updHud();info();
     }
    }catch(e){
+    if(n.ctrl!==myCtrl)return;
     if(!e||e.name!=='AbortError'){
      n.lastReroute=Date.now()+4500;
      if(!n.lastNetErr||Date.now()-n.lastNetErr>20000){
@@ -797,7 +934,7 @@
       window.toast&&toast('Нет связи для перестроения маршрута','err');
      }
     }
-   }finally{n.rerouting=false}
+   }finally{if(n.ctrl===myCtrl)n.rerouting=false}
   };
   const startNav=target=>{
    if(!target||!Number.isFinite(+target.lat)||!Number.isFinite(+target.lon))return;
@@ -808,7 +945,7 @@
    drvEl.innerHTML='<svg viewBox="0 0 36 36"><path d="M18 3L31 30L18 24.5L5 30Z" fill="#fde047" stroke="#78350f" stroke-width="1.6" stroke-linejoin="round"/><path d="M18 3L31 30L18 24.5Z" fill="#f59e0b"/><path d="M18 24.5L31 30L18 28L5 30Z" fill="#b45309"/></svg>';
    const initPos=start?{lat:start.lat,lon:start.lon}:{lat:+target.lat,lon:+target.lon};
    box.appendChild(drvEl);
-   const n={on:true,watchId:null,ctrl:null,wl:null,mk:null,drvEl:drvEl,onMapMove:null,onVis:null,target:target,follow:true,onRoute:false,steps:[],stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,camBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,lastHeadSyncAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
+   const n={on:true,watchId:null,ctrl:null,wl:null,mk:null,drvEl:drvEl,onMapMove:null,onVis:null,target:target,follow:true,onRoute:false,steps:[],stepAlongM:[],routeTotalM:0,stepIdx:0,coords:[[initPos.lon,initPos.lat],[+target.lon,+target.lat]],remD:0,remT:0,origD:0,origT:0,lastPos:start?{lat:start.lat,lon:start.lon}:null,visPos:{lat:initPos.lat,lon:initPos.lon},tgtPos:{lat:initPos.lat,lon:initPos.lon},anchorPos:start?{lat:start.lat,lon:start.lon}:null,hasGps:false,hasHeading:false,lastReroute:0,rerouting:false,spd:0,rawSpdMs:0,bearing:0,visBrg:0,camBrg:0,tgtBrg:0,visZoom:18.3,lastGpsAt:0,lastHeadSyncAt:0,headNext:null,lastTailHead:null,centeringUntil:0,zoomBias:0};
    _nav=n;
    const syncDrvEl=()=>{
     if(_nav!==n||!drvEl)return;
@@ -834,7 +971,7 @@
    hud._html='<div class="nav-hud-ic">'+turnSvg('up')+'</div><div class="nav-hud-d">...</div>';
    hud.innerHTML=hud._html;
    info();
-   const reqWakeLock=()=>{try{if(!document.hidden&&navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(w=>{if(_nav===n)n.wl=w;else w.release()}).catch(()=>{})}catch(e){}};
+   const reqWakeLock=()=>{try{if(!document.hidden&&navigator.wakeLock&&navigator.wakeLock.request)navigator.wakeLock.request('screen').then(w=>{if(_nav===n){if(n.wl&&n.wl!==w){try{n.wl.release()}catch(e){}}n.wl=w;}else{try{w.release()}catch(e){}}}).catch(()=>{})}catch(e){}};
    reqWakeLock();
    n.onVis=()=>{if(_nav!==n)return;if(!document.hidden){reqWakeLock();prevT=performance.now();if(!n.raf)n.raf=requestAnimationFrame(tick)}};
    document.addEventListener('visibilitychange',n.onVis);
@@ -922,18 +1059,15 @@
     const nowTs=performance.now();
     const dtGps=n.lastGpsAt>0?(nowTs-n.lastGpsAt)/1000:0;
     const rawSpd=(pos.coords.speed!=null&&Number.isFinite(pos.coords.speed)&&pos.coords.speed>=0)?pos.coords.speed:null;
-    const snap=n.coords.length>=2?snapToRoute(lat,lon,n.coords):null;
+    const snapBrg=(n.hasHeading&&(rawSpd==null||rawSpd>=0.8))?n.bearing:null;
+    const snap=n.coords.length>=2?snapToRoute(lat,lon,n.coords,snapBrg,500):null;
     const onRoute=snap&&snap.dist<=32;
     const dispLat=onRoute?snap.lat:lat;
     const dispLon=onRoute?snap.lon:lon;
     const stepM=prev?Math.hypot((dispLat-prev.lat)*111132,(dispLon-prev.lon)*85000):999;
-    let effSpd=rawSpd;
-    if(effSpd==null&&!firstGps&&prev&&dtGps>=0.4&&dtGps<=15&&stepM>=4&&(acc==null||acc<=45)){
-     const est=stepM/dtGps;
-     if(est>=1.2&&est<=42)effSpd=est;
-    }
-    const moving=effSpd!=null?effSpd>=0.7:false;
-    if(!firstGps&&prev&&!moving&&stepM>18&&(acc==null||acc>15))return;
+    const gEv=evalGpsStep(rawSpd,dtGps,stepM,acc,firstGps,!!prev);
+    const effSpd=gEv.effSpd,moving=gEv.moving;
+    if(gEv.rejectJump)return;
     const minStep=onRoute?(moving?0.5:((acc!=null&&acc<=30)?1.2:3.5)):((acc!=null&&acc<=25)?2.5:6);
     if(!firstGps&&prev&&!moving&&stepM<minStep){
      if(n.spd!==0||n.rawSpdMs!==0){n.spd=0;n.rawSpdMs=0;info();}
@@ -1003,26 +1137,14 @@
       buildNavPath({lat:lat,lon:lon,bearing:brgOut},n);
      }
     }
-    if(n.steps.length>1&&n.stepIdx+1<n.steps.length){
-     const curSt=n.steps[n.stepIdx+1],nxtSt=n.steps[n.stepIdx+2];
-     const loc1=curSt&&curSt.maneuver&&curSt.maneuver.location;
-     const d1=loc1?Math.hypot((loc1[1]-lat)*111132,(loc1[0]-lon)*85000):1e9;
-     if(d1<35&&n.stepIdx+1<n.steps.length-1){
-      n.stepIdx++;
-     }else if(n.coords.length>=2&&loc1&&n.stepIdx+1<n.steps.length-1){
-      const vx=(n.coords[1][0]-n.coords[0][0])*85000,vy=(n.coords[1][1]-n.coords[0][1])*111132;
-      const dx=(loc1[0]-n.coords[0][0])*85000,dy=(loc1[1]-n.coords[0][1])*111132;
-      if(vx*dx+vy*dy<0&&d1>25&&d1<140)n.stepIdx++;
-     }else if(!n.coords.length&&nxtSt&&nxtSt.maneuver&&nxtSt.maneuver.location){
-      const loc2=nxtSt.maneuver.location;
-      const d2=Math.hypot((loc2[1]-lat)*111132,(loc2[0]-lon)*85000);
-      if(d2<d1&&d1>45&&n.stepIdx+1<n.steps.length-1)n.stepIdx++;
-     }
-    }
+    let liveD=n.remD;
     if(n.coords.length>=2){
-     const liveD=routeLenM(n.coords);
+     liveD=routeLenM(n.coords);
      n.remD=liveD;
      if(n.origD>0&&n.origT>0)n.remT=Math.max(0,Math.round(n.origT*(liveD/n.origD)));
+    }
+    if(n.steps.length>1&&n.stepIdx+1<n.steps.length){
+     n.stepIdx=advanceStepIdx(n.stepIdx,n.steps,n.stepAlongM,n.routeTotalM,liveD,dispLat,dispLon,!!onRoute);
     }
     updHud();info();
     const dToTgt=Math.hypot((n.target.lat-lat)*111132,(n.target.lon-lon)*85000);
@@ -1035,14 +1157,23 @@
      }else if(typeof window.askC==='function'){
       askC('Вы прибыли на точку:\n«'+n.target.name+'»\n\nОтметить как доставлено?','Доставлено','📦').then(ok=>{
        if(!ok)return;
-       if(typeof window.toggleDone==='function')window.toggleDone(n.target._origIdx);
+       const wasNav=(_nav===n&&n.on);
+       if(typeof window.toggleDone==='function'){
+        const curList=window.CUR||[];
+        const realIdx=curList.findIndex(x=>x&&!x.done&&x.name===n.target.name&&Math.abs(x.lat-n.target.lat)<1e-5&&Math.abs(x.lon-n.target.lon)<1e-5);
+        window.toggleDone(realIdx>=0?realIdx:n.target._origIdx);
+       }
        window.toast&&toast('Точка доставлена');
        if(_map!==map)return;
        const nx=(window.CUR||[]).map((x,idx)=>Object.assign({},x,{_origIdx:idx})).filter(x=>!x.done);
        if(!nx.length){closeMap();return}
+       let sv2={};try{sv2=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
+       if(!wasNav){
+        draw(nx,start,sv2,++_tok);
+        return;
+       }
        const curStart=n.lastPos?{lat:n.lastPos.lat,lon:n.lastPos.lon}:start;
        stopNav(true);
-       let sv2={};try{sv2=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
        draw(nx,curStart,sv2,++_tok);
        if(typeof _startNavFn==='function')_startNavFn(nx[0]);
       });
@@ -1108,7 +1239,7 @@
     }
    }
    if(isDay&&window.ZoneService&&ZoneService.fetchSafeRoute&&ll.length<=25){
-    const total=ll.length-1,segs=new Array(total);let okAny=false,cursor=0;
+    const total=ll.length-1,segs=new Array(total);let okAny=false,hasDirect=false,cursor=0;
     const worker=async()=>{
      while(cursor<total){
       const i=cursor++;
@@ -1119,23 +1250,31 @@
        const rc=r0&&r0.geometry&&r0.geometry.coordinates;
        if(rc&&rc.length){segs[i]=i===0?rc:rc.slice(1);okAny=true;continue}
       }catch(e){if(routeCtrl&&routeCtrl.signal.aborted)throw e}
+      hasDirect=true;
       segs[i]=i===0?[ll[i],ll[i+1]]:[ll[i+1]];
      }
     };
     await Promise.all(Array.from({length:Math.min(3,total)},worker));
-    if(okAny)return segs.flat();
+    if(okAny){
+     const out=segs.flat();
+     out._partial=hasDirect;
+     return out;
+    }
    }
    if(fastC)return fastC;
    throw 0;
   };
   loadSafe().then(c=>{
    if(tok!==_tok||_map!==map)return;
+   const isPartial=!!(c&&c._partial);
    _overviewCoords=c;_overviewDashed=false;
-   try{if(Array.isArray(c)&&c.length>=2&&c.length<=6000)localStorage.setItem('ROUTE_GEO_CACHE',JSON.stringify({key:cacheKey,coords:c}))}catch(e){}
+   if(!isPartial){
+    try{if(Array.isArray(c)&&c.length>=2&&c.length<=6000)localStorage.setItem('ROUTE_GEO_CACHE',JSON.stringify({key:cacheKey,coords:c}))}catch(e){}
+   }
    if(!_nav||!_nav.on){
     setRouteLine(c,false);
    }
-   note='Линия построена по дорогам';info();
+   note=isPartial?'Дороги не загрузились, линия по прямой':'Линия построена по дорогам';info();
   }).catch(()=>{
    if(tok!==_tok||_map!==map)return;
    note='Дороги не загрузились, линия по прямой';info();
@@ -1157,5 +1296,5 @@
  const preLoadMap=()=>{if(navigator.onLine!==false)setTimeout(()=>loadMapLibre().catch(()=>{}),3500)};
  if(document.readyState==='complete')preLoadMap();
  else window.addEventListener('load',preLoadMap,{once:true});
- window._mapGeo={ptSegDistM,distToRouteM,routeLenM,routeDistTo,snapToRoute,fmtDistM,calcBearing,turnInfo};
+ window._mapGeo={ptSegDistM,distToRouteM,routeLenM,routeDistTo,snapToRoute,advanceAlongRoute,mapStepsToRoute,advanceStepIdx,evalGpsStep,fmtDistM,calcBearing,turnInfo};
 })();

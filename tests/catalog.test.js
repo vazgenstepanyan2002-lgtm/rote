@@ -135,3 +135,26 @@ test('catalog.js: applyTariffs синхронно обновляет все пр
   assert.equal(cat.BON_BY_CODE.other_i.p1, 500);
   assert.equal(notified, 2);
 });
+
+test('catalog.js (B-30): sanitizeTariffsMap не обнуляет тариф при null, пустой строке или false', () => {
+  const cat = loadCatalog('ru');
+  const defD = cat.DEFAULT_TARIFFS.bedroom_d;
+  const defI = cat.DEFAULT_TARIFFS.other_i;
+
+  const res = cat.sanitizeTariffsMap({
+    bedroom_d: { p1: null, p2: '' },
+    other_i: { p1: false },
+    other_c: { p1: '   ', p2: [] },
+    other_a: { p1: 0 } // явный ноль допустим
+  });
+
+  assert.equal(res.bedroom_d, undefined, 'null и пустая строка должны возвращать дефолт');
+  assert.equal(res.other_i, undefined, 'boolean false должен возвращать дефолт');
+  assert.equal(res.other_c, undefined, 'пробелы и массив должны возвращать дефолт');
+  assert.deepEqual({ ...res.other_a }, { p1: 0 }, 'явный числовой 0 должен сохраняться');
+
+  cat.applyTariffs({ bedroom_d: { p1: null, p2: '   ' }, other_i: { p1: false } });
+  assert.equal(cat.BON_BY_CODE.bedroom_d.p1, defD.p1);
+  assert.equal(cat.BON_BY_CODE.bedroom_d.p2, defD.p2);
+  assert.equal(cat.BON_BY_CODE.other_i.p1, defI.p1);
+});

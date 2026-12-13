@@ -12,6 +12,9 @@ function loadOnline(opts = {}) {
   const fbRefs = new Map();
   const fetchCalls = [];
 
+  const listeners = new Map();
+  const offCalls = [];
+  const onCalls = [];
   const firebase = opts.noFirebase ? undefined : {
     apps: opts.noApps ? [] : [{}],
     initializeApp: noop,
@@ -34,8 +37,21 @@ function loadOnline(opts = {}) {
           once: async () => ({
             val: () => (fbRefs.has(p) ? fbRefs.get(p) : null)
           }),
-          on: noop,
-          off: noop,
+          on: (ev, cb, errCb) => {
+            onCalls.push(p);
+            listeners.set(p, { cb, errCb });
+            if (opts.onHook) opts.onHook(p, cb, errCb);
+            return cb;
+          },
+          off: (ev, cb) => {
+            offCalls.push(p);
+            const cur = listeners.get(p);
+            if (cur && cur.cb === cb) listeners.delete(p);
+          },
+          child: () => ({
+            set: async () => {},
+            onDisconnect: () => ({ cancel: async () => {}, set: async () => {} })
+          }),
           update: async () => {},
           set: async () => {},
           onDisconnect: () => ({ remove: async () => {}, set: async () => {} })
@@ -62,8 +78,10 @@ function loadOnline(opts = {}) {
     JSON,
     String,
     Object,
+    AbortController,
+    screen: { width: 390, height: 844 },
     document,
-    navigator: { onLine: opts.onLine !== false },
+    navigator: { onLine: opts.onLine !== false, userAgent: 'TestUA' },
     localStorage: {
       getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
       setItem: (k, v) => { store[k] = String(v); },
@@ -75,7 +93,10 @@ function loadOnline(opts = {}) {
       if (opts.fetchImpl) return opts.fetchImpl(url, cfg);
       return { ok: true, status: 200, json: async () => ({ ok: true }) };
     },
-    setInterval: () => 1,
+    setInterval: (fn, ms) => {
+      if (opts.onInterval) opts.onInterval(fn, ms);
+      return 1;
+    },
     clearInterval: noop,
     setTimeout: (fn, ms) => {
       if (ms && ms <= 50) return setTimeout(fn, ms);
@@ -87,7 +108,7 @@ function loadOnline(opts = {}) {
   win.window = win;
   const ctx = vm.createContext(win);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'online.js'), 'utf8'), ctx, { filename: 'online.js' });
-  return { ctx, win, store, fbRefs, fetchCalls };
+  return { ctx, win, store, fbRefs, fetchCalls, listeners, onCalls, offCalls };
 }
 
 test('online.js: _callWorkerAuth отправляет POST с Bearer-токеном и проверяет наличие Firebase/auth', async () => {
@@ -137,4 +158,59 @@ test('online.js: _clearFbSession вызывает /auth/logout и возвращ
 
   const noUser = loadOnline({ user: null });
   assert.equal(await noUser.win._clearFbSession(), false);
+});
+
+test('online.js: B-17 отписка watchCar/watchName при очистке ADM_UID, сброс watchName при ошибке и AbortSignal в _callWorkerAuth', async () => {
+  const intervals = [];
+  let nameErrTriggered = false;
+  let rebindBlockCalls = 0;
+  const env = loadOnline({
+    storage: { ADM_UID: 'u10', USER_NAME: 'Артак', USER_KEY: 'артак' },
+    onInterval: (fn, ms) => { intervals.push({ fn, ms }); },
+    onHook: (p, cb, errCb) => {
+      if (p === 'users/u10/uname' && !nameErrTriggered) {
+        nameErrTriggered = true;
+        if (errCb) errCb(new Error('PERMISSION_DENIED'));
+      }
+    }
+  });
+  env.win._bindBlockWatch = (force) => { if (force) rebindBlockCalls++; };
+  env.fbRefs.set('sessions/fb-u1/uid', 'u10');
+  await env.win._fbAuthReady;
+
+  // Запускаем интервал ожидания инициализации init() (500 мс)
+  for (const it of intervals) {
+    if (it.ms === 500) it.fn();
+  }
+  assert.equal(typeof env.win._syncOnlineWatchers, 'function');
+
+  // После первой ошибки PERMISSION_DENIED слушатель watchName сбросился и переподпишется снова
+  assert.equal(env.onCalls.filter(p => p === 'users/u10/uname').length, 1);
+  env.win._syncOnlineWatchers();
+  assert.equal(env.onCalls.filter(p => p === 'users/u10/uname').length, 2);
+
+  // Смена имени с сервера обновляет USER_NAME/USER_KEY и вызывает _bindBlockWatch(true)
+  const unameSub = env.listeners.get('users/u10/uname');
+  assert.ok(unameSub);
+  unameSub.cb({ val: () => 'Вазген' });
+  assert.equal(env.store.USER_NAME, 'Вазген');
+  assert.equal(env.store.USER_KEY, 'вазген');
+  assert.equal(rebindBlockCalls, 1);
+
+  // Сохраним старый callback watchCar, затем симулируем kick (очистку ADM_UID)
+  const staleCarSub = env.listeners.get('users/u10/car');
+  assert.ok(staleCarSub);
+  delete env.store.ADM_UID;
+  delete env.store.USER_CAR;
+  env.win._syncOnlineWatchers();
+  assert.ok(env.offCalls.includes('users/u10/car'));
+  assert.ok(env.offCalls.includes('users/u10/uname'));
+
+  // Задержанное событие от старого uid не должно вернуть USER_CAR в localStorage
+  staleCarSub.cb({ val: () => 'BB' });
+  assert.equal(env.store.USER_CAR, undefined);
+
+  // _callWorkerAuth передаёт signal от AbortController
+  await env.win._callWorkerAuth('/auth/login', {});
+  assert.ok(env.fetchCalls[0].cfg.signal, '_callWorkerAuth должен передавать AbortSignal');
 });

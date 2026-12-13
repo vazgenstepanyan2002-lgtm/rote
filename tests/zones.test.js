@@ -71,3 +71,76 @@ test('zones.js: segmentIntersectsKentron и countRouteHits ловят перес
   ];
   assert.equal(ZS.countRouteHits(safeRoute), 0, 'Объездной маршрут не должен задевать запретные зоны');
 });
+
+test('zones.js: countRouteHits ловит 2-точечный отрезок целиком внутри Кентрона через проверку середины (B-34)', () => {
+  const p1 = [44.5120, 40.1800];
+  const p2 = [44.5160, 40.1830];
+  assert.equal(ZS.inKentronPoly(p1[1], p1[0]), true);
+  assert.equal(ZS.inKentronPoly(p2[1], p2[0]), true);
+  assert.ok(ZS.countRouteHits([p1, p2]) >= 1);
+});
+
+test('zones.js: fetchSafeRoute в офлайне не ждёт 3.5с _fbAuthReady и пробрасывает AbortError из объездов (B-34)', async () => {
+  // 1) Офлайн: _fbAuthReady никогда не резолвится, но getFbIdToken должен сразу выйти
+  const offWin = {
+    console,
+    navigator: { onLine: false },
+    _fbAuthDone: false,
+    _fbAuthReady: new Promise(() => {}),
+    fetch: async () => { throw new Error('offline'); },
+    AbortController: globalThis.AbortController,
+    setTimeout,
+    clearTimeout
+  };
+  offWin.window = offWin;
+  const offCtx = vm.createContext(offWin);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'zones.js'), 'utf8'), offCtx, { filename: 'zones.js' });
+  const t0 = Date.now();
+  await assert.rejects(() => offCtx.window.ZoneService.fetchSafeRoute(
+    { lat: 40.165, lon: 44.514 },
+    { lat: 40.200, lon: 44.514 },
+    true
+  ));
+  assert.ok(Date.now() - t0 < 500, 'Офлайн не должен ждать 3.5с таймаута _fbAuthReady');
+
+  // 2) Отмена сигнала во время объездов не должна глотаться Promise.allSettled
+  const ac = new AbortController();
+  let callNum = 0;
+  const abWin = {
+    console,
+    navigator: { onLine: true },
+    _fbAuthDone: true,
+    AbortController: globalThis.AbortController,
+    setTimeout,
+    clearTimeout,
+    fetch: async (_url, cfg) => {
+      callNum++;
+      if (callNum === 1) {
+        // Прямой маршрут через Кентрон (даёт hits > 0 → запуск bypasses)
+        return {
+          ok: true,
+          json: async () => ({
+            routes: [{ distance: 1000, geometry: { coordinates: [[44.514, 40.165], [44.514, 40.181], [44.514, 40.200]] } }]
+          })
+        };
+      }
+      // На запросе объезда отменяем сигнал
+      ac.abort();
+      const err = new Error('Aborted');
+      err.name = 'AbortError';
+      throw err;
+    }
+  };
+  abWin.window = abWin;
+  const abCtx = vm.createContext(abWin);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'zones.js'), 'utf8'), abCtx, { filename: 'zones.js' });
+  await assert.rejects(
+    () => abCtx.window.ZoneService.fetchSafeRoute(
+      { lat: 40.165, lon: 44.514 },
+      { lat: 40.200, lon: 44.514 },
+      true,
+      ac.signal
+    ),
+    err => err && err.name === 'AbortError'
+  );
+});

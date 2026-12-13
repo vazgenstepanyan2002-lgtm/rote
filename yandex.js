@@ -4,13 +4,32 @@ let ADR_CACHE = (() => {
   return Array.isArray(v) ? v : [];
  } catch(e) { return []; }
 })();
+function _trimAdrCache(){
+ if(ADR_CACHE.length>20){
+  ADR_CACHE.length=Math.max(20,Math.floor(ADR_CACHE.length/2));
+  return true;
+ }
+ return false;
+}
+window._syncAdrCache=function(arr){
+ if(Array.isArray(arr))ADR_CACHE.splice(0,ADR_CACHE.length,...arr);
+};
 function saveAdrCache(it){
  if(!it || !it.name || typeof it.lat !== 'number' || !Number.isFinite(it.lat) || typeof it.lon !== 'number' || !Number.isFinite(it.lon)) return;
- const idx = ADR_CACHE.findIndex(x => x && x.name === it.name);
+ const normName = String(it.name).replace(/^Армения,\s*/i, '').trim();
+ if(!normName) return;
+ const key = normName.toLowerCase();
+ const idx = ADR_CACHE.findIndex(x => x && String(x.name || '').replace(/^Армения,\s*/i, '').trim().toLowerCase() === key);
  if(idx >= 0) ADR_CACHE.splice(idx, 1);
- ADR_CACHE.unshift({name: it.name, lat: it.lat, lon: it.lon, exact: it.exact !== false});
+ ADR_CACHE.unshift({name: normName, lat: it.lat, lon: it.lon, exact: it.exact !== false});
  if(ADR_CACHE.length > 500) ADR_CACHE.pop();
- try { localStorage.setItem("ADR_CACHE", JSON.stringify(ADR_CACHE)); } catch(e) {}
+ try {
+  localStorage.setItem("ADR_CACHE", JSON.stringify(ADR_CACHE));
+ } catch(e) {
+  if (_trimAdrCache()) {
+   try { localStorage.setItem("ADR_CACHE", JSON.stringify(ADR_CACHE)); } catch(e2) {}
+  }
+ }
 }
 function _fetchT(url, ms, opts){
  const cfg = opts ? Object.assign({}, opts) : {};
@@ -83,26 +102,22 @@ async function yan(q){
 }
 
 async function sugList(q){
- window._sugSrc='';
+ const withSrc=(arr,src)=>{arr.src=src;window._sugSrc=src;return arr;};
  if(!navigator.onLine){
   const cached=_searchAdrCache(q);
-  window._sugSrc=cached.length?'Кэш (офлайн)':'Офлайн (нет сети)';
-  return cached;
+  return withSrc(cached,cached.length?'Кэш (офлайн)':'Офлайн (нет сети)');
  }
  try{
   const r=await _proxyGet('/yandex/suggest?q='+encodeURIComponent(q), 9000);
   if(!r){
    const cached=_searchAdrCache(q);
-   window._sugSrc=cached.length?'Кэш (нет связи)':'Геосаджест: нет связи';
-   return cached;
+   return withSrc(cached,cached.length?'Кэш (нет связи)':'Геосаджест: нет связи');
   }
   if(!r.ok){
    const cached=_searchAdrCache(q);
-   window._sugSrc=cached.length?'Кэш':'Геосаджест: ошибка '+r.status;
-   return cached;
+   return withSrc(cached,cached.length?'Кэш':'Геосаджест: ошибка '+r.status);
   }
   const j=await r.json();
-  window._sugSrc='Геосаджест';
   const items=(j.results||[]).map(x=>{
    const t=(x&&x.title&&x.title.text)||'',st=(x&&x.subtitle&&x.subtitle.text)||'';
    const full=st?t+', '+st:t;
@@ -110,11 +125,11 @@ async function sugList(q){
   }).filter(it=>it.text);
   const key=x=>x.text.replace(/\s*[\u{1F4CD}\u{1F50E}]/gu,'').trim().toLowerCase();
   const seen=new Set();
-  return items.filter(it=>{const k=key(it);if(!k||seen.has(k))return false;seen.add(k);return true;});
+  const res=items.filter(it=>{const k=key(it);if(!k||seen.has(k))return false;seen.add(k);return true;});
+  return withSrc(res,'Геосаджест');
  }catch(e){
   const cached=_searchAdrCache(q);
-  window._sugSrc=cached.length?'Кэш (нет связи)':'Геосаджест: нет связи';
-  return cached;
+  return withSrc(cached,cached.length?'Кэш (нет связи)':'Геосаджест: нет связи');
  }
 }
 function showList(list,msg){
@@ -139,7 +154,12 @@ function showList(list,msg){
  });
 }
 let _pick=null;
+let _liveSearch=null;
+let _sugReqId=0;
+let _addInFlight=false;
 function choose(it){
+ clearTimeout(_liveSearch);
+ _sugReqId++;
  const a=document.getElementById('a');
  if(!a)return;
  a.value=it.name.replace(/\s*[\u{1F50E}\u{1F4CD}]$/u,'');
@@ -153,7 +173,11 @@ function choose(it){
 async function addPick(it){
  const clean=t=>String(t||'').replace(/[\s]*[\u{1F50E}\u{1F4CD}]\s*$/u,'').trim();
  let lat=it.lat,lon=it.lon,name=clean(it.name),exact=it.exact;
- if(lat==null||lon==null){const hit=ADR_CACHE.find(x=>x&&x.name===clean(it.text||it.name)&&typeof x.lat==='number'&&Number.isFinite(x.lat));if(hit){lat=hit.lat;lon=hit.lon;name=hit.name;exact=hit.exact!==false}}
+ if(lat==null||lon==null){
+  const lk=clean(it.text||it.name).replace(/^Армения,\s*/i,'').toLowerCase();
+  const hit=ADR_CACHE.find(x=>x&&String(x.name||'').replace(/^Армения,\s*/i,'').trim().toLowerCase()===lk&&typeof x.lat==='number'&&Number.isFinite(x.lat));
+  if(hit){lat=hit.lat;lon=hit.lon;name=hit.name;exact=hit.exact!==false}
+ }
  if(lat==null||lon==null){
   const q=clean(it.text||it.name);
   const l=await yan(q);
@@ -168,7 +192,6 @@ async function addPick(it){
  const dup=P.find(x=>normN(x.name)===normN(name)||(typeof x.lat==='number'&&Number.isFinite(x.lat)&&typeof x.lon==='number'&&Number.isFinite(x.lon)&&Math.hypot((x.lat-lat)*111000,(x.lon-lon)*85000)<35));
  if(dup&&typeof askC==='function'){const ok=await askC('Адрес уже есть в списке:\n«'+dup.name+'»\n\nДобавить ещё раз?','Добавить','⚠️');if(!ok)return;}
  saveAdrCache({name:name,lat:lat,lon:lon,exact:exact});
- if(it.text)saveAdrCache({name:clean(it.text),lat:lat,lon:lon,exact:exact});
  P.push({name:name,lat:lat,lon:lon});
  const ia=document.getElementById('a');if(ia)ia.value='';
  _pick=null;
@@ -178,32 +201,42 @@ async function addPick(it){
  save();
 }
 window.add=async function(){
+ if(_addInFlight)return;
  if(window.checkUserPerm&&!checkUserPerm('route_add'))return;
+ clearTimeout(_liveSearch);
+ _sugReqId++;
  const s=document.getElementById('s'),ia=document.getElementById('a');
  if(!ia)return;
  const q=ia.value.trim();
  if(!q)return;
- if(_pick&&q===_pick.label){await addPick(_pick);return}
- if(s)s.textContent='Ищу адрес в Яндексе...';
- const l=await yan(q);
- if(!l.length){const E=l.err,m=E==='off'?'Нет интернета. Проверьте сеть и повторите':E==='net'?'Не удалось связаться с Яндексом. Проверьте сеть':E==='limit'?'Яндекс отклонил запрос (лимит или ключ API)':E==='srv'?'Яндекс временно не отвечает. Попробуйте позже':'Адрес не найден. Попробуйте написать иначе или добавьте город';if(s)s.textContent=m;window.toast&&toast(m,'err');return}
- if(l.length===1&&l[0].exact){await addPick(l[0]);return}
- if(s)s.textContent='';
- window.toast&&toast('Выберите адрес из списка, чтобы добавить','err');showList(l,'Выберите нужный вариант:');
+ _addInFlight=true;
+ try{
+  if(_pick&&q===_pick.label){await addPick(_pick);return}
+  if(s)s.textContent='Ищу адрес в Яндексе...';
+  const l=await yan(q);
+  if(!l.length){const E=l.err,m=E==='off'?'Нет интернета. Проверьте сеть и повторите':E==='net'?'Не удалось связаться с Яндексом. Проверьте сеть':E==='limit'?'Яндекс отклонил запрос (лимит или ключ API)':E==='srv'?'Яндекс временно не отвечает. Попробуйте позже':'Адрес не найден. Попробуйте написать иначе или добавьте город';if(s)s.textContent=m;window.toast&&toast(m,'err');return}
+  if(l.length===1&&l[0].exact){await addPick(l[0]);return}
+  if(s)s.textContent='';
+  window.toast&&toast('Выберите адрес из списка, чтобы добавить','err');showList(l,'Выберите нужный вариант:');
+ }finally{
+  _addInFlight=false;
+ }
 };
 
-let _liveSearch;
 const _inpA = document.getElementById("a");
 if (_inpA) _inpA.addEventListener("input", function(){
  _pick=null;
  clearTimeout(_liveSearch);
+ const reqId=++_sugReqId;
  const q = this.value.trim();
  if(q.length < 2){ showList(new Array()); return; }
  _liveSearch = setTimeout(async function(){
   const l = await sugList(q);
+  if(reqId !== _sugReqId) return;
   if(_inpA.value.trim() === q){
-   const errMsg = !l.length && window._sugSrc && window._sugSrc !== 'Геосаджест' ? window._sugSrc : '';
-   showList(l, l.length ? "Выберите нужный вариант · источник: "+(window._sugSrc||"?")+":" : errMsg);
+   const sugSrc = (l && l.src) || '';
+   const errMsg = !l.length && sugSrc && sugSrc !== 'Геосаджест' ? sugSrc : '';
+   showList(l, l.length ? "Выберите нужный вариант · источник: "+(sugSrc||"?")+":" : errMsg);
   }
  }, 400);
 });

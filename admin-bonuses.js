@@ -52,7 +52,7 @@ function admPickMonth(defaultMK){
    +'<div class="dlg-m">Укажите месяц, за который нужно сохранить текущие бонусы экипажа.</div>'
    +'<div style="display:flex;gap:8px;margin:4px 0 14px">'
    +'<select id="admPkM" class="dlg-inp" style="margin:0;flex:1;min-width:0">'+opts+'</select>'
-   +'<input id="admPkY" class="dlg-inp" type="number" inputmode="numeric" min="2000" max="2100" value="'+defY+'" style="margin:0;width:96px;text-align:center">'
+   +'<input id="admPkY" class="dlg-inp" type="number" step="1" inputmode="numeric" min="2000" max="2100" value="'+defY+'" style="margin:0;width:96px;text-align:center">'
    +'</div>'
    +'<div class="dlg-act">'
    +'<button type="button" id="admPkNo" class="dlg-no">Отмена</button>'
@@ -64,7 +64,8 @@ function admPickMonth(defaultMK){
   ov.onclick=e=>{if(e.target===ov)done(null)};
   g("admPkOk").onclick=()=>{
    const mo=+g("admPkM").value,y=+g("admPkY").value;
-   if(!(y>=2000&&y<=2100)){toast("Укажите год от 2000 до 2100",true);return}
+   if(!Number.isInteger(mo)||mo<1||mo>12){toast("Укажите корректный месяц",true);return}
+   if(!Number.isInteger(y)||!(y>=2000&&y<=2100)){toast("Укажите целый год от 2000 до 2100",true);return}
    done(y+"-"+String(mo).padStart(2,"0"));
   };
  });
@@ -80,6 +81,12 @@ const admNormModel=_ocrU.normModel||(s=>admNormText(s).replace(/[\"'«»().,]/g,
 const admFbKey=_ocrU.fbKey||(k=>admNormModel(k).replace(/[.#$\[\]\/]+/g,'_').slice(0,120));
 const admStripColors=_ocrU.stripColors||(s=>admNormModel(s));
 const admOcrFold=_ocrU.ocrFold||(s=>admNormModel(s));
+const r3=v=>{const n=Math.round((+v||0)*1000)/1000;return Math.abs(n)<1e-6?0:n};
+function admDocZone(doc){
+ if(doc&&(doc.z===1||doc.z===2))return doc.z;
+ if(doc&&doc.p&&typeof doc.p==='object'&&Object.keys(doc.p).some(k=>k.endsWith('_2')))return 2;
+ return 1;
+}
 function admNormDocItems(v){
  const arr=Array.isArray(v)?v:(v&&typeof v==='object'?Object.values(v):[]);
  return arr.filter(x=>x&&typeof x==='object'&&x.c&&(+x.q||0)>0).map(x=>({n:String(x.n||'').trim().slice(0,120),c:String(x.c),q:Math.max(1,Math.round(+x.q||1))}));
@@ -193,14 +200,15 @@ async function openAdmDocEditModal(code,dk){
  if(!orig){toast('Запись уже удалена',true);return}
  if(orig.type==='manual'){toast('Ручные правки можно только отменить',true);return}
  const origIt=admNormDocItems(orig.it),hadItems=origIt.length>0;
- let curZ=(orig.z===1||orig.z===2)?orig.z:(orig.p&&Object.keys(orig.p).some(k=>k.endsWith('_2'))?2:1);
+ let curZ=admDocZone(orig);
  const rows=hadItems
   ?origIt.map(it=>({n:it.n,c:it.c,q:it.q,origC:it.c}))
   :Object.keys(orig.p||{}).filter(k=>(+orig.p[k]||0)>0).map(k=>{
    const base=k.endsWith('_2')?k.slice(0,-2):k;
    return{n:'',c:base,q:Math.max(1,Math.round(+orig.p[k]||1)),origC:base};
   });
- const origSum=+orig.sum||0,origQty=+orig.qty||0;
+ const origCalc=admCalcDoc(rows,curZ);
+ const origSum=rows.length?origCalc.sum:(+orig.sum||0),origQty=rows.length?origCalc.qty:(+orig.qty||0);
  let saveToOcr=true;
  const ov=document.createElement('div');
  ov.className='ov';ov.style.zIndex='100000';
@@ -267,64 +275,73 @@ async function openAdmDocEditModal(code,dk){
   if(!calc.items.length){toast('Добавьте хотя бы одну позицию или отмените накладную',true);return}
   const btn=ov.querySelector('#adeSave');btn.disabled=true;
   try{
-   const docRef=db.ref('cars/'+code+'/docs/'+dk);
-   const pre=(await docRef.once('value')).val();
+   const carRef=db.ref('cars/'+code);
+   const preCar=(await carRef.once('value')).val();
+   const pre=preCar&&preCar.docs&&preCar.docs[dk];
    if(!pre||pre.type==='manual'){close();toast('Запись уже удалена',true);return}
-   let prevP=null,nextDoc=null;
-   const tr=await docRef.transaction(fresh=>{
-    if(fresh===null){prevP=null;nextDoc=null;return pre}
-    if(!fresh||fresh.type==='manual'){prevP=null;nextDoc=null;return}
-    prevP=(fresh.p&&typeof fresh.p==='object')?Object.assign({},fresh.p):{};
+   let nextDoc=null;
+   const tr=await carRef.transaction(car=>{
+    if(!car||typeof car!=='object'||!car.docs||!car.docs[dk]||car.docs[dk].type==='manual'){
+     nextDoc=null;
+     return;
+    }
+    const fresh=car.docs[dk];
+    const oldP=(fresh.p&&typeof fresh.p==='object')?fresh.p:{};
     nextDoc={doc:fresh.doc||'\u2014',by:fresh.by||'Водитель',t:fresh.t||Date.now(),sum:calc.sum,qty:calc.qty,z:curZ,p:calc.p,ed:Date.now()};
     if(fresh.rep)nextDoc.rep=fresh.rep;
     if(hadItems||calc.items.some(it=>it.n))nextDoc.it=calc.items;
-    return nextDoc;
+    const nextQty=(car.qty&&typeof car.qty==='object')?Object.assign({},car.qty):{};
+    const allK=new Set([...Object.keys(oldP),...Object.keys(calc.p)]);
+    allK.forEach(k=>{
+     const d=(+calc.p[k]||0)-(+oldP[k]||0);
+     if(d!==0){
+      const nv=r3(Math.max(0,(+nextQty[k]||0)+d));
+      if(nv>0)nextQty[k]=nv;else delete nextQty[k];
+     }
+    });
+    const nextDocs=Object.assign({},car.docs);
+    nextDocs[dk]=nextDoc;
+    return Object.assign({},car,{docs:nextDocs,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
    });
    if(!tr.committed||!nextDoc){close();toast('Запись уже удалена',true);return}
-   const oldP=prevP||{};
-   const delta={};
-   const allK=new Set([...Object.keys(oldP),...Object.keys(calc.p)]);
-   let hasDelta=false;
-   allK.forEach(k=>{const d=(+calc.p[k]||0)-(+oldP[k]||0);if(d!==0){delta[k]=d;hasDelta=true}});
-   let qtyTr=null;
-   if(hasDelta){
-    qtyTr=await db.ref('cars/'+code+'/qty').transaction(cur=>{
-     const next=(cur&&typeof cur==='object')?Object.assign({},cur):{};
-     Object.keys(delta).forEach(k=>{
-      const nv=Math.max(0,(+next[k]||0)+delta[k]);
-      if(nv>0)next[k]=nv;else delete next[k];
-     });
-     return next;
-    });
-   }
-   await db.ref('cars/'+code+'/t').set(Date.now());
-   if(S.CARS[code]){
+   const sv=tr.snapshot&&tr.snapshot.val();
+   if(sv&&typeof sv==='object'){
+    if(!S.CARS[code])S.CARS[code]={qty:{},t:0,docs:{},hist:{}};
+    S.CARS[code].docs=sv.docs||{};
+    S.CARS[code].qty=sv.qty||{};
+    S.CARS[code].t=+sv.t||Date.now();
+   }else if(S.CARS[code]){
     if(!S.CARS[code].docs)S.CARS[code].docs={};
     S.CARS[code].docs[dk]=nextDoc;
-    if(qtyTr&&qtyTr.snapshot)S.CARS[code].qty=qtyTr.snapshot.val()||{};
    }
    const savedRules=[];
+   let ocrErr=false;
    if(saveToOcr){
-    const seenFk=new Set();
-    for(const r of rows){
-     if(r.n&&r.c&&r.origC&&r.c!==r.origC){
-      const fk=admFbKey(r.n);
-      if(fk&&!seenFk.has(fk)){
-       seenFk.add(fk);
-       await db.ref('config/ocrMap/'+fk).set(r.c);
-       savedRules.push({key:fk,code:r.c});
+    try{
+     const seenFk=new Set();
+     for(const r of rows){
+      if(r.n&&r.c&&r.origC&&r.c!==r.origC){
+       const fk=admFbKey(r.n);
+       if(fk&&!seenFk.has(fk)){
+        seenFk.add(fk);
+        await db.ref('config/ocrMap/'+fk).set(r.c);
+        savedRules.push({key:fk,code:r.c});
+       }
       }
      }
-    }
+    }catch(oErr){ocrErr=true}
    }
    close();
    const sumOv=g('admSumOv');if(sumOv&&sumOv._refresh)sumOv._refresh();
-   toast(savedRules.length?'Накладная обновлена · словарь OCR обновлён':'Накладная обновлена');
+   if(ocrErr)toast('Накладная обновлена, но не удалось обновить словарь OCR',true);
+   else toast(savedRules.length?'Накладная обновлена · словарь OCR обновлён':'Накладная обновлена');
    if(savedRules.length){
-    if(typeof Adm.ensureCarsDocsLoaded==='function')await Adm.ensureCarsDocsLoaded();
-    const rMap={};savedRules.forEach(x=>{rMap[x.key]=x.code});
-    const plan=findAffectedDocsByRuleMap(rMap);
-    if(plan.length)openRecalcModal(plan,'Найдены другие накладные с этим товаром');
+    try{
+     if(typeof Adm.ensureCarsDocsLoaded==='function')await Adm.ensureCarsDocsLoaded();
+     const rMap={};savedRules.forEach(x=>{rMap[x.key]=x.code});
+     const plan=findAffectedDocsByRuleMap(rMap);
+     if(plan.length)openRecalcModal(plan,'Найдены другие накладные с этим товаром');
+    }catch(re){}
    }
   }catch(err){btn.disabled=false;toast('Ошибка сохранения накладной',true)}
  };
@@ -341,7 +358,7 @@ function findAffectedDocsByRuleMap(ruleMapObj,useCodeFallback){
   Object.keys(docs).forEach(dk=>{
    const x=docs[dk];if(!x||x.type==='manual')return;
    const items=admNormDocItems(x.it);if(!items.length)return;
-   const z=(x.z===1||x.z===2)?x.z:1;
+   const z=admDocZone(x);
    const edits=[],newItems=[];
    items.forEach((it,idx)=>{
     const fbCode=(hasMap&&it.n)?admLookupRuleCode(it.n,ruleMapObj):'';
@@ -356,7 +373,7 @@ function findAffectedDocsByRuleMap(ruleMapObj,useCodeFallback){
     }else newItems.push(it);
    });
    if(!edits.length)return;
-   const calc=admCalcDoc(newItems,z),oldSum=+x.sum||0;
+   const oldCalc=admCalcDoc(items,z),calc=admCalcDoc(newItems,z),oldSum=oldCalc.sum;
    plan.push({carCode,dk,doc:x.doc||'\u2014',by:x.by||'Водитель',t:+x.t||0,z,edits,oldSum,newSum:calc.sum,diffSum:calc.sum-oldSum});
   });
  });
@@ -377,58 +394,53 @@ async function applyBatchRecalc(plan){
  plan.forEach(p=>{(byCar[p.carCode]||(byCar[p.carCode]=[])).push(p)});
  let updatedCount=0;
  for(const carCode of Object.keys(byCar)){
-  const carDelta={},docUpdates={};
-  for(const item of byCar[carCode]){
-   const docRef=db.ref('cars/'+carCode+'/docs/'+item.dk);
-   const pre=(await docRef.once('value')).val();
-   if(!pre||pre.type==='manual')continue;
-   let prevP=null,nextDoc=null,newP=null;
-   const tr=await docRef.transaction(fresh=>{
-    if(fresh===null){prevP=null;nextDoc=null;newP=null;return pre}
-    if(!fresh||fresh.type==='manual'){prevP=null;nextDoc=null;newP=null;return}
-    const curItems=admNormDocItems(fresh.it);if(!curItems.length)return;
-    const z=(fresh.z===1||fresh.z===2)?fresh.z:1;
+  const carRef=db.ref('cars/'+carCode);
+  const preCar=(await carRef.once('value')).val();
+  if(!preCar||!preCar.docs)continue;
+  let carUpdated=0;
+  const tr=await carRef.transaction(car=>{
+   carUpdated=0;
+   if(!car||typeof car!=='object'||!car.docs)return;
+   const nextDocs=Object.assign({},car.docs);
+   const nextQty=(car.qty&&typeof car.qty==='object')?Object.assign({},car.qty):{};
+   for(const item of byCar[carCode]){
+    const fresh=nextDocs[item.dk];
+    if(!fresh||fresh.type==='manual')continue;
+    const curItems=admNormDocItems(fresh.it);if(!curItems.length)continue;
+    const z=admDocZone(fresh);
     let changed=false;
     const nextItems=curItems.map(it=>{
      const hit=item.edits.find(e=>e.n===it.n&&e.from===it.c);
      if(hit){changed=true;return{n:it.n,c:hit.to,q:it.q}}
      return it;
     });
-    if(!changed)return;
+    if(!changed)continue;
     const calc=admCalcDoc(nextItems,z);
-    prevP=(fresh.p&&typeof fresh.p==='object')?Object.assign({},fresh.p):{};
-    newP=calc.p;
-    nextDoc={doc:fresh.doc||'\u2014',by:fresh.by||'Водитель',t:fresh.t||Date.now(),sum:calc.sum,qty:calc.qty,z,p:calc.p,it:calc.items,ed:Date.now()};
+    const oldP=(fresh.p&&typeof fresh.p==='object')?fresh.p:{};
+    const nextDoc={doc:fresh.doc||'\u2014',by:fresh.by||'Водитель',t:fresh.t||Date.now(),sum:calc.sum,qty:calc.qty,z,p:calc.p,it:calc.items,ed:Date.now()};
     if(fresh.rep)nextDoc.rep=fresh.rep;
-    return nextDoc;
-   });
-   if(!tr.committed||!nextDoc)continue;
-   const oldP=prevP||{};
-   const allK=new Set([...Object.keys(oldP),...Object.keys(newP||{})]);
-   allK.forEach(k=>{const d=(+(newP&&newP[k])||0)-(+oldP[k]||0);if(d!==0)carDelta[k]=(carDelta[k]||0)+d});
-   docUpdates[item.dk]=nextDoc;
-   updatedCount++;
-  }
-  const dkList=Object.keys(docUpdates);
-  if(!dkList.length)continue;
-  const hasDelta=Object.keys(carDelta).some(k=>carDelta[k]!==0);
-  let qtyTr=null;
-  if(hasDelta){
-   qtyTr=await db.ref('cars/'+carCode+'/qty').transaction(cur=>{
-    const next=(cur&&typeof cur==='object')?Object.assign({},cur):{};
-    Object.keys(carDelta).forEach(k=>{
-     if(!carDelta[k])return;
-     const nv=Math.max(0,(+next[k]||0)+carDelta[k]);
-     if(nv>0)next[k]=nv;else delete next[k];
+    nextDocs[item.dk]=nextDoc;
+    const allK=new Set([...Object.keys(oldP),...Object.keys(calc.p)]);
+    allK.forEach(k=>{
+     const d=(+calc.p[k]||0)-(+oldP[k]||0);
+     if(d!==0){
+      const nv=r3(Math.max(0,(+nextQty[k]||0)+d));
+      if(nv>0)nextQty[k]=nv;else delete nextQty[k];
+     }
     });
-    return next;
-   });
-  }
-  await db.ref('cars/'+carCode+'/t').set(Date.now());
-  if(S.CARS[carCode]){
-   if(!S.CARS[carCode].docs)S.CARS[carCode].docs={};
-   dkList.forEach(dk=>{S.CARS[carCode].docs[dk]=docUpdates[dk]});
-   if(qtyTr&&qtyTr.snapshot)S.CARS[carCode].qty=qtyTr.snapshot.val()||{};
+    carUpdated++;
+   }
+   if(!carUpdated)return;
+   return Object.assign({},car,{docs:nextDocs,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
+  });
+  if(!tr.committed||!carUpdated)continue;
+  updatedCount+=carUpdated;
+  const sv=tr.snapshot&&tr.snapshot.val();
+  if(sv&&typeof sv==='object'){
+   if(!S.CARS[carCode])S.CARS[carCode]={qty:{},t:0,docs:{},hist:{}};
+   S.CARS[carCode].docs=sv.docs||{};
+   S.CARS[carCode].qty=sv.qty||{};
+   S.CARS[carCode].t=+sv.t||Date.now();
   }
  }
  const sumOv=g('admSumOv');if(sumOv&&sumOv._refresh)sumOv._refresh();
@@ -496,30 +508,34 @@ async function cancelAdmDoc(code,dk,btn){
  if(!(await ask(m,{title:isMan?'Отмена изменения':'Отмена накладной',okText:'Отменить',danger:true})))return;
  if(btn)btn.disabled=true;
  try{
-  const docRef=db.ref('cars/'+code+'/docs/'+dk);
-  const pre=(await docRef.once('value')).val();
-  if(!pre){toast('Запись уже удалена',true);return}
-  let removedP=null;
-  const tr=await docRef.transaction(cur=>{
-   if(!cur)return;
-   removedP=(cur.p&&typeof cur.p==='object')?Object.assign({},cur.p):null;
-   return null;
+  const carRef=db.ref('cars/'+code);
+  const preCar=(await carRef.once('value')).val();
+  if(!preCar||!preCar.docs||!preCar.docs[dk]){toast('Запись уже удалена',true);return}
+  const tr=await carRef.transaction(car=>{
+   if(!car||typeof car!=='object'||!car.docs||!car.docs[dk])return;
+   const cur=car.docs[dk];
+   const pToSub=(cur.p&&typeof cur.p==='object'&&Object.keys(cur.p).length)?cur.p:null;
+   const nextDocs=Object.assign({},car.docs);
+   delete nextDocs[dk];
+   const nextQty=(car.qty&&typeof car.qty==='object')?Object.assign({},car.qty):{};
+   if(pToSub){
+    Object.keys(pToSub).forEach(k=>{
+     const nv=r3(Math.max(0,(+nextQty[k]||0)-(+pToSub[k]||0)));
+     if(nv>0)nextQty[k]=nv;else delete nextQty[k];
+    });
+   }
+   return Object.assign({},car,{docs:Object.keys(nextDocs).length?nextDocs:null,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
   });
   if(!tr.committed){toast('Запись уже удалена',true);return}
-  const pToSub=removedP||(hp?x.p:null);
-  if(pToSub&&Object.keys(pToSub).length){
-   const qtyTr=await db.ref('cars/'+code+'/qty').transaction(cur=>{
-    const next=(cur&&typeof cur==='object')?Object.assign({},cur):{};
-    Object.keys(pToSub).forEach(k=>{
-     const nv=Math.max(0,(+next[k]||0)-(+pToSub[k]||0));
-     if(nv>0)next[k]=nv;else delete next[k];
-    });
-    return next;
-   });
-   if(S.CARS[code]&&qtyTr&&qtyTr.snapshot)S.CARS[code].qty=qtyTr.snapshot.val()||{};
+  const sv=tr.snapshot&&tr.snapshot.val();
+  if(sv&&typeof sv==='object'){
+   if(!S.CARS[code])S.CARS[code]={qty:{},t:0,docs:{},hist:{}};
+   S.CARS[code].docs=sv.docs||{};
+   S.CARS[code].qty=sv.qty||{};
+   S.CARS[code].t=+sv.t||Date.now();
+  }else if(S.CARS[code]&&S.CARS[code].docs){
+   delete S.CARS[code].docs[dk];
   }
-  if(S.CARS[code]&&S.CARS[code].docs)delete S.CARS[code].docs[dk];
-  await db.ref('cars/'+code+'/t').set(Date.now());
   const ov=g('admSumOv');if(ov&&ov._refresh)ov._refresh();else openAdmSumModal(code,'cur',true);toast(isMan?'Изменение отменено':'Накладная отменена');
  }catch(e){if(btn)btn.disabled=false;toast('Ошибка отмены',true)}
 }
@@ -528,21 +544,22 @@ function mergeHistRecs(recs){
  recs.forEach(r=>{out.sum+=+r.sum||0;out.qty+=+r.qty||0;out.t=Math.max(out.t,+r.t||0);
   (r.rows||[]).forEach(c=>{const ck=c.name,cat=cats[ck]||(cats[ck]={name:c.name,sum:0,items:[],_im:{}});cat.sum+=+c.sum||0;
    (c.items||[]).forEach(it=>{const im=cat._im[it.name]||(cat._im[it.name]={name:it.name,parts:[],_pm:{}});im.name=it.name;
-    (it.parts||[]).forEach(z=>{const lk=z.l||"",pm=im._pm[lk];if(pm){pm.n+=+z.n||0;pm.v+=+z.v||0}else{const np={l:z.l,n:+z.n||0,p:z.p,v:+z.v||0};im._pm[lk]=np;im.parts.push(np)}})})})});
+    (it.parts||[]).forEach(z=>{const zp=+z.p||0,lk=(z.l||"")+"|"+zp,pm=im._pm[lk];if(pm){pm.n=r3(pm.n+(+z.n||0));pm.v+=+z.v||0}else{const np={l:z.l,n:+z.n||0,p:zp,v:+z.v||0};im._pm[lk]=np;im.parts.push(np)}})})})});
  Object.keys(cats).forEach(k=>{const c=cats[k];c.items=Object.keys(c._im).map(i=>{const im=c._im[i];return{name:im.name,parts:im.parts}});delete c._im;out.rows.push(c)});
  return out;
 }
-function openAdmSumModal(code,subKey,openDocs){
+function openAdmSumModal(code,subKey,openDocs,opts){
  if(!getCarsList().includes(code))return;const old=g("admSumOv");if(old){if(typeof old._stopWatch==="function")old._stopWatch();old.remove()}
  const c=parseCar(code),isCur=subKey==="cur",rec0=isCur?null:c.hist[subKey];if(!isCur&&!rec0)return;
-  const grpKeys=isCur?[]:(rec0.m?Object.keys(c.hist).filter(k=>c.hist[k]&&c.hist[k].m===rec0.m):[subKey]);
-  const rec=isCur?null:(grpKeys.length>1?mergeHistRecs(grpKeys.map(k=>c.hist[k])):rec0);
- const prevMK=isCur?carPrevMonth(code,c.qty>0||c.sum>0):"";
+ const mergeMonth=!!(opts&&opts.mergeMonth);
+ const grpKeys=isCur?[]:(mergeMonth&&rec0.m?Object.keys(c.hist).filter(k=>c.hist[k]&&c.hist[k].m===rec0.m):[subKey]);
+ const rec=isCur?null:(grpKeys.length>1?mergeHistRecs(grpKeys.map(k=>c.hist[k])):rec0);
  const title=isCur?"Текущий месяц":monthName(rec.m||subKey),sub=isCur?"не сохранён":("сохранено "+ago(rec.t));
  let docQ="";
  const build=(op)=>{
   const c=parseCar(code);
-   const rows=isCur?c.rows:(rec.rows||[]),totS=isCur?c.sum:(+rec.sum||0),totQ=isCur?c.qty:(+rec.qty||0);
+  const prevMK=isCur?carPrevMonth(code,c.qty>0||c.sum>0):"";
+  const rows=isCur?c.rows:(rec.rows||[]),totS=isCur?c.sum:(+rec.sum||0),totQ=isCur?c.qty:(+rec.qty||0);
  const dObj=(S.CARS[code]&&S.CARS[code].docs)||{},dList=isCur?Object.keys(dObj).map(k=>dObj[k]?Object.assign({_k:k},dObj[k]):null).filter(Boolean).sort((a,b)=>(+b.t||0)-(+a.t||0)):[];
  const dTotS=dList.reduce((a,x)=>a+(+x.sum||0),0),dTotQ=dList.reduce((a,x)=>a+(+x.qty||0),0);
  const canDel=!isSubAdm();
@@ -551,7 +568,8 @@ function openAdmSumModal(code,subKey,openDocs){
   +dList.map(x=>{
   const isMan=x.type==='manual';
   const dd=x.t?new Date(x.t):null,tm=dd?(dd.toLocaleDateString(admLoc(),{day:'2-digit',month:'2-digit'})+' '+String(dd.getHours()).padStart(2,'0')+':'+String(dd.getMinutes()).padStart(2,'0')):'';
-  const zn=!isMan?(x.z===1?'Город':(x.z===2?'Район':'')):'';
+  const docZ=!isMan?admDocZone(x):1;
+  const zn=!isMan?((x.z===1||x.z===2||(x.p&&Object.keys(x.p).some(k=>k.endsWith('_2'))))?(docZ===2?'Район':'Город'):''):'';
   const rp=(!isMan&&x.rep>1)?' <span class="sum-doc-rep">\u{1f501} Повтор'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
   const edBdg=(!isMan&&x.ed)?' <span class="sum-doc-ed">✏️ <span>Испр.</span></span>':'';
   const qv=+x.qty||0,sv=+x.sum||0;
@@ -561,7 +579,7 @@ function openAdmSumModal(code,subKey,openDocs){
   let itsHtml='',hayParts=[x.doc||'',x.by||''];
   if(rawIt.length){
    itsHtml='<div class="sum-doc-its">'+rawIt.map(it=>{
-    const k=admDocItemKey(it.c,x.z),inf=admDocKeyInfo(k),dv=it.q*inf.price;
+    const k=admDocItemKey(it.c,docZ),inf=admDocKeyInfo(k),dv=it.q*inf.price;
     hayParts.push(it.n,inf.label);
     return '<div class="sum-doc-it"><div class="sum-doc-it-l">'+(it.n?'<div class="sum-doc-it-nm" data-no-i18n="1">'+esc(it.n)+'</div>':'')+'<div class="sum-doc-it-ct">'+esc(inf.label)+'</div></div><b style="color:#6ee7b7">+'+fm(it.q)+' шт'+(dv?' ('+fm(dv)+' '+CUR+')':'')+'</b></div>';
    }).join('')+'</div>';
@@ -588,7 +606,7 @@ function openAdmSumModal(code,subKey,openDocs){
  const subHdHtml=c.crew.length?('<span>Экипаж</span>: <span data-no-i18n="1">'+esc(c.crew.join(", "))+'</span>'):'<span>Экипаж не назначен</span>';
  const ov=document.createElement("div");ov.id="admSumOv";ov.className="ov";ov.dataset.car=code;
  const stopDocsWatch=(isCur&&typeof Adm.watchCarDocs==="function")?Adm.watchCarDocs(code):null;
- const saveH=(isCur&&!isSubAdm()&&(c.qty>0||c.sum>0))?"<button type=\"button\" id=\"admSumSave\" class=\"ach-clr\" style=\"background:rgba(245,158,11,.18);border-color:rgba(251,191,36,.45);color:#fde047;margin-right:6px\">💾 Сохранить</button>":"";
+ const saveH=(isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumSave\" class=\"ach-clr\""+((c.qty>0||c.sum>0)?"":" hidden")+" style=\"background:rgba(245,158,11,.18);border-color:rgba(251,191,36,.45);color:#fde047;margin-right:6px\">💾 Сохранить</button>":"";
  const delH=(!isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumDel\" class=\"ach-clr\" style=\"margin-right:6px\">🗑️ Удалить</button>":"";
  const expH="<button type=\"button\" id=\"admSumCsv\" class=\"ach-clr\" style=\"background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7;margin-right:6px\">📥 Excel</button>";
  ov.innerHTML="<div class=\"dlg ach-box\" style=\"max-width:440px;height:88vh\"><div class=\"ach-hd\"><div class=\"ach-hd-l\"><div class=\"ach-hd-ic\">🚚</div><div><b>Экипаж <span data-no-i18n=\"1\">"+esc(code)+"</span></b><small>"+subHdHtml+"</small></div></div><div class=\"ach-acts\">"+saveH+expH+delH+"<button type=\"button\" id=\"admSumX\" class=\"ach-x\">✕</button></div></div><div id=\"admSumB\" class=\"ach-list\" style=\"background-image:none;padding:12px;display:block\">"+build(openDocs)+"</div></div>";
@@ -596,35 +614,68 @@ function openAdmSumModal(code,subKey,openDocs){
  const close=()=>{if(stopDocsWatch)stopDocsWatch();ov.classList.remove("show");setTimeout(()=>ov.remove(),180)};
  ov._stopWatch=()=>{if(stopDocsWatch)stopDocsWatch()};
  ov._close=close;
- if(g("admSumSave"))g("admSumSave").onclick=async()=>{
+ const saveBtn=ov.querySelector("#admSumSave");
+ let _savingSum=false;
+ if(saveBtn)saveBtn.onclick=async()=>{
+  if(_savingSum||isSubAdm())return;
   const defMK=carPrevMonth(code,true)||admMK(new Date());
   const mk=await admPickMonth(defMK);if(!mk)return;
   if(!await ask("Сохранить итоги экипажа "+code+" за «"+monthName(mk)+"» и обнулить текущие бонусы?",{title:"Сохранение месяца",okText:"Сохранить"}))return;
-  const cNow=parseCar(code);
-  if(!cNow.rows.length){toast("Нет данных для сохранения",true);return}
+  _savingSum=true;
+  saveBtn.disabled=true;
   try{
-   const now=new Date(),id=now.getTime().toString(36);
-   const rec={m:mk,t:now.getTime(),sum:cNow.sum,qty:cNow.qty,rows:cNow.rows};
-   await db.ref("cars/"+code+"/hist/"+id).set(rec);
-   await db.ref("cars/"+code+"/qty").remove();
-   await db.ref("cars/"+code+"/docs").remove();
+   const freshSnap=await db.ref("cars/"+code).once("value");
+   const freshCar=freshSnap&&typeof freshSnap.val==="function"?freshSnap.val():null;
+   if(freshCar&&typeof freshCar==="object"){
+    if(!S.CARS[code])S.CARS[code]={qty:{},t:0,docs:{},hist:{}};
+    S.CARS[code].qty=freshCar.qty||{};
+    S.CARS[code].docs=freshCar.docs||{};
+    if(freshCar.hist)S.CARS[code].hist=freshCar.hist;
+   }
+   const cNow=parseCar(code);
+   if(!cNow.rows.length){_savingSum=false;saveBtn.disabled=false;toast("Нет данных для сохранения",true);return}
+   const nowMs=Date.now(),id=nowMs.toString(36);
+   const rec={m:mk,t:nowMs,sum:cNow.sum,qty:cNow.qty,rows:cNow.rows};
+   await db.ref("cars/"+code).update({["hist/"+id]:rec,qty:null,docs:null,t:nowMs});
    if(!S.CARS[code])S.CARS[code]={qty:{},t:0,docs:{},hist:{}};
    if(!S.CARS[code].hist)S.CARS[code].hist={};
    S.CARS[code].hist[id]=rec;
    S.CARS[code].qty={};
    S.CARS[code].docs={};
+   S.CARS[code].t=nowMs;
    close();
    if(typeof Adm.draw==="function")Adm.draw();
    toast("Итоги за "+monthName(mk)+" сохранены");
-  }catch(e){showErr(e,"Сохранение итогов")}
+  }catch(e){
+   _savingSum=false;
+   saveBtn.disabled=false;
+   toast("Ошибка сохранения итогов",true);
+  }
  };
- if(g("admSumCsv"))g("admSumCsv").onclick=()=>{
+ const csvBtn=ov.querySelector("#admSumCsv");
+ if(csvBtn)csvBtn.onclick=()=>{
   const cNow=parseCar(code),rowsNow=isCur?cNow.rows:(rec.rows||[]),totSNow=isCur?cNow.sum:(+rec.sum||0),totQNow=isCur?cNow.qty:(+rec.qty||0);
   exportCarDetailCsv(code,title,rowsNow,totQNow,totSNow);
  };
- if(g("admSumDel"))g("admSumDel").onclick=async()=>{if(!await ask("Удалить сохранённый итог за «"+title+"» у экипажа "+code+"?",{title:"Удаление итога",okText:"Удалить",danger:true}))return;try{for(const hk of (grpKeys.length?grpKeys:[subKey])){await db.ref("cars/"+code+"/hist/"+hk).remove();if(S.CARS[code]&&S.CARS[code].hist)delete S.CARS[code].hist[hk]}close();if(typeof Adm.draw==="function")Adm.draw();toast("Итог удалён")}catch(e){toast("Ошибка удаления",true)}};
- g("admSumX").onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
- const root=g("admSumB");let flt="all",q="";
+ const delBtn=ov.querySelector("#admSumDel");
+ if(delBtn)delBtn.onclick=async()=>{
+  const keysToDel=grpKeys.length?grpKeys:[subKey];
+  const delMsg=keysToDel.length>1
+   ?("Удалить все "+keysToDel.length+" сохранённых итогов за «"+title+"» у экипажа "+code+"?")
+   :("Удалить сохранённый итог за «"+title+"» у экипажа "+code+"?");
+  if(!await ask(delMsg,{title:"Удаление итога",okText:"Удалить",danger:true}))return;
+  try{
+   const patch={};
+   keysToDel.forEach(hk=>{patch[hk]=null});
+   await db.ref("cars/"+code+"/hist").update(patch);
+   if(S.CARS[code]&&S.CARS[code].hist)keysToDel.forEach(hk=>{delete S.CARS[code].hist[hk]});
+   close();
+   if(typeof Adm.draw==="function")Adm.draw();
+   toast("Итог удалён");
+  }catch(e){toast("Ошибка удаления",true)}
+ };
+ ov.querySelector("#admSumX").onclick=close;ov.onclick=e=>{if(e.target===ov)close()};
+ const root=ov.querySelector("#admSumB");let flt="all",q="";
  const applyDocFilter=()=>{
   const ql=docQ.trim().toLowerCase();
   let vis=0;
@@ -674,6 +725,7 @@ function openAdmSumModal(code,subKey,openDocs){
  root.addEventListener("click",e=>{const ed=e.target.closest("[data-doc-edit]");if(ed){openAdmDocEditModal(code,ed.dataset.docEdit);return}const dl=e.target.closest("[data-doc-del]");if(dl){cancelAdmDoc(code,dl.dataset.docDel,dl);return}const fb=e.target.closest("[data-aseg] button");if(fb){flt=fb.dataset.f;root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b===fb));apply();return}const tg=e.target.closest("[data-atog]");if(tg){const card=tg.closest(".sum-cat");if(card){card.classList.toggle("open");const ch=card.querySelector(".sum-chv");if(ch)ch.textContent=card.classList.contains("open")?"▾":"▸"}}});
  root.addEventListener("input",e=>{if(e.target&&e.target.matches("[data-docsrch]")){docQ=e.target.value;applyDocFilter();return}if(e.target&&e.target.matches("[data-asrch]")){q=e.target.value.trim().toLowerCase();apply()}});
  ov._refresh=()=>{const st=root.scrollTop;root.innerHTML=build(true);
+  if(saveBtn&&isCur){const cNow=parseCar(code);saveBtn.hidden=!(cNow.qty>0||cNow.sum>0)}
   if(flt!=="all")root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b.dataset.f===flt));
   const si=root.querySelector("[data-asrch]");if(si&&q)si.value=q;
   if(flt!=="all"||q)apply();
@@ -940,14 +992,6 @@ function drawTotals(){
    if(inv.length){toast("Введите корректные целые цены (от 0 до 1 000 000)",true);return}
    const dirty=_tarDirtyCodes();
    if(!dirty.length){toast("Изменений нет");return}
-   const rawOut={};
-   Object.keys(draft).forEach(cd=>{
-    const d=draft[cd];
-    const p1=_tarParsePrice(d.raw1),p2=d.one?p1:_tarParsePrice(d.raw2);
-    if(d.one){if(p1!==d.defP1)rawOut[cd]={p1:p1}}
-    else{if(p1!==d.defP1||p2!==d.defP2)rawOut[cd]={p1:p1,p2:p2}}
-   });
-   const cleanPayload=typeof EB_CAT.sanitizeTariffsMap==="function"?EB_CAT.sanitizeTariffsMap(rawOut):rawOut;
    const previewLines=dirty.slice(0,5).map(cd=>{
     const d=draft[cd],sv=savedSnap[cd];
     const label=(EB_CAT.OCR_CAT_NAMES&&EB_CAT.OCR_CAT_NAMES[cd])||cd;
@@ -958,11 +1002,36 @@ function drawTotals(){
    if(!ok)return;
    saveB.disabled=true;saveB.textContent="Сохранение...";
    try{
-    if(Object.keys(cleanPayload).length)await db.ref("config/tariffs").set(cleanPayload);
-    else await db.ref("config/tariffs").remove();
-    S.TARIFFS=cleanPayload;
-    if(typeof EB_CAT.applyTariffs==="function")EB_CAT.applyTariffs(cleanPayload);
-    Object.keys(draft).forEach(cd=>{const d=draft[cd];savedSnap[cd]={p1:d.p1,p2:d.p2}});
+    const tarRef=db.ref("config/tariffs");
+    await tarRef.once("value").catch(()=>null);
+    const tr=await tarRef.transaction(cur=>{
+     const base=(cur&&typeof cur==="object")?Object.assign({},cur):{};
+     dirty.forEach(cd=>{
+      const d=draft[cd];
+      if(!d)return;
+      const p1=_tarParsePrice(d.raw1),p2=d.one?p1:_tarParsePrice(d.raw2);
+      if(p1===null||p2===null)return;
+      if(d.one){
+       if(p1!==d.defP1)base[cd]={p1:p1};
+       else delete base[cd];
+      }else{
+       if(p1!==d.defP1||p2!==d.defP2)base[cd]={p1:p1,p2:p2};
+       else delete base[cd];
+      }
+     });
+     const cleaned=typeof EB_CAT.sanitizeTariffsMap==="function"?EB_CAT.sanitizeTariffsMap(base):base;
+     return Object.keys(cleaned).length?cleaned:null;
+    });
+    const finalMap=(tr&&tr.snapshot&&tr.snapshot.val())||{};
+    S.TARIFFS=finalMap;
+    if(typeof EB_CAT.applyTariffs==="function")EB_CAT.applyTariffs(finalMap);
+    Object.keys(draft).forEach(cd=>{
+     const d=draft[cd];
+     const curT=typeof EB_CAT.getTariff==="function"?EB_CAT.getTariff(cd):{p1:d.p1,p2:d.p2};
+     d.p1=curT.p1;d.p2=d.one?curT.p1:curT.p2;
+     d.raw1=String(d.p1);d.raw2=String(d.p2);
+     savedSnap[cd]={p1:d.p1,p2:d.p2};
+    });
     logSubAct("sys","tariffs_save","Обновлены тарифы бонусов",previewLines.join("; ").slice(0,220));
     toast("Тарифы обновлены для всех устройств");
     renderList();
@@ -983,8 +1052,8 @@ function drawTotals(){
  }
 
  Object.assign(Adm, {
-  CAR_CATALOG, parseCar, allCars, aggCarMonths, admFbKey,
-  findAffectedDocsByRule, findAffectedDocsByAllRules,
+  CAR_CATALOG, parseCar, allCars, aggCarMonths, admFbKey, admDocZone, mergeHistRecs,
+  findAffectedDocsByRule, findAffectedDocsByAllRules, applyBatchRecalc, cancelAdmDoc,
   openRecalcModal, openAdmSumModal, openTariffsModal, drawTariffs, hasUnsavedTariffs, resetTariffsDraft, drawTotals, migrateDevToCar
  });
 })(window.Adm);

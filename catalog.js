@@ -139,17 +139,21 @@
   function sanitizeTariffsMap(raw) {
     const out = {};
     if (!raw || typeof raw !== 'object') return out;
+    const parsePrice = (val, fallback) => {
+      if (val === null || val === undefined || typeof val === 'boolean' || typeof val === 'object') return fallback;
+      if (typeof val === 'string' && val.trim() === '') return fallback;
+      const rawNum = Number(val);
+      return Number.isFinite(rawNum) && rawNum >= 0 && rawNum <= 1000000 ? Math.round(rawNum) : fallback;
+    };
     Object.keys(DEFAULT_TARIFFS).forEach(code => {
       const rec = raw[code];
       if (!rec || typeof rec !== 'object') return;
       const def = DEFAULT_TARIFFS[code];
-      const p1Raw = Number(rec.p1);
-      const p1 = Number.isFinite(p1Raw) && p1Raw >= 0 && p1Raw <= 1000000 ? Math.round(p1Raw) : def.p1;
+      const p1 = parsePrice(rec.p1, def.p1);
       if (def.one) {
         if (p1 !== def.p1) out[code] = { p1: p1 };
       } else {
-        const p2Raw = Number(rec.p2);
-        const p2 = Number.isFinite(p2Raw) && p2Raw >= 0 && p2Raw <= 1000000 ? Math.round(p2Raw) : def.p2;
+        const p2 = parsePrice(rec.p2, def.p2);
         if (p1 !== def.p1 || p2 !== def.p2) out[code] = { p1: p1, p2: p2 };
       }
     });

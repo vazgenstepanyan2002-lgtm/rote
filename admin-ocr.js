@@ -16,6 +16,7 @@
     openDialog, ask, askInput
   } = Adm;
  const _ocrPrunedPend=new Set();
+ function clearOcrPruneCache(){_ocrPrunedPend.clear()}
  function isStaleOcrPending(k,p){
   if(!p||!p.code||!OCR_CAT_NAMES[p.code])return true;
   if(p.from&&p.from===p.code)return true;
@@ -52,7 +53,7 @@
     added.push(pk);
    });
    if(added.length){
-    db.ref('users/'+uid+'/ocrPending').update(patch).catch(()=>{added.forEach(pk=>_ocrPrunedPend.delete(pk))});
+    db.ref('users/'+uid+'/ocrPending').update(patch).catch(()=>{}).finally(()=>{added.forEach(pk=>_ocrPrunedPend.delete(pk))});
    }
   });
  }
@@ -127,7 +128,13 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
   const curObj = allItems.find(x => x.cd === curCode);
   let selCat = curObj ? curObj.cat : 'all', q = '', selectedCd = curCode || '';
 
+  const old = g('admOcrRuleOv');
+  if (old) {
+   if (typeof old._closeNow === 'function') old._closeNow();
+   else old.remove();
+  }
   const ov = document.createElement('div');
+  ov.id = 'admOcrRuleOv';
   ov.className = 'ov';
   ov.style.zIndex = '99999';
 
@@ -145,13 +152,32 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
    + '</div></div>';
   document.body.appendChild(ov);
 
-  const close = () => { ov.classList.remove('show'); setTimeout(() => ov.remove(), 180); };
+  let closeT = null, closed = false;
+  const closeNow = () => {
+   if (closeT) { clearTimeout(closeT); closeT = null; }
+   closed = true;
+   ov.remove();
+  };
+  const close = () => {
+   if (closed) return;
+   closed = true;
+   ov.classList.remove('show');
+   closeT = setTimeout(() => { closeT = null; ov.remove(); }, 180);
+  };
+  ov._close = close;
+  ov._closeNow = closeNow;
   ov.querySelector('.sel-x').onclick = close;
   ov.querySelector('#aopCancelBtn').onclick = close;
   ov.onclick = e => { if (e.target === ov) close(); };
 
+  const listBox = ov.querySelector('#aopList');
+  const chipsBox = ov.querySelector('#aopChips');
+  const srchInp = ov.querySelector('#aopInp');
+  const saveBtn = ov.querySelector('#aopSaveBtn');
+  const ruleKeyInp = ov.querySelector('#aopRuleKeyInp');
+
   const drawItems = () => {
-   const box = g('aopList');
+   if (!listBox) return;
    const qTokens = ocrNorm(q).split(' ').filter(Boolean);
    const list = allItems.filter(it => {
     if (selCat !== 'all' && it.cat !== selCat) return false;
@@ -160,40 +186,44 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
     const hay = ocrNorm(it.name + ' ' + it.cat + ' ' + (OCR_HY_KW[grp] || ''));
     return qTokens.every(t => hay.includes(t));
    });
-   if (!list.length) { box.innerHTML = '<div class="mut" style="text-align:center;padding:20px">Ничего не найдено</div>'; return; }
-   box.innerHTML = list.map(it => {
+   if (!list.length) { listBox.innerHTML = '<div class="mut" style="text-align:center;padding:20px">Ничего не найдено</div>'; return; }
+   listBox.innerHTML = list.map(it => {
     const on = it.cd === selectedCd;
     return '<button type="button" class="aop-it' + (on ? ' on' : '') + '" data-cd="' + it.cd + '"><span>' + (CAT_ICO[it.cat] || '📦') + '</span><span class="aop-tx"><b>' + esc(it.name) + '</b><small>' + esc(it.cat) + '</small></span><span class="sel-chk">' + (on ? '✓' : '') + '</span></button>';
    }).join('');
   };
 
-  g('aopChips').onclick = e => {
+  if (chipsBox) chipsBox.onclick = e => {
    const b = e.target.closest('button[data-c]'); if (!b) return;
    selCat = b.dataset.c;
-   g('aopChips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+   chipsBox.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
    drawItems();
   };
-  g('aopInp').oninput = e => { q = e.target.value.trim().toLowerCase(); drawItems(); };
-  g('aopList').onclick = e => {
+  if (srchInp) srchInp.oninput = e => { q = e.target.value.trim().toLowerCase(); drawItems(); };
+  if (listBox) listBox.onclick = e => {
    const it = e.target.closest('button[data-cd]'); if (!it) return;
    selectedCd = it.dataset.cd;
    drawItems();
   };
 
-  g('aopSaveBtn').onclick = async () => {
-   const finalKey = isNew ? (g('aopRuleKeyInp') ? g('aopRuleKeyInp').value : '') : ruleKey;
+  if (saveBtn) saveBtn.onclick = async () => {
+   const finalKey = isNew ? (ruleKeyInp ? ruleKeyInp.value : '') : ruleKey;
    const fixedKey = (isNew && typeof window.ocrFixName === 'function') ? window.ocrFixName(finalKey) : finalKey;
    const cleanKey = isNew ? Adm.admFbKey(fixedKey) : String(ruleKey || '');
    if (!cleanKey) { toast('Введите название товара из накладной', true); return; }
    if (!selectedCd) { toast('Выберите категорию мебели из списка', true); return; }
+   const sessTok = S._sessTok;
    close();
    try {
     await db.ref('config/ocrMap/' + cleanKey).set(selectedCd);
+    if (sessTok !== S._sessTok) return;
     logSubAct('ocr', isNew ? 'ocr_add' : 'ocr_edit', isNew ? 'Добавлено правило OCR' : 'Изменено правило OCR', cleanKey + ' → ' + (OCR_CAT_NAMES[selectedCd] || selectedCd), { target: cleanKey });
     toast('Правило успешно сохранено');
-    if (typeof drawOcr === 'function') drawOcr();
+    updOcrTabBdg();
+    if (S.TAB === 'ocr' && typeof drawOcr === 'function') drawOcr();
     if (!isSubAdm()) {
      if (typeof Adm.ensureCarsDocsLoaded === 'function') await Adm.ensureCarsDocsLoaded();
+     if (sessTok !== S._sessTok) return;
      const plan = Adm.findAffectedDocsByRule(cleanKey, selectedCd);
      if (plan.length) Adm.openRecalcModal(plan, 'Найдены накладные с этим товаром');
     }
@@ -207,5 +237,5 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
  }
  
 
- Object.assign(Adm, { pruneStaleOcrPending, updOcrTabBdg, drawOcr, openOcrRuleModal, ocrNorm, OCR_HY_KW });
+ Object.assign(Adm, { isStaleOcrPending, getOcrPending, clearOcrPruneCache, pruneStaleOcrPending, updOcrTabBdg, drawOcr, openOcrRuleModal, ocrNorm, OCR_HY_KW });
 })(window.Adm);

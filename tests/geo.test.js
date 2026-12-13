@@ -99,3 +99,29 @@ test('geo.js: distanceMeters считает расстояние между то
   const d = GeoService.distanceMeters(40.18, 44.51, 40.181, 44.51);
   assert.ok(Math.abs(d - 111) < 1);
 });
+
+test('geo.js: getPosition возвращает null при отрицательной скорости на iOS Safari (-1) и 0 при speed=0 (B-36)', async () => {
+  const neg = loadGeo({
+    navigator: {
+      geolocation: {
+        getCurrentPosition(ok) {
+          ok({ coords: { latitude: 40.18, longitude: 44.51, accuracy: 10, speed: -1, heading: -1 }, timestamp: 1 });
+        }
+      }
+    }
+  });
+  const pNeg = await neg.GeoService.getPosition();
+  assert.equal(pNeg.speed, null);
+
+  const zero = loadGeo({
+    navigator: {
+      geolocation: {
+        getCurrentPosition(ok) {
+          ok({ coords: { latitude: 40.18, longitude: 44.51, accuracy: 10, speed: 0, heading: 0 }, timestamp: 2 });
+        }
+      }
+    }
+  });
+  const pZero = await zero.GeoService.getPosition();
+  assert.equal(pZero.speed, 0);
+});

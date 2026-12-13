@@ -171,3 +171,137 @@ test('yandex.js: в офлайне sugList и yan находят адреса и
   assert.equal(geo[0].name, 'Масис, Центральная 📍');
   assert.equal(geo[0].lon, 44.442);
 });
+
+test('yandex.js: addPick не дублирует записи в ADR_CACHE и saveAdrCache обрезает in-memory при переполнении (B-35, B-36)', async () => {
+  const { ctx, store, win } = loadYandex();
+  const inp = ctx.document.getElementById('a');
+  inp.closest = () => null;
+  inp.after = () => {};
+  ctx.P = [];
+  ctx.save = () => {};
+  await ctx.addPick({ name: 'Ереван, Абовяна 1 🔎', text: 'Армения, Ереван, Абовяна 1', lat: 40.181, lon: 44.513, exact: true });
+  const arr = JSON.parse(store.ADR_CACHE);
+  assert.equal(arr.length, 1);
+  assert.equal(arr[0].name, 'Ереван, Абовяна 1');
+
+  // Синхронизация in-memory массива через _syncAdrCache
+  win._syncAdrCache([{ name: 'Синхронизированный', lat: 40.1, lon: 44.5, exact: true }]);
+  const found = await ctx._searchAdrCache('Синхронизированный');
+  assert.equal(found.length, 1);
+
+  // Переполнение localStorage: saveAdrCache обрезает ADR_CACHE в памяти и повторяет запись
+  const big = Array.from({ length: 40 }, (_, i) => ({ name: 'Улица ' + i, lat: 40.1 + i * 0.001, lon: 44.5, exact: true }));
+  let failedOnce = false;
+  const qStore = { ADR_CACHE: JSON.stringify(big) };
+  const qWin = {
+    console, Math, Date, Number, String, Array, JSON, Set, Promise, encodeURIComponent,
+    AbortController: globalThis.AbortController, setTimeout, clearTimeout,
+    navigator: { onLine: false },
+    document: { getElementById: () => null, createElement: () => ({ style: {} }), addEventListener: () => {} },
+    localStorage: {
+      getItem: k => qStore[k] || null,
+      setItem: (k, v) => {
+        if (!failedOnce) { failedOnce = true; throw new Error('QuotaExceededError'); }
+        qStore[k] = String(v);
+      }
+    }
+  };
+  qWin.window = qWin;
+  const qCtx = vm.createContext(qWin);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'yandex.js'), 'utf8'), qCtx, { filename: 'yandex.js' });
+  qCtx.saveAdrCache({ name: 'Новая улица', lat: 40.2, lon: 44.6, exact: true });
+  assert.equal(JSON.parse(qStore.ADR_CACHE).length, 20);
+  assert.equal(qCtx._searchAdrCache('Улица 39').length, 0); // старые хвосты удалены и из памяти
+});
+
+test('yandex.js: sugList возвращает локальный .src, choose/add отменяют _liveSearch и add защищён от двойного клика (B-35)', async () => {
+  const listeners = {};
+  const inputEl = {
+    value: '',
+    addEventListener: (ev, fn) => { listeners[ev] = fn; },
+    focus: () => {},
+    closest: () => null,
+    after: () => {}
+  };
+  const sgEl = { id: 'sg', innerHTML: '', children: [], appendChild(c) { this.children.push(c); } };
+  const statusEl = { id: 's', textContent: '' };
+  let timers = [];
+  let geocodeCalls = 0;
+  let resolveSlowSug = null;
+  let resolveGeo = null;
+  const store = {};
+  const win = {
+    console, Math, Date, Number, String, Array, JSON, Set, Promise, encodeURIComponent,
+    AbortController: globalThis.AbortController,
+    setTimeout: (fn) => { const id = timers.length + 1; timers.push({ id, fn, cleared: false }); return id; },
+    clearTimeout: (id) => { const t = timers.find(x => x.id === id); if (t) t.cleared = true; },
+    navigator: { onLine: true },
+    document: {
+      getElementById: id => id === 'a' ? inputEl : id === 'sg' ? sgEl : id === 's' ? statusEl : null,
+      createElement: () => ({ id: '', style: {}, textContent: '', setAttribute: () => {}, onclick: null }),
+      addEventListener: () => {}
+    },
+    localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); } },
+    _fbAuthDone: true,
+    firebase: { apps: [{}], auth: () => ({ currentUser: { getIdToken: async () => 'tok' } }) },
+    P: [],
+    save: () => {},
+    toast: () => {},
+    fetch: async (url) => {
+      if (url.includes('/yandex/suggest')) {
+        if (url.includes('slow')) {
+          await new Promise(r => { resolveSlowSug = r; });
+          return { ok: true, status: 200, json: async () => ({ results: [{ title: { text: 'Медленный' } }] }) };
+        }
+        return { ok: false, status: 500 };
+      }
+      geocodeCalls++;
+      await new Promise(r => { resolveGeo = r; });
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          response: {
+            GeoObjectCollection: {
+              featureMember: [{
+                GeoObject: {
+                  metaDataProperty: { GeocoderMetaData: { text: 'Армения, Ереван, Абовяна 1', precision: 'exact' } },
+                  Point: { pos: '44.513 40.181' }
+                }
+              }]
+            }
+          }
+        })
+      };
+    }
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'yandex.js'), 'utf8'), ctx, { filename: 'yandex.js' });
+
+  // 1) Параллельные sugList: локальный .src не перезаписывается
+  const pSlow = ctx.sugList('slow');
+  const fastRes = await ctx.sugList('fast');
+  assert.equal(fastRes.src, 'Геосаджест: ошибка 500');
+  resolveSlowSug();
+  const slowRes = await pSlow;
+  assert.equal(slowRes.src, 'Геосаджест');
+  assert.equal(fastRes.src, 'Геосаджест: ошибка 500');
+
+  // 2) input ставит таймер _liveSearch, choose отменяет его
+  inputEl.value = 'Абовяна';
+  listeners.input.call(inputEl);
+  const liveTimer = timers[timers.length - 1];
+  assert.equal(liveTimer.cleared, false);
+  ctx.choose({ name: 'Ереван, Абовяна 1 🔎', lat: 40.18, lon: 44.51, exact: true });
+  assert.equal(liveTimer.cleared, true);
+
+  // 3) Двойной клик add(): только 1 запрос геокодера
+  inputEl.value = 'Абовяна 1';
+  const p1 = win.add();
+  const p2 = win.add();
+  await new Promise(r => setImmediate(r));
+  resolveGeo();
+  await Promise.all([p1, p2]);
+  assert.equal(geocodeCalls, 1);
+  assert.equal(ctx.P.length, 1);
+});

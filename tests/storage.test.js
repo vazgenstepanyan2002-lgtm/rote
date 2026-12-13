@@ -88,3 +88,40 @@ test('storage.js: при переполнении квоты удаляет ROUT
   assert.equal(store.ROUTE_GEO_CACHE, undefined);
   assert.equal(store.R_SAVE, '{"ok":true}');
 });
+
+test('storage.js: setJSON(k, undefined) удаляет ключ вместо записи строки "undefined" (B-36)', () => {
+  const { S, store } = loadStorage({ initial: { foo: '{"a":1}' } });
+  assert.equal(S.setJSON('foo', undefined), true);
+  assert.equal(store.foo, undefined);
+  assert.equal(S.has('foo'), false);
+  // null остаётся валидным JSON
+  assert.equal(S.setJSON('bar', null), true);
+  assert.equal(store.bar, 'null');
+  assert.equal(S.getJSON('bar', 'fb'), null);
+});
+
+test('storage.js: _freeSpace обрезает ADR_CACHE и синхронизирует in-memory кэш через _syncAdrCache (B-36)', () => {
+  const bigArr = Array.from({ length: 40 }, (_, i) => ({ name: 'A' + i, lat: 40.1, lon: 44.5 }));
+  const store = { ADR_CACHE: JSON.stringify(bigArr) };
+  let synced = null;
+  let failedOnce = false;
+  const localStorage = {
+    getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+    setItem: (k, v) => {
+      if (k === 'DATA' && !failedOnce) { failedOnce = true; throw new Error('QuotaExceededError'); }
+      store[k] = String(v);
+    },
+    removeItem: k => { delete store[k]; }
+  };
+  const win = {
+    console: { warn: () => {}, error: () => {} },
+    localStorage,
+    _syncAdrCache: arr => { synced = arr; }
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'storage.js'), 'utf8'), ctx, { filename: 'storage.js' });
+  assert.equal(ctx.window.StorageService.set('DATA', 'ok'), true);
+  assert.equal(JSON.parse(store.ADR_CACHE).length, 20);
+  assert.ok(Array.isArray(synced) && synced.length === 20);
+});

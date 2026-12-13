@@ -28,11 +28,12 @@ function vib(p){
  }catch(e){}
 }
 function toast(msg,type){
+ const kind=(type===true)?'err':(type||'ok');
  let t=document.getElementById('toast');
  if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}
- t.textContent=msg;t.className='show '+(type||'ok');
+ t.textContent=msg;t.className='show '+kind;
  clearTimeout(toast._t);toast._t=setTimeout(()=>{t.className=''},2600);
- if(type==='err')vib([60,40,60]);
+ if(kind==='err')vib([60,40,60]);
 }
 let _busyN=0;
 function busy(on){
@@ -206,7 +207,38 @@ document.addEventListener('click',e=>{
     if (rafId) return;
     rafId = requestAnimationFrame(syncDockNow);
   }
-  const mo = new MutationObserver(scheduleSyncDock);
+  const MODAL_SEL = ".ov, .mdl, [role='dialog']";
+  function isModalNode(node){
+    if (!node || node.nodeType !== 1 || node.id === 'permDenyMdl') return false;
+    if (typeof node.matches === 'function' && node.matches(MODAL_SEL)) return true;
+    return typeof node.querySelector === 'function' && !!node.querySelector(MODAL_SEL);
+  }
+  function onDockMutations(muts){
+    if (!Array.isArray(muts)) { scheduleSyncDock(); return; }
+    for (let i = 0; i < muts.length; i++) {
+      const m = muts[i];
+      if (!m) continue;
+      if (m.type === 'attributes') {
+        const tgt = m.target;
+        if (!tgt || tgt.nodeType !== 1 || tgt.id === 'permDenyMdl') continue;
+        if (typeof tgt.matches === 'function' && tgt.matches(MODAL_SEL)) {
+          scheduleSyncDock();
+          return;
+        }
+        continue;
+      }
+      if (m.type === 'childList') {
+        const added = m.addedNodes, removed = m.removedNodes;
+        for (let j = 0; added && j < added.length; j++) {
+          if (isModalNode(added[j])) { scheduleSyncDock(); return; }
+        }
+        for (let j = 0; removed && j < removed.length; j++) {
+          if (isModalNode(removed[j])) { scheduleSyncDock(); return; }
+        }
+      }
+    }
+  }
+  const mo = new MutationObserver(onDockMutations);
   if (document.body) {
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden"] });
     syncDockNow();
@@ -230,7 +262,7 @@ document.addEventListener('click',e=>{
   }
   let _permTm = null;
   window.showPermDenied = function(){
-    try { if (typeof iosHaptic === 'function') iosHaptic(); } catch(e){}
+    try { if (typeof vib === 'function') vib([50, 30, 50]); } catch(e){}
     const lang = (typeof window.getLang === 'function' ? window.getLang() : 'ru') || 'ru';
     const tr = TXT[lang] || TXT.ru;
     let el = document.getElementById('permDenyMdl');

@@ -6,11 +6,12 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 
-function createPushEnv({ permission = 'default', existingSub = null } = {}) {
+function createPushEnv({ permission = 'default', existingSub = null, swActive = true, readyReg = null, userAgent = 'Mozilla/5.0 Android Chrome/120', platform = 'Linux armv8l', maxTouchPoints = 0, configUrlErr = false } = {}) {
   const lsData = {};
   const dbStore = {};
   const fetchCalls = [];
   let curSub = existingSub;
+  let configOnCalls = 0;
 
   const makeSub = endpoint => ({
     endpoint,
@@ -25,6 +26,7 @@ function createPushEnv({ permission = 'default', existingSub = null } = {}) {
   });
 
   const reg = {
+    active: swActive ? { state: 'activated' } : null,
     pushManager: {
       getSubscription: () => Promise.resolve(curSub),
       subscribe: () => {
@@ -33,12 +35,20 @@ function createPushEnv({ permission = 'default', existingSub = null } = {}) {
       }
     }
   };
+  const resolvedReadyReg = readyReg || Object.assign({}, reg, { active: { state: 'activated' } });
 
   const db = {
     ref(p) {
       return {
-        on(ev, cb) {
-          if (p === 'config/pushUrl' && dbStore[p] !== undefined) cb({ val: () => dbStore[p] });
+        on(ev, cb, errCb) {
+          if (p === 'config/pushUrl') {
+            configOnCalls++;
+            if (configUrlErr && configOnCalls === 1) {
+              if (errCb) errCb(new Error('PERMISSION_DENIED'));
+              return cb;
+            }
+            if (dbStore[p] !== undefined) cb({ val: () => dbStore[p] });
+          }
           return cb;
         },
         set(v) {
@@ -80,10 +90,12 @@ function createPushEnv({ permission = 'default', existingSub = null } = {}) {
     PushManager: function() {},
     Notification,
     navigator: {
-      userAgent: 'Mozilla/5.0 Android Chrome/120',
+      userAgent,
+      platform,
+      maxTouchPoints,
       serviceWorker: {
         getRegistration: () => Promise.resolve(reg),
-        ready: Promise.resolve(reg)
+        ready: Promise.resolve(resolvedReadyReg)
       }
     },
     localStorage: {
@@ -100,7 +112,7 @@ function createPushEnv({ permission = 'default', existingSub = null } = {}) {
 
   const ctx = vm.createContext(win);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'push.js'), 'utf8'), ctx, { filename: 'push.js' });
-  return { EuroPush: ctx.window.EuroPush, db, auth, dbStore, lsData, fetchCalls };
+  return { EuroPush: ctx.window.EuroPush, db, auth, dbStore, lsData, fetchCalls, getConfigOnCalls: () => configOnCalls };
 }
 
 test('push.js: VAPID_PUBLIC_KEY валиден (65 байт P-256) и hashEndpoint детерминирован', () => {
@@ -160,10 +172,93 @@ test('push.js: полный цикл enable -> запись в pushSubs -> send 
   await EuroPush.disable(true);
   assert.equal(dbStore[admKey], undefined, 'Отключение админа должно удалять только админскую подписку');
   assert.ok(dbStore[subKey], 'Водительская подписка на том же телефоне должна остаться нетронутой');
-  assert.equal(lsData.PUSH_OPT_OUT, '1');
+  assert.equal(lsData.PUSH_OPT_OUT_adm, '1');
   assert.equal(await EuroPush.isSubscribed(), false);
 
-  // Для водителя PUSH_OPT_OUT сбрасывается — водитель не может сам отключить автоподписку
+  // Для водителя сбрасывается только PUSH_OPT_OUT_drv, а отказ админа сохраняется
+  lsData.PUSH_OPT_OUT_drv = '1';
   EuroPush.init({ role: 'driver', uid: 'u42', db, auth });
-  assert.equal(lsData.PUSH_OPT_OUT, undefined);
+  assert.equal(lsData.PUSH_OPT_OUT_drv, undefined);
+  assert.equal(lsData.PUSH_OPT_OUT_adm, '1');
+});
+
+test('push.js: B-18 неактивный SW, сброс _urlBound, гонка disable/sync, iPadOS и пробельный URL', async () => {
+  // 1. iPadOS 13+ распознаётся как iOS Safari
+  const ipad = createPushEnv({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15',
+    platform: 'MacIntel',
+    maxTouchPoints: 5
+  });
+  assert.equal(ipad.EuroPush.isIosSafariBrowser(), true);
+
+  // 2. setWorkerUrl("   ") очищает URL вместо ошибки
+  ipad.EuroPush.init({ role: 'admin', uid: 'admin', db: ipad.db, auth: ipad.auth });
+  const cleared = await ipad.EuroPush.setWorkerUrl('   ');
+  assert.equal(cleared, '');
+  assert.equal(ipad.dbStore['config/pushUrl'], undefined);
+
+  // 3. bindConfigUrl сбрасывает _urlBound при ошибке и переподписывается на следующем init
+  const errEnv = createPushEnv({ configUrlErr: true });
+  errEnv.dbStore['config/pushUrl'] = 'https://worker.example.com';
+  errEnv.EuroPush.init({ role: 'admin', uid: 'admin', db: errEnv.db, auth: errEnv.auth });
+  assert.equal(errEnv.getConfigOnCalls(), 1);
+  assert.equal(errEnv.EuroPush.getWorkerUrl(), '');
+  errEnv.EuroPush.init({ role: 'admin', uid: 'admin', db: errEnv.db, auth: errEnv.auth });
+  assert.equal(errEnv.getConfigOnCalls(), 2);
+  assert.equal(errEnv.EuroPush.getWorkerUrl(), 'https://worker.example.com');
+
+  // 4. getRegistration ждёт ready если reg.active === null
+  let usedReady = false;
+  const readyReg = {
+    active: { state: 'activated' },
+    pushManager: {
+      getSubscription: () => Promise.resolve(null),
+      subscribe: () => {
+        usedReady = true;
+        return Promise.resolve({
+          endpoint: 'https://fcm.googleapis.com/fcm/send/ready-1',
+          options: {},
+          toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/ready-1', keys: { p256dh: 'K1', auth: 'A1' } })
+        });
+      }
+    }
+  };
+  const swEnv = createPushEnv({ permission: 'granted', swActive: false, readyReg });
+  swEnv.EuroPush.init({ role: 'driver', uid: 'u9', db: swEnv.db, auth: swEnv.auth });
+  const r = await swEnv.EuroPush.syncSubscription(true);
+  assert.equal(r.ok, true);
+  assert.equal(usedReady, true);
+
+  // 5. disable(false) для водителя отражается в isSubscribed() и отменяет гонку syncSubscription
+  await swEnv.EuroPush.disable(false);
+  assert.equal(await swEnv.EuroPush.isSubscribed(), false);
+
+  let resumeSubscribe, onSubscribeEntered;
+  const subscribeEntered = new Promise(res => { onSubscribeEntered = res; });
+  const slowReg = {
+    active: { state: 'activated' },
+    pushManager: {
+      getSubscription: () => Promise.resolve(null),
+      subscribe: () => {
+        if (onSubscribeEntered) onSubscribeEntered();
+        return new Promise(res => {
+          resumeSubscribe = () => res({
+            endpoint: 'https://fcm.googleapis.com/fcm/send/race-1',
+            options: {},
+            toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/race-1', keys: { p256dh: 'K2', auth: 'A2' } })
+          });
+        });
+      }
+    }
+  };
+  const raceEnv = createPushEnv({ permission: 'granted', swActive: false, readyReg: slowReg });
+  raceEnv.EuroPush.init({ role: 'driver', uid: 'u7', db: raceEnv.db, auth: raceEnv.auth });
+  const syncP = raceEnv.EuroPush.syncSubscription(true);
+  await subscribeEntered;
+  await raceEnv.EuroPush.disable(false);
+  resumeSubscribe();
+  const resRace = await syncP;
+  assert.equal(resRace.ok, false);
+  assert.equal(resRace.reason, 'stale');
+  assert.equal(Object.keys(raceEnv.dbStore).filter(k => k.startsWith('pushSubs/')).length, 0);
 });

@@ -38,25 +38,23 @@
   function getMapIndex(){
     const ver = Object.keys(CLOUD_MAP).length * 10000 + Object.keys(LOCAL_MAP).length;
     if (_mapIdx && _mapIdxVer === ver) return _mapIdx;
-    const exact = Object.create(null), noCol = Object.create(null), folded = Object.create(null), entries = [];
-    const addMap = m => {
+    const exact = Object.create(null), noCol = Object.create(null), folded = Object.create(null);
+    const addMap = (m, overwrite) => {
       for (const k in m) {
         const cd = m[k];
         if (!cd || !BON_BY_CODE[cd]) continue;
-        exact[k] = cd;
+        if (overwrite || !exact[k]) exact[k] = cd;
         const nk = fbKey(k);
-        if (nk && !exact[nk]) exact[nk] = cd;
+        if (nk && (overwrite || !exact[nk])) exact[nk] = cd;
         const sc = stripColors(k.replace(/_/g, ' '));
-        if (sc && sc.length >= 4 && !noCol[sc]) noCol[sc] = cd;
+        if (sc && sc.length >= 4 && (overwrite || !noCol[sc])) noCol[sc] = cd;
         const fc = sc ? ocrFold(sc) : '';
-        if (fc && fc.length >= 4 && !folded[fc]) {
-          folded[fc] = cd;
-          entries.push([fc, cd]);
-        }
+        if (fc && fc.length >= 4 && (overwrite || !folded[fc])) folded[fc] = cd;
       }
     };
-    addMap(CLOUD_MAP);
-    addMap(LOCAL_MAP);
+    addMap(CLOUD_MAP, false);
+    addMap(LOCAL_MAP, true);
+    const entries = Object.keys(folded).map(fc => [fc, folded[fc]]);
     _mapIdxVer = ver;
     _mapIdx = { exact, noCol, folded, entries };
     return _mapIdx;
@@ -186,7 +184,7 @@
     { code: 'bedroom_c', rx: /(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:^|[\s\/(\-])3\s*(?:դուռ|двер)/i },
     { code: 'bedroom_a', rx: /(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:^|[\s\/(\-])2\s*(?:դուռ|двер)/i },
     { code: 'bedroom_a', rx: /(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:ջունիոր|джуниор|մանկական|детск)/i },
-    { code: 'bedroom_g', rx: /^(?!.*(?:160|180|1[.,\s]*6|1[.,\s]*8)).*(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:կասկադ|каскад|ռիտա|рита|[տթ][ոա]սկանա|тоскана)/i },
+    { code: 'bedroom_g', rx: /^(?!.*(?:160|180|1[.,\s]+6|1[.,\s]+8)).*(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:կասկադ|каскад|ռիտա|рита|[տթ][ոա]սկանա|тоскана)/i },
     { code: 'bedroom_b', rx: /(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:լիլյա|лилия)/i },
     { code: 'bedroom_d', rx: /(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:մոնա\s*լիզ+ա|мона\s*лиза|ռաֆայ?[եէ]?լ.*(?:180|1\s+8)(?=$|[\s\/),.\-*xх×]|սմ|см|մ|м)|рафаэл.*(?:180|1\s+8)(?=$|[\s\/),.\-*xх×]|սմ|см|մ|м))/i },
     { code: 'bedroom_c', rx: /(?:ննջասենյ?ակ|ննջարան|(?:^|\s)ննջ(?=\s|$)|спальн).*(?:[կք]ա[տթ]անա\s*մինի|катана\s*мини|ռաֆայ?[եէ]?լ|рафаэл)/i },
@@ -197,23 +195,23 @@
 
     // Прихожие / Ресепшен
     { code: 'recep_b', rx: /(?:ընդունա[ռր]ան|նախասրահ|прихож|ресепш).*(?:անկ(?:յու|ու|յեվ|եվ)ն?ային|углов)/i },
-    { code: 'recep_a', rx: /(?:ընդունա[ռր]ան|նախասրահ|прихож|ресепш).*(?:1[.,\s]+[0-5]|(?:^|\s)(?:80|90|100|110|120|130|140|150|155))(?:\s|$|մ|м|սմ|см)/i },
-    { code: 'recep_b', rx: /(?:ընդունա[ռր]ան|նախասրահ|прихож|ресепш).*(?:1[.,\s]+[6-9]|2(?:\s*(?:մ|м)|[.,\s]+\d)|(?:^|\s)(?:160|170|180|190|200|210|220|240))(?:\s|$|մ|м|սմ|см)/i },
+    { code: 'recep_a', rx: /(?:ընդունա[ռր]ան|նախասրահ|прихож|ресепш).*(?:1[.,\s]+[0-5]\d?|(?:^|\s)(?:80|90|100|110|120|125|130|140|150|155))(?:\s|$|մ|м|սմ|см)/i },
+    { code: 'recep_b', rx: /(?:ընդունա[ռր]ան|նախասրահ|прихож|ресепш).*(?:1[.,\s]+[6-9]\d?|2(?:\s*(?:մ|м)|[.,\s]+\d\d?)|(?:^|\s)(?:160|165|170|175|180|190|200|210|220|240))(?:\s|$|մ|м|սմ|см)/i },
     { code: 'recep_b', rx: /(?:ընդունա[ռր]ան|նախասրահ|прихож|ресепш).*(?:^|[\s\/(\-])(?:գալինա|галина|լենա|лена|պ[աո]լինա|палина|полина|գալյա|галя|տրիո|трио|անտոնինա|антонина|ռոյալ|роял|մունլայ[տթ]|мунлайт|վիկտոր[իյ]ա|виктория)(?=$|[\s\/),.-])/i },
     { code: 'recep_a', rx: /(?:ընդունա[ռր]ան|նախասրահ|прихож|ресепш).*(?:^|[\s\/(\-])(?:էմի?լի|эмили|էկո|эко|մինի|мини|մալվինա|мальвина|մաշա|маша|ալինա|алина|միլա|мила|ալիսա|алиса|տո[ռր]|тор|կսենիա|ксения|յանա|яна|[շս]ի[մժ]ո|шимо|шижо|կարոլինա|каролина|էլիզա|элиза)(?=$|[\s\/),.-])/i },
 
     // Раковины и Кухни
     { code: 'other_c', rx: /(?:լվացարան|раковин|мойк)/i },
-    { code: 'kitchen_b', rx: /(?:խոհանո[ցծ]|кухн).*(?:լյուքս|люкс|կլեոպատրա|клеопатра|ռաֆա[եէ]?լ|рафаэл|ալիք|волна|2\s*(?:մ|м)|2[.,\s]+\d|3(?:\s*(?:մ|м)|[.,\s]*0)|2-3|180|200|220|240|250|260|280|300)(?=\s|$|մ|м|սմ|см)/i },
-    { code: 'kitchen_a', rx: /(?:խոհանո[ցծ]|кухн).*(?:1[.,\s]+6|160)(?=\s|$|մ|м|սմ|см)/i },
+    { code: 'kitchen_b', rx: /(?:խոհանո[ցծ]|кухн).*(?:լյուքս|люкс|կլեոպատրա|клеопатра|ռաֆայ?[եէ]?լ|рафаэл|ալիք|волна|1[.,\s]+[89]\d?|2\s*(?:մ|м)|2[.,\s]+\d\d?|3(?:\s*(?:մ|м)|[.,\s]*0\d?)|2-3|180|200|220|240|250|260|280|300)(?=\s|$|մ|м|սմ|см)/i },
+    { code: 'kitchen_a', rx: /(?:խոհանո[ցծ]|кухн).*(?:1[.,\s]+6\d?|160)(?=\s|$|մ|м|սմ|см)/i },
 
     // Гостиные (комоды отдельно; подставки/тумбы гостиной — Гостиная до 1,7 м или более 1,7 м по размеру)
     { code: 'other_d', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:կոմոդ|комод)/i },
-    { code: 'living_b', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:տակդիր|տումբա|тумб|подставк).*(?:1[.,\s]+[89]|2(?:\s*(?:մ|м)|[.,\s]+\d)|(?:^|\s)(?:180|190|200|210|220|240|250|260)(?:\s|$|սմ|см))/i },
+    { code: 'living_b', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:տակդիր|տումբա|тумб|подставк).*(?:1[.,\s]+(?:7[1-9]|[89]\d?)(?:\s|$|մ|м)|2(?:\s*(?:մ|м)|[.,\s]+\d\d?)|(?:^|\s)(?:175|180|190|200|210|220|240|250|260)(?:\s|$|սմ|см))/i },
     { code: 'living_a', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:տակդիր|տումբա|тумб|подставк)/i },
     { code: 'living_c', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:էքսկլ|экскл|կլասիկ|классик|պրահա|прага|պեկին|пекин|էլբա|эльба)/i },
-    { code: 'living_a', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:մինի|мини|ռուբիկոն|рубикон|1[.,\s]+[0-7](?:\s|$|մ|м)|(?:^|\s)(?:120|130|140|150|160|170)(?:\s|$|սմ|см))/i },
-    { code: 'living_b', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:տրոյա|троя|ապոլ+ո|аполло|նեքսթ|некст|ատլանտիկ|атлантик|անապա|анапа|անիտա|анита|այսբերգ|айсберг|չեստեր|честер|միրաժ|мираж|հարմոնիա|гармония|աֆինա|афина|էնզո|энзо|կոմբի|комби|ֆորտե|форте|կարոլինա|каролина|ամելի|амели|1[.,\s]+[89]|2(?:\s*(?:մ|м)|[.,\s]+\d)|(?:^|\s)(?:180|190|200|210|220|240|250|260)(?:\s|$|սմ|см))/i },
+    { code: 'living_a', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:մինի|мини|ռուբիկոն|рубикон|1[.,\s]+(?:[0-6]\d?|70?)(?:\s|$|մ|м)|(?:^|\s)(?:120|130|140|150|160|170)(?:\s|$|սմ|см))/i },
+    { code: 'living_b', rx: /(?:հյուրասենյ?ակ|հյուրասրահ|гостин).*(?:տրոյա|троя|ապոլ+ո|аполло|նեքսթ|некст|ատլանտիկ|атлантик|անապա|анапа|անիտա|анита|այսբերգ|айсберг|չեստեր|честер|միրաժ|мираж|հարմոնիա|гармония|աֆինա|афина|էնզո|энзо|կոմբի|комби|ֆորտե|форте|կարոլինա|каролина|ամելի|амели|1[.,\s]+(?:7[1-9]|[89]\d?)(?:\s|$|մ|м)|2(?:\s*(?:մ|м)|[.,\s]+\d\d?)|(?:^|\s)(?:175|180|190|200|210|220|240|250|260)(?:\s|$|սմ|см))/i },
 
     // Шкафы
     { code: 'other_f', rx: /(?:պահա[ռր]ան|шкаф).*(?:^|[\s\/(\-])1\s*(?:դուռ|двер)/i },
@@ -232,7 +230,7 @@
     { code: 'wardrobe_a', rx: /(?:պահա[ռր]ան|шкаф).*(?:^|\s)(?:80|90|100)(?:\s|$|սմ|см)/i },
     { code: 'wardrobe_d', rx: /(?:պահա[ռր]ան|шкаф).*(?:պրեմիեր|премьер)/i },
     { code: 'wardrobe_c', rx: /(?:պահա[ռր]ան|шкаф).*(?:գլորիա|глория|վի?են+ա|венна|вена|մունլայ[տթ]|мунлайт|նիրվանա|нирвана)/i },
-    { code: 'wardrobe_b', rx: /(?:պահա[ռր]ան|шкаф).*(?:[կք]ա[տթ]անա\s*մինի|катана\s*мини|ատլան[տթ][աի]?|атлант|ռաֆա[եէ]?լ|рафаэл|վարշավա|варшава|[ռր]իո|рио|դանա|дана|ստանդարտ|стандарт|հարմոնիա|гармония)/i },
+    { code: 'wardrobe_b', rx: /(?:պահա[ռր]ան|шкаф).*(?:[կք]ա[տթ]անա\s*մինի|катана\s*мини|ատլան[տթ][աի]?|атлант|ռաֆայ?[եէ]?լ|рафаэл|վարշավա|варшава|[ռր]իո|рио|դանա|дана|ստանդարտ|стандарт|հարմոնիա|гармония)/i },
     { code: 'wardrobe_a', rx: /(?:պահա[ռր]ան|шкаф).*(?:էլեգանտ|элегант|[կք]ա[տթ]անա|катана|կարոլինա|каролина|մոնա\s*լիզ+ա|мона\s*лиза)/i },
 
     // Мягкая мебель
@@ -248,7 +246,7 @@
     { code: 'other_k', rx: /(?:տումբա|տակդիր|тумб|подставк)/i },
     { code: 'other_j', rx: /(?:պուֆ|пуф)/i },
     { code: 'other_f', rx: /(?:մոդուլ|модул|(?:^|[\s\/(\-])ջահ(?:եր[ըի]?|ի|ը)?(?=$|[\s\/),.-])|люстр)/i },
-    { code: 'other_i', rx: /^(?!.*(?:պահա|ննջա|(?:^|\s)ննջ(?=\s|$)|ընդուն|խոհան|հյուրա|սենյակ|կոմոդ|մահճակալ|шкаф|спаль|прихож|кухн)).*(?:^|\s)(?:դուռ|дверь)(?:\s|$)/i },
+    { code: 'other_i', rx: /^(?!.*(?:պահա|ննջա|(?:^|\s)ննջ(?=\s|$)|ընդուն|խոհան|հյուրա|(?:^|\s)սենյակ|կոմոդ|մահճակալ|шкаф|спаль|прихож|кухн)).*(?:^|\s)(?:դուռ|дверь)(?:\s|$)/i },
     { code: 'other_a', rx: /(?:դարակաշար|դարակ|ստելլաժ|стеллаж|полк)/i },
     { code: 'other_b', rx: /(?:գրասեղան|սեղան|стол)/i },
     { code: 'other_a', rx: /(?:աթոռ|стул)/i }
@@ -414,14 +412,16 @@
       if (dm) return { '1': 'other_f', '2': 'wardrobe_a', '3': 'wardrobe_b', '4': 'wardrobe_c', '5': 'wardrobe_d', '6': 'wardrobe_e' }[dm[1]];
     }
     if (grp === 'rec' && (/անկ(?:յու|ու|յեվ|եվ)ն?ային|углов/i.test(norm) || fTokens.some(t => t.length >= 6 && ocrEditDist(t, ocrFold('անկյունային')) <= 2))) return 'recep_b';
-    if (grp === 'kit' && /(?:1[.,\s]+6|160)(?=\s|$|մ|м|սմ|см)/i.test(norm)) return 'kitchen_a';
+    if (grp === 'kit' && /(?:1[.,\s]+6\d?|160)(?=\s|$|մ|м|սմ|см)/i.test(norm)) return 'kitchen_a';
     if (grp === 'liv' && (/(?:տակդիր|տումբա|тумб|подставк)/i.test(norm) || fTokens.some(t => t.length >= 5 && ocrEditDist(t, ocrFold('տակդիր')) <= 1))) {
-      return /(?:1[.,\s]+[89]|2(?:\s*(?:մ|м)|[.,\s]+\d)|(?:^|\s)(?:180|190|200|210|220|240|250|260)(?:\s|$|սմ|см))/i.test(norm) ? 'living_b' : 'living_a';
+      return /(?:1[.,\s]+(?:7[1-9]|[89]\d?)(?:\s|$|մ|м)|2(?:\s*(?:մ|м)|[.,\s]+\d\d?)|(?:^|\s)(?:175|180|190|200|210|220|240|250|260)(?:\s|$|սմ|см))/i.test(norm) ? 'living_b' : 'living_a';
     }
 
     const models = FUZZY_MODELS[grp] || [];
+    const isBigBed = grp === 'bed' && /(?:160|180|1[.,\s]+6|1[.,\s]+8)/i.test(norm);
     let bestCode = '', bestD = 9, bestLen = 0;
     for (const [mdl, cd] of models) {
+      if (isBigBed && cd === 'bedroom_g') continue;
       const fmdl = ocrFold(mdl);
       if (fmdl.length >= 4 && folded.includes(fmdl) && (0 < bestD || (bestD === 0 && mdl.length > bestLen))) {
         bestD = 0; bestCode = cd; bestLen = mdl.length;
@@ -451,6 +451,41 @@
     const fz = fuzzyClassify(norm);
     return { ignore: false, code: fz || '' };
   }
+  const normEv = s => String(s || '').toLowerCase().replace(/և|եւ/g, 'եվ');
+  const _WB_L = '(?:^|[\\s,.;:()\\/\\-«»"\'])';
+  const _WB_R = '(?=$|[\\s,.;:()\\/\\-«»"\'])';
+  const _mkWordRx = body => new RegExp(_WB_L + '(?:' + body + ')' + _WB_R, 'i');
+  const EXPLICIT_MARZ_RX = _mkWordRx('մարզ(?:ում|ի|ը)?|область|обл\\.?|марз|marz');
+  const STRICT_REGION_RX = _mkWordRx(
+    'քանաք[ե]?ռավան|չարենցավան|եղվարդ|եզվարդ|բյուրեղավան|նոր հաճ[ը]?ն|առինջ|պտղնի|ձորաղբյուր|ջրվեժ|զովունի|քասախ|բալահովիտ|մայակովսկի|արզնի|գետարգել|նոր գեղի|արամուս|կամարիս|նոր գյուղ|ակունք|գեղաշեն|գեղադիր|ողջաբերդ|ծաղկաձոր|աղվերան|բջնի|արզական|գետամեջ|մրգաշեն|նոր երզնկա|զովք|վեդի|նոր խարբերդ|այնթապ|մարմարաշեն|հովտաշատ|դարբնիկ|խաչփառ|ղուկասավան|հայանիստ|դաշտավան|գեղանիստ|արբատ|ազատաշեն|մերձավան|փարաքար|արգավանդ|թաիրով|մուսալեռ|պտղունք|վաղարշապատ|մեծամոր|ապարան|թալին|օշական|կարբի|բյուրական|գյումրի|արթիկ|մարալիկ|վանաձոր|ալավերդի|սպիտակ|ստեփանավան|տաշիր|իջեվան|դիլիջան|նոյեմբերյան|գավառ|մարտունի|վարդենիս|ճամբարակ|եղեգնաձոր|եզեգնաձոր|ջերմուկ|վայք|կապան|գորիս|սիսիան|մեղրի|քաջարան'
+    + '|канакераван|чаренцаван|егвард|бюрегаван|нор ачин|ариндж|пхтни|дзорахпюр|джрвеж|зовуни|касах|арзни|гетаргел|нор геги|арамус|гегашен|цагхкадзор|цахкадзор|веди|айнтап|мердзаван|паракар|аргаванд|таиров|мусалер|вагаршапат|мецамор|гюмри|ванадзор|иджеван|дилижан|гавар|мартуни|ехегнадзор|капан|горис|сисиан'
+    + '|charentsavan|yeghvard|egvard|byureghavan|nor hachn|arinj|ptghni|dzoraghbyur|jrvezh|zovuni|kasakh|arzni|vedi|merdzavan|parakar|argavand|tairov|vagharshapat|metsamor|aparan|talin|gyumri|artik|vanadzor|alaverdi|spitak|stepanavan|tashir|ijevan|dilijan|noyemberyan|gavar|martuni|vardenis|yeghegnadzor|jermuk|vayk|kapan|goris|sisian|meghri|kajaran'
+  );
+  const AMBIGUOUS_REGION_RX = _mkWordRx(
+    'աբովյան|շիրակ|արարատ|սեվան|բերդ|պռոշյան|կոտայք|լոռի|գառնի|աշտարակ|հրազդան|մասիս|արտաշատ|էջմիածին|արմավիր|սյունիք|տավուշ|գեղարքունիք|արագածոտն|վայոց ձոր'
+    + '|абовян|ширак|арарат|севан|берд|прошян|котайк|лори|гарни|аштарак|раздан|масис|арташат|эчмиадзин|армавир|сюник|тавуш|гегаркуник|арагацотн|вайоц дзор'
+    + '|abovyan|shirak|ararat|sevan|berd|proshyan|kotayk|lori|garni|ashtarak|hrazdan|masis|artashat|echmiadzin|ejmiatsin|armavir|syunik|tavush|gegharkunik|aragatsotn|vayots dzor'
+  );
+  const EXPLICIT_YEREVAN_RX = _mkWordRx('(?:ք\\.?\\s*|г\\.?\\s*)?(?:երեվան(?:ում|ի)?|երվան|ереван(?:е)?|yerevan|erevan)');
+  const YEREVAN_DIST_RX = _mkWordRx(
+    'աջափնյակ|արաբկիր|ավան|դավթաշեն|էրեբունի|կենտրոն|մալաթիա|սեբաստիա|նոր նորք|նորք|նուբարաշեն|շենգավիթ|քանաքեռ|զեյթուն|չարբախ|նորագավիթ|մասիվ|բանգլադեշ|հաղթանակ|սարի թաղ|կոնդ|սիլիկյան|վարդաշեն|նոր արեշ|կարմիր բլուր'
+    + '|ачапняк|арабкир|аван|давидашен|эребуни|кентрон|малатия|себастия|нор норк|норк|нубарашен|шенгавит|канакер|зейтун|чарбах|норагавит|массив|бангладеш|ахтанак|сари таг|конд'
+    + '|ajapnyak|arabkir|avan|davtashen|erebuni|kentron|malatia|sebastia|nor nork|nork|nubarashen|shengavit|kanaker|zeytun|charbakh|noragavit'
+  );
+  const STREET_CTX_RX = /(?:աբովյան|շիրակ|արարատ|սեվան|բերդ|պռոշյան|կոտայք|լոռի|գառնի|աշտարակ|հրազդան|մասիս|արտաշատ|էջմիածին|արմավիր|абовян|ширак|арарат|севан|берд|прошян|котайк|лори|гарни|аштарак|раздан|масис|арташат|эчмиадзин|армавир)[ա-ֆа-яa-z]*\s+(?:փ\.|փող\.|փողոց|պող\.|պողոտա|խճ\.|խճուղի|նրբ\.|նրբանցք|զանգված|ул\.|улица|пр\.|проспект|шоссе|пер\.|st\.|str\.?|ave\.?)|(?:փ\.|փող\.|փողոց|պող\.|պողոտա|ул\.|улица|пр\.|проспект)\s*(?:աբովյան|շիրակ|արարատ|սեվան|բերդ|պռոշյան|абовян|ширак|арарат|севан|берд|прошян)/i;
+  const isRegionAddress = s => {
+    const low = normEv(s);
+    return EXPLICIT_MARZ_RX.test(low) || STRICT_REGION_RX.test(low) || AMBIGUOUS_REGION_RX.test(low);
+  };
+  const isYerevanAddress = s => {
+    const low = normEv(s);
+    if (EXPLICIT_MARZ_RX.test(low) || STRICT_REGION_RX.test(low)) return false;
+    if (EXPLICIT_YEREVAN_RX.test(low)) return true;
+    if (YEREVAN_DIST_RX.test(low) && (!AMBIGUOUS_REGION_RX.test(low) || STREET_CTX_RX.test(low))) return true;
+    return false;
+  };
+  const detectZone = s => isYerevanAddress(s) ? 'city' : 'reg';
+
   window.ocrClassifyByCode = classifyByCodeRules;
   window.ocrFixName = fixOcrName;
   window.OCR_UTILS = {
@@ -459,7 +494,17 @@
     normModel,
     fbKey,
     stripColors,
-    ocrFold
+    ocrFold,
+    detectZone,
+    isYerevanAddress,
+    isRegionAddress,
+    lookupCustomMap,
+    classifyProduct,
+    _setMaps(cloud, local) {
+      CLOUD_MAP = (cloud && typeof cloud === 'object') ? Object.assign({}, cloud) : {};
+      LOCAL_MAP = (local && typeof local === 'object') ? Object.assign({}, local) : {};
+      _mapIdx = null;
+    }
   };
 
   function classifyProduct(rawName){
@@ -474,15 +519,6 @@
     return { ignore: false, code: fz || '' };
   }
   if (window.OCR_CLASSIFIER_ONLY) return;
-
-  const normEv = s => String(s || '').toLowerCase().replace(/և|եւ/g, 'եվ');
-  const isRegionAddress = s => /(?:կոտայք|քանաք[ե]?ռավան|աբովյան|հրազդան|չարենցավան|եղվարդ|եզվարդ|բյուրեղավան|նոր հաճ[ը]?ն|առինջ|պտղնի|ձորաղբյուր|ջրվեժ|զովունի|պռոշյան|քասախ|բալահովիտ|մայակովսկի|գառնի|արզնի|գետարգել|նոր գեղի|արամուս|կամարիս|նոր գյուղ|ակունք|գեղաշեն|գեղադիր|ողջաբերդ|ծաղկաձոր|աղվերան|բջնի|արզական|գետամեջ|մրգաշեն|նոր երզնկա|զովք|արարատ|մասիս|արտաշատ|վեդի|նոր խարբերդ|այնթապ|մարմարաշեն|հովտաշատ|դարբնիկ|խաչփառ|ղուկասավան|հայանիստ|դաշտավան|գեղանիստ|արբատ|ազատաշեն|մերձավան|փարաքար|արգավանդ|թաիրով|մուսալեռ|պտղունք|արմավիր|վաղարշապատ|էջմիածին|մեծամոր|արագածոտն|աշտարակ|ապարան|թալին|օշական|կարբի|բյուրական|շիրակ|գյումրի|արթիկ|մարալիկ|լոռի|վանաձոր|ալավերդի|սպիտակ|ստեփանավան|տաշիր|տավուշ|իջեվան|դիլիջան|բերդ|նոյեմբերյան|գեղարքունիք|գավառ|սեվան|մարտունի|վարդենիս|ճամբարակ|վայոց ձոր|եղեգնաձոր|եզեգնաձոր|ջերմուկ|վայք|սյունիք|կապան|գորիս|սիսիան|մեղրի|քաջարան|մարզ|котайк|канакераван|абовян|раздан|чаренцаван|егвард|бюрегаван|нор ачин|ариндж|пхтни|дзорахпюр|джрвеж|зовуни|прошян|касах|гарни|арзни|гетаргел|нор геги|арамус|гегашен|цагхкадзор|цахкадзор|арарат|масис|арташат|веди|айнтап|мердзаван|паракар|аргаванд|таиров|мусалер|армавир|вагаршапат|эчмиадзин|мецамор|арагацотн|аштарак|ширак|гюмри|лори|ванадзор|тавуш|иджеван|дилижан|гегаркуник|гавар|севан|мартуни|вайоц дзор|ехегнадзор|сюник|капан|горис|сисиан|область|марз|kotayk|abovyan|hrazdan|charentsavan|yeghvard|egvard|byureghavan|nor hachn|arinj|ptghni|dzoraghbyur|jrvezh|zovuni|proshyan|kasakh|garni|arzni|ararat|masis|artashat|vedi|merdzavan|parakar|argavand|tairov|armavir|vagharshapat|echmiadzin|ejmiatsin|metsamor|aragatsotn|ashtarak|aparan|talin|shirak|gyumri|artik|lori|vanadzor|alaverdi|spitak|stepanavan|tashir|tavush|ijevan|dilijan|berd|noyemberyan|gegharkunik|gavar|sevan|martuni|vardenis|vayots dzor|yeghegnadzor|jermuk|vayk|syunik|kapan|goris|sisian|meghri|kajaran|\bmarz\b)/i.test(normEv(s));
-  const isYerevanAddress = s => {
-    const low = normEv(s);
-    if (isRegionAddress(low)) return false;
-    return /(?:ереван|երեվան|երվան|yerevan|erevan|աջափնյակ|արաբկիր|ավան|դավթաշեն|էրեբունի|կենտրոն|մալաթիա|սեբաստիա|նոր նորք|նորք|նուբարաշեն|շենգավիթ|քանաքեռ|զեյթուն|չարբախ|նորագավիթ|մասիվ|բանգլադեշ|հաղթանակ|սարի թաղ|կոնդ|սիլիկյան|վարդաշեն|նոր արեշ|կարմիր բլուր|ачапняк|арабкир|аван|давидашен|эребуни|кентрон|малатия|себастия|нор норк|норк|нубарашен|шенгавит|канакер|зейтун|чарбах|норагавит|массив|бангладеш|ахтанак|сари таг|конд|ajapnyak|arabkir|avan|davtashen|erebuni|kentron|malatia|sebastia|nor nork|nork|nubarashen|shengavit|kanaker|zeytun|charbakh|noragavit)/i.test(low);
-  };
-  const detectZone = s => isYerevanAddress(s) ? 'city' : 'reg';
 
   function enhanceInvoiceCanvas(cv){
     try {
@@ -871,7 +907,7 @@ async function askGemini(b64){
     if (!Array.isArray(items) || !items.length) return;
     items = items.filter(x => x && x.name && !classifyProduct(x.name).ignore);
     if (!items.length) return;
-    let m = g('ocrBonMdl'); if (m) m.remove();
+    let m = g('ocrBonMdl'); if (m) { if (typeof m._obClose === 'function') m._obClose('replaced'); else m.remove(); }
     let isCity = defaultIsCity === 'reg' ? false : (defaultIsCity === 'city' ? true : !!defaultIsCity);
     const rows = items.map(x => {
       const c = (x.code && BON_BY_CODE[x.code]) ? x.code : (x.origCode !== undefined ? '' : (classifyProduct(x.name).code || ''));
@@ -919,8 +955,18 @@ async function askGemini(b64){
       + '<div class="pt-list" id="obList"></div>'
       + '<div class="pt-ft"><div class="ob-tot"><span>Будет начислено:</span><b id="obTotSum">0 ' + CUR + '</b></div><button type="button" class="pt-add" id="obSaveBtn"><span>➕ Добавить в бонусы</span></button></div></div>';
     document.body.appendChild(m);
-    let _obDone = false;
-    const close = reason => { saveOcrDraft(null); m.remove(); if (!_obDone && batchOpts && typeof batchOpts.onDone === 'function') { _obDone = true; batchOpts.onDone(reason || 'closed'); } };
+    let _obDone = false, closed = false, saving = false, qtyCommitted = false, committedMeta = null;
+    const close = reason => {
+      if (closed) return;
+      closed = true;
+      saveOcrDraft(null);
+      m.remove();
+      if (!_obDone && batchOpts && typeof batchOpts.onDone === 'function') {
+        _obDone = true;
+        batchOpts.onDone(reason || 'closed');
+      }
+    };
+    m._obClose = close;
     g('obX').onclick = () => close('closed'); m.onclick = e => { if (e.target === m) close('closed'); };
 
     const carCode = (() => { try { return (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) { return ''; } })();
@@ -959,8 +1005,9 @@ async function askGemini(b64){
       EB_CAT.onTariffsChange(() => { if (typeof window._ocrRefreshTariffs === 'function') window._ocrRefreshTariffs(); });
     }
 
-    g('obZoneSeg').onclick = e => { const b = e.target.closest('button[data-z]'); if (!b) return; isCity = b.dataset.z === 'city'; g('obZoneSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); syncSub(); renderRows(); };
+    g('obZoneSeg').onclick = e => { if (qtyCommitted || saving) return; const b = e.target.closest('button[data-z]'); if (!b) return; isCity = b.dataset.z === 'city'; g('obZoneSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); syncSub(); renderRows(); };
     g('obList').onclick = e => {
+      if (qtyCommitted || saving) return;
       const pk = e.target.closest('[data-pick]'); if (pk) { openCatPicker(+pk.dataset.pick); return; }
       const del = e.target.closest('.ob-del'); if (del) { rows.splice(+del.dataset.i, 1); renderRows(); return; }
       const pm = e.target.closest('.ob-pm');
@@ -972,78 +1019,104 @@ async function askGemini(b64){
       }
     };
     g('obSaveBtn').onclick = async () => {
-      if (rows.some(r => !r.qty || r.qty < 1)) {
-        const card = g('obList') && g('obList').querySelector('.ob-card.noq');
-        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        window.toast && toast('Укажите количество для всех позиций', 'err');
-        return;
-      }
-      if (rows.some(r => !r.code || !BON_BY_CODE[r.code])) {
-        const card = g('obList') && g('obList').querySelector('.ob-card.unk');
-        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        window.toast && toast('Выберите категорию для всех позиций или удалите лишние', 'err');
-        return;
-      }
-      const valid = rows.filter(r => r.code && BON_BY_CODE[r.code] && r.qty > 0);
-      if (!valid.length) { window.toast && toast('Выберите категорию хотя бы для одной позиции', 'err'); return; }
-      const code = (() => { try { return (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) { return ''; } })();
-      if (!window._fbAuthDone && window._retryFbBoot) window._retryFbBoot();
-      if (!window._fbAuthDone && window._fbAuthReady) {
-        g('obSaveBtn').disabled = true;
-        try { await Promise.race([window._fbAuthReady, new Promise((_, rej) => setTimeout(() => rej(new Error('auth')), 6000))]); } catch (e) {}
-        g('obSaveBtn').disabled = false;
-      }
-      if (!code || !window.firebase || !firebase.apps.length || !window._fbAuthDone) { window.toast && toast('Нет связи или не назначен экипаж', 'err'); return; }
-      g('obSaveBtn').disabled = true;
-      try {
-        const db = firebase.database();
-        let dup = null, allDocs = {}, sameDocs = [];
-        if (docKey) {
-          allDocs = (await db.ref('cars/' + code + '/docs').once('value')).val() || {};
-          sameDocs = Object.keys(allDocs).filter(k => allDocs[k] && (
-            k === docKey || k.indexOf(docKey + '__') === 0 ||
-            (cleanDoc && allDocs[k].doc === cleanDoc))).map(k => allDocs[k])
-            .sort((a, b) => (+b.t || 0) - (+a.t || 0));
-          dup = sameDocs[0] || null;
-          if (dup && typeof askC === 'function') {
-            const cmEl = g('cm'); if (cmEl) document.body.appendChild(cmEl);
-            const byWho = dup.by || (code === 'ADMIN' ? 'админ' : 'коллега');
-            const ok = await askC((code === 'ADMIN' ? 'В экипаже ADMIN' : 'Из вашего экипажа') + ' «' + byWho + '» уже добавил эти данные' + (cleanDoc ? ' (№ ' + cleanDoc + ')' : '') + ' в бонусы.\n\nПродолжить или отменить?', 'Продолжить', '⚠️');
-            if (!ok) { close(); return; }
-          }
+      if (closed || saving) return;
+      const setBtnDisabled = d => { const btn = g('obSaveBtn'); if (btn) btn.disabled = d; };
+      let valid = [];
+      if (!qtyCommitted) {
+        if (rows.some(r => !r.qty || r.qty < 1)) {
+          const card = g('obList') && g('obList').querySelector('.ob-card.noq');
+          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          window.toast && toast('Укажите количество для всех позиций', 'err');
+          return;
         }
-        const qRef = db.ref('cars/' + code + '/qty'), docP = {}, docItems = [];
-        let s = 0, q = 0;
-        valid.forEach(r => {
-          const info = BON_BY_CODE[r.code], k = info.one ? r.code : (isCity ? r.code : r.code + '_2');
-          docP[k] = (docP[k] || 0) + r.qty;
-          s += (info.one ? info.p1 : (isCity ? info.p1 : info.p2)) * r.qty; q += r.qty;
-          docItems.push({ n: String(r.name || '').trim().slice(0, 120), c: r.code, q: r.qty });
-        });
-        await qRef.transaction(cur => {
-          const next = (cur && typeof cur === 'object') ? Object.assign({}, cur) : {};
-          Object.keys(docP).forEach(k => { next[k] = (+next[k] || 0) + docP[k]; });
-          return next;
-        });
-        await db.ref('cars/' + code + '/t').set(Date.now());
-        {
+        if (rows.some(r => !r.code || !BON_BY_CODE[r.code])) {
+          const card = g('obList') && g('obList').querySelector('.ob-card.unk');
+          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          window.toast && toast('Выберите категорию для всех позиций или удалите лишние', 'err');
+          return;
+        }
+        valid = rows.filter(r => r.code && BON_BY_CODE[r.code] && r.qty > 0);
+        if (!valid.length) { window.toast && toast('Выберите категорию хотя бы для одной позиции', 'err'); return; }
+      }
+      const code = committedMeta ? committedMeta.code : (() => { try { return (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) { return ''; } })();
+      saving = true;
+      setBtnDisabled(true);
+      try {
+        if (!window._fbAuthDone && window._retryFbBoot) window._retryFbBoot();
+        if (!window._fbAuthDone && window._fbAuthReady) {
+          try { await Promise.race([window._fbAuthReady, new Promise((_, rej) => setTimeout(() => rej(new Error('auth')), 6000))]); } catch (e) {}
+        }
+        if (closed) return;
+        if (!code || !window.firebase || !firebase.apps.length || !window._fbAuthDone) {
+          window.toast && toast('Нет связи или не назначен экипаж', 'err');
+          return;
+        }
+        const db = firebase.database();
+        if (!qtyCommitted) {
+          let dup = null, allDocs = {}, sameDocs = [];
+          if (docKey) {
+            allDocs = (await db.ref('cars/' + code + '/docs').once('value')).val() || {};
+            if (closed) return;
+            sameDocs = Object.keys(allDocs).filter(k => allDocs[k] && (
+              k === docKey || k.indexOf(docKey + '__') === 0 ||
+              (cleanDoc && allDocs[k].doc === cleanDoc))).map(k => allDocs[k])
+              .sort((a, b) => (+b.t || 0) - (+a.t || 0));
+            dup = sameDocs[0] || null;
+            if (dup && typeof askC === 'function') {
+              const cmEl = g('cm'); if (cmEl) document.body.appendChild(cmEl);
+              const byWho = dup.by || (code === 'ADMIN' ? 'админ' : 'коллега');
+              const ok = await askC((code === 'ADMIN' ? 'В экипаже ADMIN' : 'Из вашего экипажа') + ' «' + byWho + '» уже добавил эти данные' + (cleanDoc ? ' (№ ' + cleanDoc + ')' : '') + ' в бонусы.\n\nПродолжить или отменить?', 'Продолжить', '⚠️');
+              if (closed) return;
+              if (!ok) { close('closed'); return; }
+            }
+          }
+          const qRef = db.ref('cars/' + code + '/qty'), docP = {}, docItems = [];
+          let s = 0, q = 0;
+          valid.forEach(r => {
+            const info = BON_BY_CODE[r.code], k = info.one ? r.code : (isCity ? r.code : r.code + '_2');
+            docP[k] = (docP[k] || 0) + r.qty;
+            s += (info.one ? info.p1 : (isCity ? info.p1 : info.p2)) * r.qty; q += r.qty;
+            docItems.push({ n: String(r.name || '').trim().slice(0, 120), c: r.code, q: r.qty });
+          });
+          const txRes = await qRef.transaction(cur => {
+            const next = (cur && typeof cur === 'object') ? Object.assign({}, cur) : {};
+            Object.keys(docP).forEach(k => { next[k] = (+next[k] || 0) + docP[k]; });
+            return next;
+          });
+          if (!txRes || !txRes.committed) throw new Error('tx_aborted');
           const meName = (() => { try { return localStorage.getItem('USER_NAME') || (code === 'ADMIN' ? 'Администратор' : 'Водитель'); } catch (e) { return code === 'ADMIN' ? 'Администратор' : 'Водитель'; } })();
           const baseKey = docKey || ('doc_' + Date.now().toString(36));
           const sk = (!allDocs[baseKey] && docKey) ? baseKey : (baseKey + '__' + Date.now().toString(36));
           const rec = { doc: cleanDoc || '—', by: meName, t: Date.now(), sum: s, qty: q, z: isCity ? 1 : 2, p: docP, it: docItems };
           if (sameDocs.length) rec.rep = sameDocs.length + 1;
-          await db.ref('cars/' + code + '/docs/' + sk).set(rec);
+          qtyCommitted = true;
+          committedMeta = { code, sk, rec, s, q, validSnapshot: valid.slice() };
+          if (closed) {
+            try { await db.ref('cars/' + code).update({ ['docs/' + sk]: rec, t: Date.now() }); } catch (e) {}
+            return;
+          }
         }
-        const isAdmRole = code === 'ADMIN';
+        const meta = committedMeta;
+        await db.ref('cars/' + meta.code).update({
+          ['docs/' + meta.sk]: meta.rec,
+          t: Date.now()
+        });
+        if (closed) return;
+        const isAdmRole = meta.code === 'ADMIN';
         let sentReq = false;
-        valid.forEach(r => {
+        meta.validSnapshot.forEach(r => {
           if (r.edited && r.code && r.code !== r.origCode) {
             if (saveCloudModel(r.name, r.code, isAdmRole, r.origCode || '') && !isAdmRole) sentReq = true;
           }
         });
         close('saved');
-        window.toast && toast(sentReq ? 'Начислено: +' + q + ' шт · правило отправлено на проверку админу' : 'Начислено: +' + q + ' шт (' + fm(s) + ' ' + CUR + ')');
-      } catch (err) { g('obSaveBtn').disabled = false; window.toast && toast('Ошибка записи в базу', 'err'); }
+        window.toast && toast(sentReq ? 'Начислено: +' + meta.q + ' шт · правило отправлено на проверку админу' : 'Начислено: +' + meta.q + ' шт (' + fm(meta.s) + ' ' + CUR + ')');
+      } catch (err) {
+        if (!closed) window.toast && toast('Ошибка записи в базу', 'err');
+      } finally {
+        saving = false;
+        if (!closed) setBtnDisabled(false);
+      }
     };
     renderRows();
   }
@@ -1071,23 +1144,41 @@ async function askGemini(b64){
     return { cam: mk('bnCamFile', 1), gal: mk('bnGalFile', 0) };
   };
   let _batchTok = 0;
+  let _batchAbort = null;
+  const abortBatch = () => {
+    _batchTok++;
+    if (_batchAbort) {
+      const fn = _batchAbort;
+      _batchAbort = null;
+      try { fn(); } catch (e) {}
+    }
+  };
   async function scanBonusFiles(files){
     const list = Array.from(files || []).filter(Boolean);
     if (!list.length) return;
     if (list.length === 1) return scanBonusFile(list[0]);
-    const tok = ++_batchTok, total = list.length;
+    abortBatch();
+    const tok = _batchTok, total = list.length;
     if (window.openBon && (!g("bnMdl") ||
       !g("bnMdl").classList.contains("open"))) window.openBon(true);
     const btn = g("bnCamBtn"); let busyOn = false;
     const setBusy = on => { const nx = !!on; if (nx === busyOn) return;
-      busyOn = nx; window._ocrScanning = nx;
-      if (btn) btn.classList.toggle("busy", nx);
-      if (typeof busy === "function") busy(nx ? 1 : 0); };
+      busyOn = nx;
+      if (typeof busy === "function") busy(nx ? 1 : 0);
+      if (nx || tok === _batchTok) {
+        window._ocrScanning = nx;
+        if (btn) btn.classList.toggle("busy", nx);
+      } };
     const slots = new Array(total), waits = new Array(total);
     const wake = i => { if (waits[i]) { const f = waits[i];
       waits[i] = null; f(); } };
-    const getSlot = i => slots[i] ? Promise.resolve(slots[i])
-      : new Promise(r => { waits[i] = () => r(slots[i]); });
+    const getSlot = i => (slots[i] || tok !== _batchTok) ? Promise.resolve(slots[i] || null)
+      : new Promise(r => { waits[i] = () => r(slots[i] || null); });
+    const releaseAll = () => {
+      for (let j = 0; j < total; j++) wake(j);
+      setBusy(false);
+    };
+    _batchAbort = releaseAll;
     {
       let nextJob = 0;
       const runWorker = async () => {
@@ -1100,9 +1191,11 @@ async function askGemini(b64){
             if (tok !== _batchTok) return;
             slots[i] = { ok: true, res: await askGemini(b64) };
           } catch (e) {
+            if (tok !== _batchTok) return;
             slots[i] = { ok: false, err: (e && e.message) || String(e || ""), b64 };
+          } finally {
+            wake(i);
           }
-          wake(i);
         }
       };
       const conc = Math.min(2, total);
@@ -1111,7 +1204,9 @@ async function askGemini(b64){
     let saved = 0;
     const next = async (idx, lastReason) => {
       if (tok !== _batchTok) { setBusy(false); return; }
-      if (idx >= total) { setBusy(false);
+      if (idx >= total) {
+        if (_batchAbort === releaseAll) _batchAbort = null;
+        setBusy(false);
         if (saved > 1 && lastReason === "saved") setTimeout(() => {
           if (tok === _batchTok && window.toast) toast(
             "Готово: добавлено накладных " + saved + " из " + total);
@@ -1138,6 +1233,7 @@ async function askGemini(b64){
           if (ok) { setBusy(true); window.toast && toast(
             "Повторяю отправку " + (idx + 1) + "/" + total + "...");
             try { const b = sl.b64 || await compressImage(list[idx]);
+              if (tok !== _batchTok) return;
               sl = { ok: true, res: await askGemini(b) };
             } catch (e2) { sl = { ok: false, b64: sl.b64,
               err: (e2 && e2.message) || String(e2 || "") }; }
@@ -1158,7 +1254,7 @@ async function askGemini(b64){
             const cm = g("cm"); if (cm) document.body.appendChild(cm);
             const go = await askC("Пропустить эту накладную и перейти к следующей? (осталось " + rem + ")", "Следующая", "📄", "Остановить все");
             if (tok !== _batchTok) { setBusy(false); return; }
-            if (go) next(idx + 1, "skip"); else { _batchTok++; setBusy(false);
+            if (go) next(idx + 1, "skip"); else { abortBatch(); setBusy(false);
               window.toast && toast("Загрузка остальных накладных отменена"); }
           } else {
             next(idx + 1, "closed");
@@ -1166,7 +1262,9 @@ async function askGemini(b64){
     next(0, "");
   }
   let _ebLastOcrB64 = "";
-  async function scanBonusFile(file){ _batchTok++;
+  async function scanBonusFile(file){
+    abortBatch();
+    const tok = _batchTok;
     if (!file) return;
     if (window.openBon && (!g("bnMdl") || !g("bnMdl").classList.contains("open"))) window.openBon(true);
     const btn = g("bnCamBtn");
@@ -1175,38 +1273,43 @@ async function askGemini(b64){
       const next = !!on;
       if (next === busyOn) return;
       busyOn = next;
-      window._ocrScanning = next;
-      if (btn) btn.classList.toggle("busy", next);
       if (typeof busy === "function") busy(next ? 1 : 0);
+      if (next || tok === _batchTok) {
+        window._ocrScanning = next;
+        if (btn) btn.classList.toggle("busy", next);
+      }
     };
 
     let b64 = "";
     try {
       setScanBusy(true);
       b64 = await compressImage(file);
+      if (tok !== _batchTok) { setScanBusy(false); return; }
       _ebLastOcrB64 = b64;
     } catch (e) {
       setScanBusy(false);
-      window.toast && toast("Ошибка OCR: " + ((e && e.message) || e), "err");
+      if (tok === _batchTok) window.toast && toast("Ошибка OCR: " + ((e && e.message) || e), "err");
       return;
     }
 
     if (!b64) {
       setScanBusy(false);
-      window.toast && toast("Не удалось прочитать изображение", "err");
+      if (tok === _batchTok) window.toast && toast("Не удалось прочитать изображение", "err");
       return;
     }
     let firstPass = true;
     try {
       while (b64) {
+        if (tok !== _batchTok) return;
         setScanBusy(true);
         const _t0 = Date.now();
         window.toast && toast(firstPass ? "Распознаю накладную..." : "Повторяю отправку...");
         firstPass = false;
         try {
           const { doc, addr, items } = await askGemini(b64);
-          _ebLastOcrB64 = "";
           setScanBusy(false);
+          if (tok !== _batchTok) return;
+          _ebLastOcrB64 = "";
           if (!items.length) {
             window.toast && toast("Товары в накладной не найдены", "err");
             return;
@@ -1218,6 +1321,7 @@ async function askGemini(b64){
           const msg = (e && e.message) || String(e || "");
           const isQuota = /дневной лимит|quota|free.?tier/i.test(msg);
           setScanBusy(false);
+          if (tok !== _batchTok) return;
           if (!isQuota && typeof askC === "function") {
             const cmEl = g("cm");
             if (cmEl) document.body.appendChild(cmEl);
@@ -1226,14 +1330,14 @@ async function askGemini(b64){
               ? "Сервер распознавания временно перегружен. Повторить отправку этого же фото?"
               : ("Ошибка распознавания: " + msg + "\n\nПовторить отправку этого же фото?");
             const okRetry = await askC(qText, "Повторить", "🔄");
-            if (okRetry && _ebLastOcrB64) {
-              b64 = _ebLastOcrB64;
+            if (tok !== _batchTok) return;
+            if (okRetry && b64) {
               continue;
             }
           } else {
             window.toast && toast("Ошибка OCR: " + msg, "err");
           }
-          _ebLastOcrB64 = "";
+          if (tok === _batchTok) _ebLastOcrB64 = "";
           return;
         }
       }
@@ -1319,120 +1423,130 @@ async function askGemini(b64){
     try { cached = JSON.parse(localStorage.getItem(CAM_CAPS_KEY) || "null"); } catch (e) {}
 
     let stream = null;
-    if (savedId) stream = await tryOpenVideo({ deviceId: { exact: savedId } });
-    if (!stream) stream = await tryOpenVideo({ facingMode: { exact: "environment" } });
-    if (!stream) stream = await tryOpenVideo({ facingMode: { ideal: "environment" } });
-    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-
-    let tr = stream.getVideoTracks()[0];
-    let curSets = (tr && tr.getSettings) ? (tr.getSettings() || {}) : {};
-    let curId = curSets.deviceId || "";
-    let curTorch = hasTorchCap(tr), curAF = hasAfCap(tr), curRes = getMaxRes(tr);
-
-    let allVideo = [];
     try {
-      if (navigator.mediaDevices.enumerateDevices) {
-        allVideo = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId);
+      if (savedId) stream = await tryOpenVideo({ deviceId: { exact: savedId } });
+      if (!stream) stream = await tryOpenVideo({ facingMode: { exact: "environment" } });
+      if (!stream) stream = await tryOpenVideo({ facingMode: { ideal: "environment" } });
+      if (!stream) stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+
+      let tr = stream ? stream.getVideoTracks()[0] : null;
+      let curSets = (tr && tr.getSettings) ? (tr.getSettings() || {}) : {};
+      let curId = curSets.deviceId || "";
+      let curTorch = hasTorchCap(tr), curAF = hasAfCap(tr), curRes = getMaxRes(tr);
+
+      let allVideo = [];
+      try {
+        if (navigator.mediaDevices.enumerateDevices) {
+          allVideo = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput" && d.deviceId);
+        }
+      } catch (e) {}
+
+      const rearCandidates = allVideo.filter(d => !isFrontDev(d.label, d.deviceId === curId ? tr : null));
+      const sig = allVideo.map(d => d.deviceId).sort().join("|");
+      const cacheValid = cached && cached.sig === sig && Array.isArray(cached.lenses) && cached.lenses.length;
+
+      // Если текущая камера уже со вспышкой и автофокусом, не тратим время на опрос других камер
+      if (curTorch && curAF) {
+        let lenses = cacheValid ? cached.lenses.slice() : rearCandidates.map(d => ({
+          deviceId: d.deviceId,
+          label: d.label || "",
+          hasTorch: d.deviceId === curId ? curTorch : null,
+          hasAF: d.deviceId === curId ? curAF : null,
+          w: d.deviceId === curId ? curRes.w : 0,
+          h: d.deviceId === curId ? curRes.h : 0,
+          probed: d.deviceId === curId
+        }));
+        if (!lenses.length || (curId && !lenses.some(x => x.deviceId === curId))) {
+          lenses.unshift({ deviceId: curId || "", label: (tr && tr.label) || "", hasTorch: curTorch, hasAF: curAF, w: curRes.w, h: curRes.h, probed: true });
+        }
+        const foundIdx = curId ? lenses.findIndex(x => x.deviceId === curId) : 0;
+        const curIdx = foundIdx >= 0 ? foundIdx : 0;
+        if (lenses[curIdx]) {
+          lenses[curIdx] = Object.assign({}, lenses[curIdx], { label: lenses[curIdx].label || (tr && tr.label) || "", hasTorch: curTorch, hasAF: curAF, w: curRes.w, h: curRes.h, probed: true });
+        }
+        if (curId) { try { localStorage.setItem(CAM_ID_KEY, curId); } catch (e) {} }
+        return { stream, lenses, curIdx, sig };
       }
-    } catch (e) {}
 
-    const rearCandidates = allVideo.filter(d => !isFrontDev(d.label, d.deviceId === curId ? tr : null));
-    const sig = allVideo.map(d => d.deviceId).sort().join("|");
-    const cacheValid = cached && cached.sig === sig && Array.isArray(cached.lenses) && cached.lenses.length;
-
-    // Если текущая камера уже со вспышкой и автофокусом, не тратим время на опрос других камер
-    if (curTorch && curAF) {
-      let lenses = cacheValid ? cached.lenses.slice() : rearCandidates.map(d => ({
-        deviceId: d.deviceId,
-        label: d.label || "",
-        hasTorch: d.deviceId === curId ? curTorch : null,
-        hasAF: d.deviceId === curId ? curAF : null,
-        w: d.deviceId === curId ? curRes.w : 0,
-        h: d.deviceId === curId ? curRes.h : 0,
-        probed: d.deviceId === curId
-      }));
-      if (!lenses.some(x => x.deviceId === curId) && curId) {
-        lenses.unshift({ deviceId: curId, label: (tr && tr.label) || "", hasTorch: curTorch, hasAF: curAF, w: curRes.w, h: curRes.h, probed: true });
+      if (cacheValid) {
+        const sorted = cached.lenses.slice().sort((a, b) => scoreLens(b) - scoreLens(a));
+        const best = sorted[0];
+        if (best && best.deviceId && best.deviceId !== curId && (best.hasTorch || best.hasAF)) {
+          stopStream(stream);
+          stream = null;
+          await sleep(50);
+          const st2 = await tryOpenVideo({ deviceId: { exact: best.deviceId } });
+          if (st2) {
+            try { localStorage.setItem(CAM_ID_KEY, best.deviceId); } catch (e) {}
+            return { stream: st2, lenses: sorted, curIdx: 0, sig };
+          }
+          stream = await tryOpenVideo({ facingMode: { ideal: "environment" } });
+          tr = stream ? stream.getVideoTracks()[0] : null;
+        }
       }
-      const curIdx = Math.max(0, lenses.findIndex(x => x.deviceId === curId));
-      lenses[curIdx] = Object.assign({}, lenses[curIdx], { label: lenses[curIdx].label || (tr && tr.label) || "", hasTorch: curTorch, hasAF: curAF, w: curRes.w, h: curRes.h, probed: true });
-      try { localStorage.setItem(CAM_ID_KEY, curId); } catch (e) {}
-      return { stream, lenses, curIdx, sig };
-    }
 
-    if (cacheValid) {
-      const sorted = cached.lenses.slice().sort((a, b) => scoreLens(b) - scoreLens(a));
-      const best = sorted[0];
-      if (best && best.deviceId && best.deviceId !== curId && (best.hasTorch || best.hasAF)) {
+      const tested = [];
+      if (curId && !isFrontDev((tr && tr.label) || "", tr)) {
+        tested.push({ deviceId: curId, label: (tr && tr.label) || "", hasTorch: curTorch, hasAF: curAF, w: curRes.w, h: curRes.h, probed: true });
+      }
+      const toProbe = rearCandidates
+        .filter(d => d.deviceId !== curId)
+        .sort((a, b) => (/camera2\s*0\b|back|rear|\b0\b/i.test(b.label) ? 1 : 0) - (/camera2\s*0\b|back|rear|\b0\b/i.test(a.label) ? 1 : 0));
+
+      // На Android не перебираем все камеры подряд при каждом запуске, если уже есть задняя камера
+      if (toProbe.length && (!curId || !curTorch)) {
         stopStream(stream);
-        await sleep(50);
-        const st2 = await tryOpenVideo({ deviceId: { exact: best.deviceId } });
-        if (st2) {
-          try { localStorage.setItem(CAM_ID_KEY, best.deviceId); } catch (e) {}
-          return { stream: st2, lenses: sorted, curIdx: 0, sig };
+        stream = null;
+        await sleep(40);
+        for (const d of toProbe) {
+          const st = await tryOpenVideo({ deviceId: { exact: d.deviceId } });
+          if (!st) continue;
+          const t0 = st.getVideoTracks()[0];
+          if (!isFrontDev(d.label || (t0 && t0.label), t0)) {
+            const r = getMaxRes(t0);
+            tested.push({
+              deviceId: d.deviceId,
+              label: d.label || (t0 && t0.label) || "",
+              hasTorch: hasTorchCap(t0),
+              hasAF: hasAfCap(t0),
+              w: r.w,
+              h: r.h,
+              probed: true
+            });
+          }
+          stopStream(st);
+          await sleep(30);
         }
-        stream = await tryOpenVideo({ facingMode: { ideal: "environment" } });
-        tr = stream ? stream.getVideoTracks()[0] : null;
       }
-    }
 
-    const tested = [];
-    if (curId && !isFrontDev((tr && tr.label) || "", tr)) {
-      tested.push({ deviceId: curId, label: (tr && tr.label) || "", hasTorch: curTorch, hasAF: curAF, w: curRes.w, h: curRes.h, probed: true });
-    }
-    const toProbe = rearCandidates
-      .filter(d => d.deviceId !== curId)
-      .sort((a, b) => (/camera2\s*0\b|back|rear|\b0\b/i.test(b.label) ? 1 : 0) - (/camera2\s*0\b|back|rear|\b0\b/i.test(a.label) ? 1 : 0));
-
-    // На Android не перебираем все камеры подряд при каждом запуске, если уже есть задняя камера
-    if (toProbe.length && (!curId || !curTorch)) {
+      tested.sort((a, b) => scoreLens(b) - scoreLens(a));
+      if (!stream && tested.length) {
+        for (let i = 0; i < tested.length; i++) {
+          const cand = await tryOpenVideo({ deviceId: { exact: tested[i].deviceId } });
+          if (cand) {
+            stream = cand;
+            if (i !== 0) { const picked = tested.splice(i, 1)[0]; tested.unshift(picked); }
+            break;
+          }
+        }
+      }
+      if (!stream) stream = await tryOpenVideo({ facingMode: { ideal: "environment" } }) || await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+      tr = stream ? stream.getVideoTracks()[0] : null;
+      curId = (tr && tr.getSettings && tr.getSettings().deviceId) || (tested[0] && tested[0].deviceId) || "";
+      if (!tested.length && tr) {
+        const r = getMaxRes(tr);
+        tested.push({ deviceId: curId || "", label: (tr && tr.label) || "", hasTorch: hasTorchCap(tr), hasAF: hasAfCap(tr), w: r.w, h: r.h, probed: true });
+      }
+      if (sig && tested.length) {
+        try { localStorage.setItem(CAM_CAPS_KEY, JSON.stringify({ sig, lenses: tested })); } catch (e) {}
+      }
+      if (curId) { try { localStorage.setItem(CAM_ID_KEY, curId); } catch (e) {} }
+      const resIdx = curId ? tested.findIndex(x => x.deviceId === curId) : 0;
+      return { stream, lenses: tested, curIdx: resIdx >= 0 ? resIdx : 0, sig };
+    } catch (err) {
       stopStream(stream);
-      stream = null;
-      await sleep(40);
-      for (const d of toProbe) {
-        const st = await tryOpenVideo({ deviceId: { exact: d.deviceId } });
-        if (!st) continue;
-        const t0 = st.getVideoTracks()[0];
-        if (!isFrontDev(d.label || (t0 && t0.label), t0)) {
-          const r = getMaxRes(t0);
-          tested.push({
-            deviceId: d.deviceId,
-            label: d.label || (t0 && t0.label) || "",
-            hasTorch: hasTorchCap(t0),
-            hasAF: hasAfCap(t0),
-            w: r.w,
-            h: r.h,
-            probed: true
-          });
-        }
-        stopStream(st);
-        await sleep(30);
-      }
+      throw err;
     }
-
-    tested.sort((a, b) => scoreLens(b) - scoreLens(a));
-    if (!stream && tested.length) {
-      for (let i = 0; i < tested.length; i++) {
-        const cand = await tryOpenVideo({ deviceId: { exact: tested[i].deviceId } });
-        if (cand) {
-          stream = cand;
-          if (i !== 0) { const picked = tested.splice(i, 1)[0]; tested.unshift(picked); }
-          break;
-        }
-      }
-    }
-    if (!stream) stream = await tryOpenVideo({ facingMode: { ideal: "environment" } }) || await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-    tr = stream.getVideoTracks()[0];
-    curId = (tr && tr.getSettings && tr.getSettings().deviceId) || (tested[0] && tested[0].deviceId) || "";
-    if (!tested.length && curId) {
-      const r = getMaxRes(tr);
-      tested.push({ deviceId: curId, label: (tr && tr.label) || "", hasTorch: hasTorchCap(tr), hasAF: hasAfCap(tr), w: r.w, h: r.h, probed: true });
-    }
-    if (sig && tested.length) {
-      try { localStorage.setItem(CAM_CAPS_KEY, JSON.stringify({ sig, lenses: tested })); } catch (e) {}
-    }
-    if (curId) { try { localStorage.setItem(CAM_ID_KEY, curId); } catch (e) {} }
-    return { stream, lenses: tested, curIdx: Math.max(0, tested.findIndex(x => x.deviceId === curId)), sig };
   }
 
   function cropToFrame(src, srcW, srcH, vidEl, frameEl){
@@ -1480,25 +1594,40 @@ async function askGemini(b64){
     return b64 ? { size: b64.length, _preB64: b64, _isCropped: true } : null;
   }
 
+  let _camOpenSeq = 0;
   async function openLiveCamera(fallbackInput){
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (fallbackInput) fallbackInput.click();
       return;
+    }
+    const openSeq = ++_camOpenSeq;
+    const prevOv = g("ocrLiveCam");
+    if (prevOv) {
+      if (typeof prevOv._stopCam === "function") prevOv._stopCam();
+      else prevOv.remove();
     }
     window.toast && toast("Загрузка камеры...");
     let sess = null;
     try {
       sess = await openBestCameraSession();
     } catch (e) {
-      if (fallbackInput) fallbackInput.click();
+      if (openSeq === _camOpenSeq && fallbackInput) fallbackInput.click();
+      return;
+    }
+    if (openSeq !== _camOpenSeq) {
+      stopStream(sess && sess.stream);
       return;
     }
     let stream = sess.stream;
-    let lenses = sess.lenses || [];
+    let lenses = Array.isArray(sess.lenses) ? sess.lenses : [];
     let curIdx = Math.max(0, sess.curIdx || 0);
     const sig = sess.sig || "";
 
-    let ov = g("ocrLiveCam"); if (ov) ov.remove();
+    let ov = g("ocrLiveCam");
+    if (ov) {
+      if (typeof ov._stopCam === "function") ov._stopCam();
+      else ov.remove();
+    }
     ov = document.createElement("div"); ov.id = "ocrLiveCam";
     ov.innerHTML = '<video id="ocrLiveVid" autoplay playsinline muted></video>'
       + '<div id="olcFocusRing" style="position:fixed;width:64px;height:64px;border:2px solid #fde047;border-radius:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(1.2);transition:opacity .2s,transform .2s;z-index:3"></div>'
@@ -1549,11 +1678,31 @@ async function askGemini(b64){
     }
     const torchBtn = g("olcTorch");
     const lensBtn = g("olcLens");
-    vid.srcObject = stream;
-    try { await vid.play(); } catch (e) {}
-    let track = stream.getVideoTracks()[0];
+    let track = stream ? stream.getVideoTracks()[0] : null;
     let torchOn = false;
     let switching = false;
+    let closed = false;
+    let focusTimer = null;
+
+    const stopCam = () => {
+      if (closed) return;
+      closed = true;
+      clearTimeout(focusTimer);
+      focusTimer = null;
+      const ring = g("olcFocusRing");
+      if (ring && ring._t) { clearTimeout(ring._t); ring._t = null; }
+      try { if (torchOn && track && track.applyConstraints) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {}
+      stopStream(stream);
+      stream = null;
+      track = null;
+      try { if (vid) vid.srcObject = null; } catch (e) {}
+      ov.remove();
+    };
+    ov._stopCam = stopCam;
+
+    vid.srcObject = stream;
+    try { await vid.play(); } catch (e) {}
+    if (closed) { stopStream(stream); return; }
 
     const saveCaps = () => {
       if (sig && lenses.length) {
@@ -1585,64 +1734,88 @@ async function askGemini(b64){
       });
       saveCaps();
     };
+    const stopTorchAndStream = st => {
+      if (!st) return;
+      try {
+        const t0 = st.getVideoTracks && st.getVideoTracks()[0];
+        if (t0 && t0.applyConstraints) t0.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {});
+      } catch (e) {}
+      stopStream(st);
+    };
     const switchToIdx = async (nextIdx, wantTorch) => {
-      if (!lenses.length) return false;
+      if (closed || !lenses.length) return false;
       const target = lenses[nextIdx];
       if (!target || !target.deviceId) return false;
       const activeId = (lenses[curIdx] && lenses[curIdx].deviceId) || "";
       try { if (torchOn && track && track.applyConstraints) await track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {}
       stopStream(stream);
+      stream = null;
+      track = null;
       await sleep(60);
+      if (closed) return false;
       const restorePrev = async () => {
+        if (closed) return;
         const prevSt = await tryOpenVideo(activeId ? { deviceId: { exact: activeId } } : { facingMode: { ideal: "environment" } })
           || await tryOpenVideo({ facingMode: { ideal: "environment" } });
+        if (closed) { stopTorchAndStream(prevSt); return; }
         if (prevSt) {
           stream = prevSt;
-          track = prevSt.getVideoTracks()[0];
+          track = prevSt.getVideoTracks()[0] || null;
           vid.srcObject = stream;
           try { await vid.play(); } catch (e) {}
+          if (closed) { stopTorchAndStream(prevSt); stream = null; track = null; return; }
           syncCurLensMeta();
         }
       };
       const st = await tryOpenVideo({ deviceId: { exact: target.deviceId } }, wantTorch ? [{ torch: true }] : null);
+      if (closed) { stopTorchAndStream(st); return false; }
       if (!st) { await restorePrev(); return false; }
-      const tr = st.getVideoTracks()[0];
+      const tr = st.getVideoTracks()[0] || null;
       if (isFrontDev(target.label || (tr && tr.label), tr)) {
-        stopStream(st);
-        lenses.splice(nextIdx, 1);
-        curIdx = Math.max(0, lenses.findIndex(x => x.deviceId === activeId));
+        stopTorchAndStream(st);
+        const rmIdx = lenses.findIndex(x => x && x.deviceId === target.deviceId);
+        if (rmIdx >= 0) lenses.splice(rmIdx, 1);
+        curIdx = Math.max(0, lenses.findIndex(x => x && x.deviceId === activeId));
         saveCaps();
         await restorePrev();
         return false;
       }
       stream = st;
       track = tr;
-      curIdx = nextIdx;
+      const actualIdx = lenses.findIndex(x => x && x.deviceId === target.deviceId);
+      curIdx = actualIdx >= 0 ? actualIdx : Math.max(0, Math.min(nextIdx, lenses.length - 1));
       vid.srcObject = stream;
       try { await vid.play(); } catch (e) {}
+      if (closed) { stopTorchAndStream(st); stream = null; track = null; return false; }
       try { localStorage.setItem(CAM_ID_KEY, target.deviceId); } catch (e) {}
       syncCurLensMeta();
       return true;
     };
 
     const applyTorch = async (on) => {
-      if (!track) return false;
+      if (closed || !track) return false;
       if (on && !hasTorchCap(track) && lenses.length > 1) {
         let torchIdx = lenses.findIndex((x, idx) => idx !== curIdx && x.hasTorch === true);
         if (torchIdx === -1) {
-          for (let i = 0; i < lenses.length; i++) {
-            const dev = lenses[i];
-            if (!dev || dev.deviceId === (track.getSettings && track.getSettings().deviceId) || dev.probed) continue;
-            const okSw = await switchToIdx(i, true);
-            if (okSw && hasTorchCap(track)) { torchIdx = curIdx; break; }
+          const curDevId = (track.getSettings && track.getSettings().deviceId) || "";
+          const probeIds = lenses.filter(d => d && d.deviceId && d.deviceId !== curDevId && !d.probed).map(d => d.deviceId);
+          for (const cid of probeIds) {
+            if (closed) return false;
+            const idx = lenses.findIndex(x => x && x.deviceId === cid);
+            if (idx === -1) continue;
+            const okSw = await switchToIdx(idx, true);
+            if (closed) return false;
+            if (okSw && track && hasTorchCap(track)) { torchIdx = curIdx; break; }
           }
         } else {
           await switchToIdx(torchIdx, true);
+          if (closed) return false;
         }
-        if (torchIdx !== -1 && hasTorchCap(track)) {
+        if (torchIdx !== -1 && track && hasTorchCap(track)) {
           window.toast && toast("Переключено на объектив со вспышкой");
         }
       }
+      if (closed || !track) return false;
       if (track.applyConstraints) {
         const variants = [
           { advanced: [{ torch: on }] },
@@ -1650,33 +1823,43 @@ async function askGemini(b64){
           { advanced: [{ fillLightMode: on ? "torch" : "off" }] }
         ];
         for (const c of variants) {
+          if (closed || !track) return false;
           try {
             await track.applyConstraints(c);
-            const st = track.getSettings ? track.getSettings() : {};
+            if (closed) return false;
+            const st = track && track.getSettings ? track.getSettings() : {};
             if (!on || st.torch === true || st.fillLightMode === "torch") return true;
           } catch (e) {}
         }
       }
+      if (closed || !track) return false;
       try {
         const devId = (track.getSettings && track.getSettings().deviceId) || (lenses[curIdx] && lenses[curIdx].deviceId);
         stopStream(stream);
+        stream = null;
+        track = null;
         await sleep(50);
+        if (closed) return false;
         const newSt = await tryOpenVideo(devId ? { deviceId: { exact: devId } } : { facingMode: "environment" }, [{ torch: on }]);
+        if (closed) { stopTorchAndStream(newSt); return false; }
         if (!newSt) {
           const fallbackSt = await tryOpenVideo(devId ? { deviceId: { exact: devId } } : { facingMode: { ideal: "environment" } })
             || await tryOpenVideo({ facingMode: { ideal: "environment" } });
+          if (closed) { stopTorchAndStream(fallbackSt); return false; }
           if (fallbackSt) {
             stream = fallbackSt;
-            track = stream.getVideoTracks()[0];
+            track = stream.getVideoTracks()[0] || null;
             vid.srcObject = stream;
             try { await vid.play(); } catch (e) {}
+            if (closed) { stopTorchAndStream(fallbackSt); stream = null; track = null; return false; }
           }
           return false;
         }
         stream = newSt;
-        track = stream.getVideoTracks()[0];
+        track = stream.getVideoTracks()[0] || null;
         vid.srcObject = stream;
         try { await vid.play(); } catch (e) {}
+        if (closed) { stopTorchAndStream(newSt); stream = null; track = null; return false; }
         const st2 = (track && track.getSettings) ? track.getSettings() : {};
         return !on || st2.torch === true || hasTorchCap(track);
       } catch (e) {
@@ -1684,23 +1867,18 @@ async function askGemini(b64){
       }
     };
 
-    const stopCam = () => {
-      try { if (torchOn && track && track.applyConstraints) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {}
-      stopStream(stream);
-      ov.remove();
-    };
-
     syncCurLensMeta();
     updateUi();
 
     if (torchBtn) {
       torchBtn.onclick = async () => {
-        if (switching) return;
+        if (closed || switching) return;
         switching = true;
         torchBtn.disabled = true;
         try {
           const next = !torchOn;
           const ok = await applyTorch(next);
+          if (closed) return;
           if (!ok && next) {
             window.toast && toast("Вспышка недоступна на этом объективе", "err");
             torchOn = false;
@@ -1709,34 +1887,43 @@ async function askGemini(b64){
           }
           updateUi();
         } finally {
-          torchBtn.disabled = false;
           switching = false;
+          if (!closed && torchBtn) torchBtn.disabled = false;
         }
       };
     }
 
     if (lensBtn) {
       lensBtn.onclick = async () => {
-        if (switching || lenses.length < 2) return;
+        if (closed || switching || lenses.length < 2) return;
         switching = true;
         lensBtn.disabled = true;
         try {
           const prevTorch = torchOn;
           let switched = false;
-          for (let step = 1; step <= lenses.length; step++) {
-            const tryIdx = (curIdx + step) % lenses.length;
-            if (tryIdx === curIdx && lenses.length > 1) continue;
+          const orderedIds = [];
+          for (let step = 1; step < lenses.length; step++) {
+            const cand = lenses[(curIdx + step) % lenses.length];
+            if (cand && cand.deviceId) orderedIds.push(cand.deviceId);
+          }
+          for (const cid of orderedIds) {
+            if (closed) return;
+            const tryIdx = lenses.findIndex(x => x && x.deviceId === cid);
+            if (tryIdx === -1 || tryIdx === curIdx) continue;
             if (await switchToIdx(tryIdx, prevTorch)) {
               switched = true;
               break;
             }
           }
+          if (closed) return;
           if (!switched) {
+            updateUi();
             window.toast && toast("Другой задний объектив не найден", "err");
             return;
           }
           if (prevTorch) {
             const tOk = await applyTorch(true);
+            if (closed) return;
             torchOn = !!tOk;
           } else {
             torchOn = false;
@@ -1745,13 +1932,14 @@ async function askGemini(b64){
           const cur = lenses[curIdx];
           window.toast && toast("Объектив " + (curIdx + 1) + "/" + lenses.length + (cur && cur.hasTorch ? " · вспышка" : ""));
         } finally {
-          lensBtn.disabled = false;
           switching = false;
+          if (!closed && lensBtn) lensBtn.disabled = false;
         }
       };
     }
 
     vid.onclick = async ev => {
+      if (closed || switching) return;
       const ring = g("olcFocusRing");
       if (ring) {
         ring.style.left = ev.clientX + "px";
@@ -1761,15 +1949,20 @@ async function askGemini(b64){
         clearTimeout(ring._t);
         ring._t = setTimeout(() => { ring.style.opacity = "0"; ring.style.transform = "translate(-50%,-50%) scale(1.2)"; }, 700);
       }
-      if (!track || !track.applyConstraints) return;
-      const cp = getCaps(track);
+      const curTrack = track;
+      if (!curTrack || !curTrack.applyConstraints) return;
+      const cp = getCaps(curTrack);
       const vr = vid.getBoundingClientRect();
       const px = Math.max(0, Math.min(1, (ev.clientX - vr.left) / (vr.width || 1)));
       const py = Math.max(0, Math.min(1, (ev.clientY - vr.top) / (vr.height || 1)));
-      const tryFocus = async c => { try { await track.applyConstraints({ advanced: [c] }); return true; } catch (e) { return false; } };
+      const tryFocus = async c => { try { await curTrack.applyConstraints({ advanced: [c] }); return true; } catch (e) { return false; } };
       const single = cp.pointsOfInterest ? { focusMode: "single-shot", pointsOfInterest: [{ x: px, y: py }] } : { focusMode: "single-shot" };
       if (!(await tryFocus(single))) await tryFocus({ focusMode: "single-shot" });
-      setTimeout(() => {
+      if (closed || track !== curTrack) return;
+      clearTimeout(focusTimer);
+      focusTimer = setTimeout(() => {
+        focusTimer = null;
+        if (closed || !track || track !== curTrack || !track.applyConstraints) return;
         const adv = [{ focusMode: "continuous" }];
         if (torchOn) adv.push({ torch: true });
         track.applyConstraints({ advanced: adv }).catch(() => {});
@@ -1779,110 +1972,122 @@ async function askGemini(b64){
     g("olcClose").onclick = stopCam;
     g("olcSys").onclick = () => { stopCam(); if (fallbackInput) fallbackInput.click(); };
     g("olcShot").onclick = async () => {
+      if (closed || switching) return;
+      switching = true;
       const _sb0 = g('olcShot'); if (_sb0) _sb0.disabled = true;
-      const _fastBurst = async () => {
-        if (!vid || Math.max(vid.videoWidth || 0, vid.videoHeight || 0) < 1280 || !vid.videoHeight) return { b64: '', blurred: false };
-        try {
-          const vw = vid.videoWidth, vh = vid.videoHeight;
-          const vr = vid.getBoundingClientRect();
-          const frEl = g('olcFrame');
-          const fr = frEl && frEl.getBoundingClientRect();
-          let sx = 0, sy = 0, sw = vw, sh = vh;
-          if (vr && vr.width > 20 && vr.height > 20 && fr && fr.width > 20 && fr.height > 20) {
-            const sc = Math.max(vr.width / vw, vr.height / vh);
-            const ox = (vw * sc - vr.width) / 2, oy = (vh * sc - vr.height) / 2;
-            sx = Math.max(0, ((fr.left - vr.left) + ox) / sc);
-            sy = Math.max(0, ((fr.top - vr.top) + oy) / sc);
-            sw = Math.min(vw - sx, fr.width / sc);
-            sh = Math.min(vh - sy, fr.height / sc);
-          }
-          if (sw < 100 || sh < 100) { sx = 0; sy = 0; sw = vw; sh = vh; }
-          let dw = Math.round(sw), dh = Math.round(sh);
-          if (dw > 1500 || dh > 1500) {
-            if (dw > dh) { dh = Math.round(dh * 1500 / dw); dw = 1500; }
-            else { dw = Math.round(dw * 1500 / dh); dh = 1500; }
-          }
-          let bestCv = null, bestSharp = -1;
-          for (let f = 0; f < 2; f++) {
-            if (f > 0) await sleep(50);
-            const cv = document.createElement('canvas'); cv.width = dw; cv.height = dh;
-            const ctx = cv.getContext('2d');
-            const hasFilter = typeof ctx.filter === 'string';
-            if (hasFilter) ctx.filter = 'grayscale(1) contrast(1.18)';
-            ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, dw, dh);
-            if (hasFilter) ctx.filter = 'none';
-            const shScore = calcSharpness(cv, 0, 0, dw, dh);
-            if (shScore > bestSharp) {
-              if (bestCv) { bestCv.width = bestCv.height = 0; }
-              bestCv = cv; bestSharp = shScore;
-            } else {
-              cv.width = cv.height = 0;
+      try {
+        const _fastBurst = async () => {
+          if (!vid || Math.max(vid.videoWidth || 0, vid.videoHeight || 0) < 1280 || !vid.videoHeight) return { b64: '', blurred: false };
+          try {
+            const vw = vid.videoWidth, vh = vid.videoHeight;
+            const vr = vid.getBoundingClientRect();
+            const frEl = g('olcFrame');
+            const fr = frEl && frEl.getBoundingClientRect();
+            let sx = 0, sy = 0, sw = vw, sh = vh;
+            if (vr && vr.width > 20 && vr.height > 20 && fr && fr.width > 20 && fr.height > 20) {
+              const sc = Math.max(vr.width / vw, vr.height / vh);
+              const ox = (vw * sc - vr.width) / 2, oy = (vh * sc - vr.height) / 2;
+              sx = Math.max(0, ((fr.left - vr.left) + ox) / sc);
+              sy = Math.max(0, ((fr.top - vr.top) + oy) / sc);
+              sw = Math.min(vw - sx, fr.width / sc);
+              sh = Math.min(vh - sy, fr.height / sc);
             }
-          }
-          if (!bestCv) return { b64: '', blurred: false };
-          if (bestSharp < 12) {
+            if (sw < 100 || sh < 100) { sx = 0; sy = 0; sw = vw; sh = vh; }
+            let dw = Math.round(sw), dh = Math.round(sh);
+            if (dw > 1500 || dh > 1500) {
+              if (dw > dh) { dh = Math.round(dh * 1500 / dw); dw = 1500; }
+              else { dw = Math.round(dw * 1500 / dh); dh = 1500; }
+            }
+            let bestCv = null, bestSharp = -1;
+            for (let f = 0; f < 2; f++) {
+              if (f > 0) await sleep(50);
+              if (closed) { if (bestCv) { bestCv.width = bestCv.height = 0; } return { b64: '', blurred: false }; }
+              const cv = document.createElement('canvas'); cv.width = dw; cv.height = dh;
+              const ctx = cv.getContext('2d');
+              const hasFilter = typeof ctx.filter === 'string';
+              if (hasFilter) ctx.filter = 'grayscale(1) contrast(1.18)';
+              ctx.drawImage(vid, sx, sy, sw, sh, 0, 0, dw, dh);
+              if (hasFilter) ctx.filter = 'none';
+              const shScore = calcSharpness(cv, 0, 0, dw, dh);
+              if (shScore > bestSharp) {
+                if (bestCv) { bestCv.width = bestCv.height = 0; }
+                bestCv = cv; bestSharp = shScore;
+              } else {
+                cv.width = cv.height = 0;
+              }
+            }
+            if (!bestCv) return { b64: '', blurred: false };
+            if (bestSharp < 12) {
+              bestCv.width = bestCv.height = 0;
+              return { b64: '', blurred: true };
+            }
+            const bCtx = bestCv.getContext('2d');
+            if (typeof bCtx.filter !== 'string') enhanceInvoiceCanvas(bestCv);
+            let out = '';
+            try {
+              const wu = bestCv.toDataURL('image/webp', 0.85);
+              if (wu && wu.indexOf('data:image/webp') === 0) out = wu.split(',').pop();
+            } catch (e) {}
+            if (!out) out = bestCv.toDataURL('image/jpeg', 0.85).split(',').pop();
             bestCv.width = bestCv.height = 0;
-            return { b64: '', blurred: true };
-          }
-          const bCtx = bestCv.getContext('2d');
-          if (typeof bCtx.filter !== 'string') enhanceInvoiceCanvas(bestCv);
-          let out = '';
+            return { b64: out, blurred: false };
+          } catch (e) { return { b64: '', blurred: false }; }
+        };
+        const _fastRes = await _fastBurst();
+        if (closed) return;
+        if (_fastRes.blurred) {
+          window.toast && toast("Фото смазано — держите камеру ровнее", "err");
+          return;
+        }
+        if (_fastRes.b64) {
+          stopCam();
+          scanBonusFile({ size: _fastRes.b64.length, _preB64: _fastRes.b64, _isCropped: true });
+          return;
+        }
+        const vw = vid.videoWidth || 1920, vh = vid.videoHeight || 1080;
+        const vidPort = vh > vw;
+        if (window.ImageCapture && track && (!vid || Math.max(vid.videoWidth || 0, vid.videoHeight || 0) < 1280)) {
           try {
-            const wu = bestCv.toDataURL('image/webp', 0.85);
-            if (wu && wu.indexOf('data:image/webp') === 0) out = wu.split(',').pop();
+            const ic = new ImageCapture(track);
+            let photoOpts = torchOn ? { fillLightMode: "torch" } : {};
+            try {
+              const pc = await ic.getPhotoCapabilities();
+              if (pc && pc.imageWidth && pc.imageWidth.max) {
+                photoOpts.imageWidth = Math.min(4096, pc.imageWidth.max);
+                photoOpts.imageHeight = Math.min(4096, pc.imageHeight.max);
+              }
+            } catch (e) {}
+            if (closed) return;
+            const photoBlob = await Promise.race([
+              ic.takePhoto(photoOpts),
+              new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3500))
+            ]);
+            if (closed) return;
+            if (photoBlob && photoBlob.size > 10000 && window.createImageBitmap) {
+              const bmp = await createImageBitmap(photoBlob);
+              if (closed) { bmp.close(); return; }
+              const bmpPort = bmp.height > bmp.width;
+              if (bmpPort === vidPort) {
+                const cropped = await cropToFrame(bmp, bmp.width, bmp.height, vid, frameEl);
+                bmp.close();
+                if (closed) return;
+                stopCam();
+                if (cropped) { scanBonusFile(cropped); return; }
+              } else {
+                bmp.close();
+              }
+            }
           } catch (e) {}
-          if (!out) out = bestCv.toDataURL('image/jpeg', 0.85).split(',').pop();
-          bestCv.width = bestCv.height = 0;
-          return { b64: out, blurred: false };
-        } catch (e) { return { b64: '', blurred: false }; }
-      };
-      const _fastRes = await _fastBurst();
-      if (_fastRes.blurred) {
-        if (_sb0) _sb0.disabled = false;
-        window.toast && toast("Фото смазано — держите камеру ровнее", "err");
-        return;
-      }
-      if (_fastRes.b64) {
+        }
+        if (closed) return;
+        const croppedVid = await cropToFrame(vid, vw, vh, vid, frameEl);
+        if (closed) return;
         stopCam();
-        scanBonusFile({ size: _fastRes.b64.length, _preB64: _fastRes.b64, _isCropped: true });
-        return;
+        if (croppedVid) scanBonusFile(croppedVid);
+      } finally {
+        switching = false;
+        if (!closed && _sb0) _sb0.disabled = false;
       }
-      const shotBtn = g("olcShot");
-      if (shotBtn) shotBtn.disabled = true;
-      const vw = vid.videoWidth || 1920, vh = vid.videoHeight || 1080;
-      const vidPort = vh > vw;
-      if (window.ImageCapture && track && (!vid || Math.max(vid.videoWidth || 0, vid.videoHeight || 0) < 1280)) {
-        try {
-          const ic = new ImageCapture(track);
-          let photoOpts = torchOn ? { fillLightMode: "torch" } : {};
-          try {
-            const pc = await ic.getPhotoCapabilities();
-            if (pc && pc.imageWidth && pc.imageWidth.max) {
-              photoOpts.imageWidth = Math.min(4096, pc.imageWidth.max);
-              photoOpts.imageHeight = Math.min(4096, pc.imageHeight.max);
-            }
-          } catch (e) {}
-          const photoBlob = await Promise.race([
-            ic.takePhoto(photoOpts),
-            new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3500))
-          ]);
-          if (photoBlob && photoBlob.size > 10000 && window.createImageBitmap) {
-            const bmp = await createImageBitmap(photoBlob);
-            const bmpPort = bmp.height > bmp.width;
-            if (bmpPort === vidPort) {
-              const cropped = await cropToFrame(bmp, bmp.width, bmp.height, vid, frameEl);
-              bmp.close();
-              stopCam();
-              if (cropped) { scanBonusFile(cropped); return; }
-            } else {
-              bmp.close();
-            }
-          }
-        } catch (e) {}
-      }
-      const croppedVid = await cropToFrame(vid, vw, vh, vid, frameEl);
-      stopCam();
-      if (croppedVid) scanBonusFile(croppedVid);
     };
   }
 
@@ -1911,4 +2116,5 @@ async function askGemini(b64){
       }
     } catch (e) {}
   }, 350);
+  window._ocrTest = { openBonusInvoiceModal, openBestCameraSession, openLiveCamera, scanBonusFiles, scanBonusFile };
 })();

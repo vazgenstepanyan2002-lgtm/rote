@@ -23,7 +23,7 @@ function getChangedFiles() {
         const out = execSync(c, { stdio: ["ignore", "pipe", "ignore"], encoding: "utf8" });
         for (const line of out.split(/\r?\n/)) {
           const f = line.trim();
-          if (f && fs.existsSync(f)) set.add(f.replace(/\\/g, "/"));
+          if (f) set.add(f.replace(/\\/g, "/"));
         }
       } catch (e) {}
     }
@@ -54,6 +54,8 @@ function getRelatedTests(changed, allTests) {
     "i18n.js": ["i18n.test.js", "sw-assets.test.js"],
     "auto-translations.json": ["i18n.test.js", "sw-assets.test.js"],
     "manifest.json": ["sw-assets.test.js"],
+    "cameras.json": ["map-geo.test.js", "sw-assets.test.js"],
+    "changelog.json": ["sw-assets.test.js"],
     "style.css": ["sw-assets.test.js"],
     "admin.css": ["sw-assets.test.js"],
     "index.html": ["sw-assets.test.js", "admin-modules.test.js"],
@@ -146,7 +148,8 @@ for (const f of fs.readdirSync(".").filter(x => x.endsWith(".css") && isRootTarg
 }
 
 // 5. Проверка ASSETS в sw.js и синхронности PWA-версии
-const checkPwa = !changedSet || ["sw.js", "version.json", "index.html", "admin.html"].some(f => changedSet.has(f));
+const deletedChanged = changedSet ? [...changedSet].filter(f => !fs.existsSync(f)) : [];
+const checkPwa = !changedSet || deletedChanged.length > 0 || ["sw.js", "version.json", "index.html", "admin.html"].some(f => changedSet.has(f));
 if (checkPwa && fs.existsSync("sw.js") && fs.existsSync("version.json")) {
   try {
     const swSrc = fs.readFileSync("sw.js", "utf8");
@@ -169,6 +172,12 @@ if (checkPwa && fs.existsSync("sw.js") && fs.existsSync("version.json")) {
       if (!vers.length) throw new Error(`Нет ?v=... в ${htmlFile}`);
       const bad = [...new Set(vers.filter(v => v !== vJson))];
       if (bad.length) throw new Error(`Устаревшие ?v= в ${htmlFile}: ${bad.join(", ")} (ожидалось ${vJson})`);
+      const localRefs = [
+        ...[...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)].map(m => m[1]),
+        ...[...html.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*\bhref=["']([^"']+)["']/gi)].map(m => m[1])
+      ].filter(u => !/^(?:https?:)?\/\//i.test(u));
+      const noVer = localRefs.filter(u => !new RegExp("\\?v=" + vJson + "$").test(u));
+      if (noVer.length) throw new Error(`Локальные ресурсы без ?v=${vJson} в ${htmlFile}: ${noVer.join(", ")}`);
     }
     ok(`PWA кэш и версия (${vJson}, ${assets.length} ресурсов в sw.js)`);
   } catch (e) {
@@ -212,13 +221,23 @@ try {
   } catch (e) {
     tracked = fs.readdirSync(".").filter(x => fs.statSync(x).isFile());
   }
-  const targets = changedSet ? tracked.filter(f => changedSet.has(f)) : tracked;
+  let untracked = [];
+  try {
+    untracked = execSync("git ls-files --others --exclude-standard", { stdio: ["ignore", "pipe", "ignore"], encoding: "utf8" })
+      .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  } catch (e) {}
+  const allFiles = [...new Set([...tracked, ...untracked])];
+  const targets = changedSet ? allFiles.filter(f => changedSet.has(f)) : allFiles;
   const secretRe = [
     /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
     /\bgh[pousr]_[A-Za-z0-9_]{20,}\b/,
     /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/
   ];
-  const dialogRe = /(?:^|[^\w$.])(alert|confirm|prompt)\s*\(/m;
+  const dialogRe = /(?:^|[^\w$.]|\b(?:window|self|globalThis)\.)(alert|confirm|prompt)\s*\(/m;
+  const stripJs = s => s
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:\\])\/\/[^\n]*/g, "$1")
+    .replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, "''");
   const secBad = [];
   const dlgBad = [];
   for (const f of targets) {
@@ -227,7 +246,7 @@ try {
     const src = fs.readFileSync(f, "utf8");
     if (secretRe.some(re => re.test(src))) secBad.push(f);
     if (f.endsWith(".js") && !f.includes("/") && !["bump-version.js", "update-context.js", "sw.js"].includes(f)) {
-      if (dialogRe.test(src)) dlgBad.push(f);
+      if (dialogRe.test(stripJs(src))) dlgBad.push(f);
     }
   }
   if (secBad.length) fail("Секреты в отслеживаемых файлах", secBad.join(", "));

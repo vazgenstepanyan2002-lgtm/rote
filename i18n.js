@@ -38,7 +38,6 @@
   'Копировать':['Պատճենել','Copy'],
   'Анализирую данные...':['Վերլուծում եմ տվյալները...','Analyzing data...'],
   'Очистить историю диалога с ИИ?':['Մաքրե՞լ ԱԲ-ի հետ երկխոսության պատմությունը։','Clear AI conversation history?'],
-  'Скопировано':['Պատճենված է','Copied'],
   'Сверить с базой':['Ստուգել բազայի հետ','Verify with database'],
   'Сверено':['Ստուգված է','Verified'],
   'Данные сверены с базой':['Տվյալները ստուգվել են բազայի հետ','Data verified with database'],
@@ -71,7 +70,6 @@
   'На главный экран':['Ավելացնել հիմնական էկրանին','Add to Home screen'],
   'Установите приложение на экран для быстрого входа':['Տեղադրեք հավելվածը էկրանին՝ արագ մուտքի համար','Install the app on your screen for quick access'],
   'Для установки: нажмите':['Տեղադրելու համար սեղմեք','To install, tap'],
-  '(□↑) →':['(□↑) →','(□↑) →'],
   'Установить EuroBaza на главный экран':['Տեղադրել EuroBaza-ն հիմնական էկրանին','Install EuroBaza on your home screen'],
   'Чтобы установить на iPhone: нажмите':['iPhone-ում տեղադրելու համար սեղմեք','To install on iPhone, tap'],
   'Поделиться':['Կիսվել','Share'],
@@ -174,7 +172,6 @@
   'Линия по прямой (загружаю дороги...)':['Գիծը ուղիղ է (բեռնում եմ ճանապարհները...)','Straight line (loading roads...)'],
   'Линия построена по дорогам':['Գիծը կառուցված է ճանապարհներով','Line follows the roads'],
   'Дороги не загрузились, линия по прямой':['Ճանապարհները չբեռնվեցին, գիծը ուղիղ է','Roads failed to load, straight line shown'],
-  'Вы':['Դուք','You'],
   'Вы здесь':['Դուք այստեղ եք','You are here'],
   'старт маршрута':['երթուղու սկիզբ','route start'],
   'Неточный адрес: Яндекс нашёл только район или город':['Անճշգրիտ հասցե․ Yandex-ը գտել է միայն թաղամասը կամ քաղաքը','Inexact address: Yandex found only a district or city'],
@@ -962,7 +959,13 @@
   'Push для водителя включены':['Վարորդի համար Push-ը միացվեց','Push enabled for driver'],
   '🔕 Push выкл':['🔕 Push անջ.','🔕 Push off'],
   '● Подписан':['● Բաժանորդագրված է','● Subscribed'],
-  '○ Нет подписки':['○ Բաժանորդագրություն չկա','○ Not subscribed']
+  '○ Нет подписки':['○ Բաժանորդագրություն չկա','○ Not subscribed'],
+  'Позиция мебели':['Կահույքի տեսակ','Furniture item'],
+  'Кол-во (шт)':['Քանակ (հատ)','Qty (pcs)'],
+  'Слишком много неверных попыток. Подождите 5 минут':['Չափազանց շատ սխալ փորձեր։ Սպասեք 5 րոպե','Too many wrong attempts. Wait 5 minutes'],
+  'URL должен начинаться с https://':['URL-ը պետք է սկսվի https://-ով','URL must start with https://'],
+  'Нет подключения к базе':['Չկա կապ բազայի հետ','No database connection'],
+  'Нет связи с базой':['Բազայի հետ կապ չկա','No connection to database']
  };
 
  const _tcCache={hy:new Map(),en:new Map()};
@@ -972,7 +975,8 @@
   .then(extra => {
    if (extra && typeof extra === 'object') {
     Object.keys(extra).forEach(k => {
-     if (!Object.prototype.hasOwnProperty.call(D, k)) D[k] = extra[k];
+     const v = extra[k];
+     if (!Object.prototype.hasOwnProperty.call(D, k) && Array.isArray(v) && v.length >= 2 && typeof v[0] === 'string' && typeof v[1] === 'string') D[k] = v;
     });
     _tcCache.hy.clear(); _tcCache.en.clear();
     if (L !== 'ru') { walk(document.body); updTitle(); }
@@ -1013,11 +1017,19 @@
   [/^Сейчас в приложении: (\d+)$/,(m,l,i)=>['Այժմ հավելվածում՝ ','Now in the app: '][i]+m[1]],
   [/^Объектив (\d+\/\d+)( · вспышка)?$/,(m,l,i)=>['Օբյեկտիվ '+m[1]+(m[2]?' · լույս':''),'Lens '+m[1]+(m[2]?' · flash':'')][i]],
   [/^([\d\s.,]+?)\s*шт\s*·\s*(\d+%)\s*от суммы$/,(m,l,i)=>m[1].trim()+[' հատ · '+m[2]+' ընդհանուրից',' pcs · '+m[2]+' of total'][i]],
-  [/^([\d\s.,]+?)\s*шт(.*)$/,(m,l,i)=>{
-   if(!m[2])return m[1].trim()+[' հատ',' pcs'][i];
+  [/^([\d\s.,]+?)\s*шт(?![а-яёА-ЯЁ])(.*)$/,(m,l,i)=>{
+   const base=m[1].trim()+[' հատ',' pcs'][i];
+   if(!m[2])return base;
    if(m[2].startsWith(' · '))return null;
-   const r=tc(m[2].trim(),l);
-   return m[1].trim()+[' հատ',' pcs'][i]+(r!=null?' '+r:units(m[2],l));
+   const pm=m[2].match(/^(\s*)\(([^()]+)\)([\s\S]*)$/);
+   if(pm){
+    const inn=tc(pm[2],l)||units(pm[2],l);
+    const rest=pm[3]?trTail(pm[3],l):'';
+    return base+pm[1]+'('+inn+')'+rest;
+   }
+   const tr=m[2].trim();
+   const r=tr?tc(tr,l):null;
+   return base+(r!=null?' '+r:units(m[2],l));
   }],
   [/^~(.+)$/,(m,l)=>{const u=units(m[1],l);if(u!==m[1])return '~'+u;const r=tc(m[1],l);return r!=null?'~'+r:null;}],
   [/^\(\+(.+)\)$/,(m,l)=>{const u=units(m[1],l);if(u!==m[1])return '(+'+u+')';const r=tc(m[1],l);return r!=null?'(+'+r+')':null;}],
@@ -1025,7 +1037,7 @@
   [/^версия от (.+)$/,(m,l,i)=>['տարբերակ՝ ','Version from '][i]+m[1]],
   [/^(\d+) поз\.$/,(m,l,i)=>m[1]+[' տեսակ',' items'][i]],
   [/^Выбрано: (.+) шт$/,(m,l,i)=>['Ընտրված՝ '+m[1]+' հատ','Selected: '+m[1]+' pcs'][i]],
-  [/^(Город|Район) · (.+)$/,(m,l,i)=>T(m[1],i)+' · '+m[2]],
+  [/^(Город|Район) · (.+)$/,(m,l,i)=>T(m[1],i)+' · '+(tc(m[2],l)||units(m[2],l))],
   [/^Удалить точку «([\s\S]*)»\?$/,(m,l,i)=>['Ջնջե՞լ «'+m[1]+'» կետը','Delete point “'+m[1]+'”?'][i]],
   [/^Неточных адресов: (\d+) \(жёлтые маркеры\)\. Маршрут приведёт в центр района, уточните улицу и дом\.$/,(m,l,i)=>['Անճշգրիտ հասցեներ՝ '+m[1]+' (դեղին նշիչներ)։ Երթուղին կտանի թաղամասի կենտրոն, ճշտեք փողոցը և տունը։','Inexact addresses: '+m[1]+' (yellow markers). The route leads to the district center, so please specify the street and house number.'][i]],
   [/^Неверный 4-значный код для имени «([\s\S]*)»$/,(m,l,i)=>['Սխալ 4-նիշ կոդ «'+m[1]+'» անվան համար','Wrong 4-digit code for “'+m[1]+'”'][i]],
@@ -1086,7 +1098,7 @@
   [/^Экипажи в текущем месяце \((\d+)\)$/,(m,l,i)=>['Անձնակազմերն ընթացիկ ամսում ('+m[1]+')','Crews this month ('+m[1]+')'][i]],
   [/^Архив сохранённых месяцев \((\d+)\)$/,(m,l,i)=>['Պահպանված ամիսների արխիվ ('+m[1]+')','Saved months archive ('+m[1]+')'][i]],
   [/^Скачать Excel за (.+)$/,(m,l,i)=>['Ներբեռնել Excel · '+(tc(m[1],l)||m[1]),'Download Excel · '+(tc(m[1],l)||m[1])][i]],
-  [/^Записей: (\d+)(.*)$/,(m,l,i)=>{const tail=(m[2]||'').replace(/(\d)\s*шт(?=\s|$)/g,'$1 '+['հատ','pcs'][i]);return ['Գրառումներ՝ '+m[1]+tail,'Entries: '+m[1]+tail][i]}],
+  [/^Записей: (\d+)(.*)$/,(m,l,i)=>{const tail=units(m[2]||'',l);return ['Գրառումներ՝ '+m[1]+tail,'Entries: '+m[1]+tail][i]}],
   [/^Был\(а\) (.+)$/,(m,l,i)=>['Եղել է ','Last seen '][i]+(tc(m[1],l)||units(m[1],l))],
   [/^обновлено (.+)$/,(m,l,i)=>['թարմացվել է ','updated '][i]+(tc(m[1],l)||units(m[1],l))],
   [/^([\d.,]+)\s*км\/ч$/,(m,l,i)=>m[1]+[' կմ/ժ',' km/h'][i]],
@@ -1274,7 +1286,7 @@
  function isIgnored(n){
   let el=n&&n.nodeType===3?n.parentElement:n;
   while(el&&el.nodeType===1){
-   if(el.hasAttribute&&el.hasAttribute('data-no-i18n'))return true;
+   if(el.tagName==='SCRIPT'||el.tagName==='STYLE'||(el.hasAttribute&&el.hasAttribute('data-no-i18n')))return true;
    el=el.parentElement;
   }
   return false;
@@ -1345,7 +1357,8 @@
  }).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:AT});
 
  window.i18nTranslateText=function(raw,targetLang){
-  const lang=targetLang||L;
+  const req=targetLang||L;
+  const lang=LANGS[req]?req:'ru';
   if(lang==='ru'||raw==null)return String(raw==null?'':raw);
   const str=String(raw);
   // Коды экипажей (BB, CC, VV, RR, EE, GG, XX, ZZ, ADMIN) всегда остаются на латинском
@@ -1372,7 +1385,7 @@
   if(ORIG_TITLE===null)ORIG_TITLE=document.title;
   if(L==='ru'){document.title=ORIG_TITLE;return;}
   const r=tx(ORIG_TITLE,L);
-  if(r!==null)document.title=r;
+  document.title=r!==null?r:ORIG_TITLE;
  }
  function setLang(l){
   if(!LANGS[l])return;

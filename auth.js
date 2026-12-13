@@ -30,9 +30,10 @@
     document.body.appendChild(m);
 
     const nm = g("auName"), pn = g("auPin"), btn = g("auGo"), err = g("auErr");
+    let submitting = false;
     pn.addEventListener("input", () => { pn.value = pn.value.replace(/\D/g, "").slice(0, 4); });
     nm.addEventListener("keydown", e => { if (e.key === "Enter") pn.focus(); });
-    pn.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+    pn.addEventListener("keydown", e => { if (e.key === "Enter" && !submitting && !btn.disabled) submit(); });
     btn.onclick = submit;
     const updLangBtns = () => {
       const cur = (window.getLang && window.getLang()) || ls("LANG") || "ru";
@@ -77,6 +78,7 @@
     syncAuthInst();
 
     async function submit(){
+      if (submitting) return;
       err.textContent = "";
       if (_devBlocked){ err.textContent = "Это устройство заблокировано администратором"; return; }
       const rawName = nm.value.trim();
@@ -84,6 +86,12 @@
       const pin = pn.value.trim();
       if (rawName.length < 2){ err.textContent = "Введите имя (минимум 2 буквы)"; nm.focus(); return; }
       if (!/^\d{4}$/.test(pin)){ err.textContent = "Введите ровно 4 цифры кода"; pn.focus(); return; }
+      const resetBtn = () => {
+        submitting = false;
+        btn.disabled = false;
+        btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
+      };
+      submitting = true;
       if (!window._fbAuthDone && window._retryFbBoot) window._retryFbBoot();
       if ((!window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone) && window._fbAuthReady){
         btn.disabled = true;
@@ -96,28 +104,29 @@
       }
       if (!window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone){
         err.textContent = "Нет связи с сервером. Проверьте интернет";
+        resetBtn();
         return;
       }
 
       btn.disabled = true;
       btn.textContent = "Проверка...";
-      const resetBtn = () => {
-        btn.disabled = false;
-        btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
-      };
       try {
         if (!window._callWorkerAuth) throw new Error("no-worker");
+        const curUid = ls("ADM_UID") || "";
+        const curKey = ls("USER_KEY") || "";
+        const prefUid = (curUid && curKey && curKey === key) ? curUid : "";
         const res = await window._callWorkerAuth("/auth/login", {
           name: rawName,
           pin: pin,
           devId: getDevId(),
-          preferredUid: ls("ADM_UID") || ""
+          preferredUid: prefUid
         });
         const data = res && res.data ? res.data : {};
         if (!res || !res.ok || !data.ok) {
           if (data.code === "DEV_BLOCKED") {
             _devBlocked = true;
             err.textContent = "Это устройство заблокировано администратором";
+            resetBtn();
             btn.disabled = true;
             return;
           }
@@ -141,36 +150,50 @@
           throw new Error(data.error || "auth-failed");
         }
 
-        window._fbSessionMissing = false;
-        window._sessReauthShown = false;
         const uid = String(data.uid || "").trim();
         const finalName = String(data.name || rawName).trim();
         const finalKey = String(data.key || key).trim();
-        const prevUid = ls("LAST_UID") || "";
-        if (prevUid && prevUid !== uid) {
+        const prevUid = ls("LAST_UID") || ls("ADM_UID") || "";
+        const switched = Boolean(prevUid && prevUid !== uid);
+        const clearProfileData = () => {
+          lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_CAR"); lsDel("USER_AVATAR"); lsDel("USER_PERMS");
+          lsDel("DM_NOTIF_ADM_T"); lsDel("DM_NOTIF_DLV_T");
           lsDel("CHAT_SEEN"); lsDel("DM_SEEN_ADM"); lsDel("DM_SEEN_DLV"); lsDel("DM_SEEN"); lsDel("CHAT_NOTIF_T"); lsDel("DM_NOTIF_T");
-        }
-        lsSet("ADM_UID", uid);
-        lsSet("USER_NAME", finalName);
-        lsSet("USER_KEY", finalKey);
-        lsSet("LAST_UID", uid);
+          window._userPerms = {};
+          if (window._setDriverCar) window._setDriverCar("");
+        };
 
         if (!data.isNew) {
           const db = firebase.database();
           const uSnap = await db.ref("users/" + uid).once("value");
           const uData = uSnap.val();
           if (uData && uData.blocked){
+            window._fbSessionMissing = true;
             if (window.EuroPush) EuroPush.disable(false).catch(() => {});
             if (window._clearFbSession) window._clearFbSession();
             err.textContent = "Ваш профиль заблокирован администратором";
             resetBtn();
             return;
           }
+          if (switched) clearProfileData();
+          window._fbSessionMissing = false;
+          window._sessReauthShown = false;
+          lsSet("ADM_UID", uid);
+          lsSet("USER_NAME", finalName);
+          lsSet("USER_KEY", finalKey);
+          lsSet("LAST_UID", uid);
           if (uData){
             if (typeof uData.hist === "string" && uData.hist.length > 2) lsSet("BON_HIST", uData.hist);
             if (typeof uData.bonRaw === "string" && uData.bonRaw.length > 2) lsSet("BON", uData.bonRaw);
             if (typeof uData.specPts === "string" && uData.specPts.length > 1) lsSet("SPEC", uData.specPts);
-            if (uData.car) lsSet("USER_CAR", String(uData.car).toUpperCase()); else lsDel("USER_CAR");
+            if (uData.car) {
+              const c = String(uData.car).toUpperCase();
+              lsSet("USER_CAR", c);
+              if (window._setDriverCar) window._setDriverCar(c);
+            } else {
+              lsDel("USER_CAR");
+              if (window._setDriverCar) window._setDriverCar("");
+            }
             try {
               const pObj = typeof uData.perms === "string" ? JSON.parse(uData.perms) : uData.perms;
               if (pObj && typeof pObj === "object") { window._userPerms = pObj; lsSet("USER_PERMS", JSON.stringify(pObj)); }
@@ -183,15 +206,29 @@
               lsSet("DM_SEEN_ADM", String(uData.dmSeen));
               lsSet("DM_SEEN_DLV", String(uData.dmSeen));
             }
+          } else {
+            lsDel("USER_CAR"); lsDel("USER_PERMS"); window._userPerms = {};
+            if (window._setDriverCar) window._setDriverCar("");
           }
+          submitting = false;
           m.remove();
+          if (window._syncOnlineWatchers) window._syncOnlineWatchers();
           if (window._onlineBeatNow) window._onlineBeatNow();
-          bindDm(); bindBlockWatch(true); if (window._admPushNow) window._admPushNow();
+          bindChat(); bindDm(); bindBlockWatch(true); if (window._admPushNow) window._admPushNow();
           window.toast && toast("С возвращением, " + finalName + "!");
           setTimeout(() => location.reload(), 350);
         } else {
+          clearProfileData();
+          window._fbSessionMissing = false;
+          window._sessReauthShown = false;
+          lsSet("ADM_UID", uid);
+          lsSet("USER_NAME", finalName);
+          lsSet("USER_KEY", finalKey);
+          lsSet("LAST_UID", uid);
+          submitting = false;
           m.remove();
           renderUserBtn();
+          if (window._syncOnlineWatchers) window._syncOnlineWatchers();
           bindChat();
           bindDm();
           bindBlockWatch(true);
@@ -199,6 +236,7 @@
           window.toast && toast("Профиль создан: " + finalName);
           if (window._onlineBeatNow) window._onlineBeatNow();
           if (window._admPushNow) window._admPushNow();
+          consumePendingPush();
         }
       } catch(e) {
         err.textContent = "Ошибка соединения. Попробуйте ещё раз";
@@ -310,26 +348,23 @@
     return String(m.car || "").trim().toUpperCase();
   }
   function renderChatRows(){
-    const box=g("chatMsgs");if(!box)return;const my=ls("ADM_UID")||"",myCar=(ls("USER_CAR")||"").toUpperCase();
+    const box=g("chatMsgs");if(!box)return;const my=ls("ADM_UID")||"";
     if(!_chatList.length){box.innerHTML='<div class="ch-empty">Сообщений пока нет</div>';return}
     let ld="",h="";
     _chatList.forEach(m=>{
       const dl=dayLabel(m.t);if(dl&&dl!==ld){ld=dl;h+='<div class="ch-day">'+esc(dl)+'</div>'}
-      const adm=!!m.adm,dlv=adm&&(m.role==="delivery"||m.name==="Доставка");
-      const mine=(m.uid&&m.uid===my)||(myCar==="ADMIN"&&adm&&!dlv);
+      const adm=m.adm===true,dlv=adm&&(m.role==="subadmin"||m.role==="delivery"||m.name==="Доставка");
+      const isMainAdm=adm&&!dlv;
+      const mine=Boolean(m.uid&&m.uid===my);
       const msgCar=!adm?getMsgCar(m):"";
-      const isAdmCrew=!adm&&msgCar==="ADMIN";
+      const safeCar=msgCar==="ADMIN"?"":msgCar;
       const rn=adm?(dlv?"Доставка":"Админ"):(m.name||"Водитель");
       const dispRn=mine?(ls("USER_NAME")||rn):rn;
-      const isAdmWord=/^(admin|админ|администратор)$/i.test(dispRn.trim());
-      const admCrewLabel=isAdmWord?"👑 Администратор":('👑 <span>Админ</span> · <span data-no-i18n="1">'+esc(dispRn)+'</span>');
-      const cb=(!adm&&!isAdmCrew)?crewBadgeHtml(msgCar):"";
-      const av=!mine?'<div class="ch-av" data-no-i18n="1" style="background:'+(adm?(dlv?"#0284c7":"#ca8a04"):(isAdmCrew?"#ca8a04":avColor(rn)))+'">'+(((adm&&!dlv)||isAdmCrew)?"👑":esc(rn.trim().slice(0,2).toUpperCase()))+'</div>':'';
+      const cb=(!adm&&safeCar)?crewBadgeHtml(safeCar):"";
+      const av=!mine?'<div class="ch-av" data-no-i18n="1" style="background:'+(adm?(dlv?"#0284c7":"#ca8a04"):avColor(rn))+'">'+(isMainAdm?"👑":esc(rn.trim().slice(0,2).toUpperCase()))+'</div>':'';
       const au=adm?('<div class="ch-au">'+(dlv?'👩‍💼 Доставка':'👑 Администратор')+'</div>')
-        :(isAdmCrew?('<div class="ch-au">'+admCrewLabel+'</div>')
-        :(!mine?('<div class="ch-au">'+cb+'<span data-no-i18n="1">'+esc(rn)+'</span></div>'):(cb?'<div class="ch-au">'+cb+'<span data-no-i18n="1">'+esc(dispRn)+'</span></div>':'')));
-      const isGoldAdm=(adm&&!dlv)||isAdmCrew;
-      const msgCls='ch-msg'+(mine?" mine":"")+(dlv?" dlv":(isGoldAdm?(mine?" adm-crew":" adm adm-crew"):""));
+        :(!mine?('<div class="ch-au">'+cb+'<span data-no-i18n="1">'+esc(rn)+'</span></div>'):(cb?'<div class="ch-au">'+cb+'<span data-no-i18n="1">'+esc(dispRn)+'</span></div>':''));
+      const msgCls='ch-msg'+(mine?" mine":"")+(dlv?" dlv":(isMainAdm?(mine?" adm-crew":" adm adm-crew"):""));
       h+='<div class="ch-row'+(mine?" mine":"")+'">'+av+'<div class="'+msgCls+'">'+au+'<div class="ch-body"><span class="ch-txt" data-no-i18n="1">'+esc(m.txt||"")+'</span><span class="ch-tm">'+fmtTime(m.t)+'</span></div></div></div>';
     });
     box.innerHTML=h;box.scrollTop=box.scrollHeight;
@@ -349,25 +384,32 @@
       const inp = g("chInp"), snd = g("chSend");
       try { const saved = sessionStorage.getItem("DRAFT_CHAT"); if (saved) inp.value = saved; } catch(e){}
       inp.oninput = () => { try { sessionStorage.setItem("DRAFT_CHAT", inp.value); } catch(e){} };
+      let sending = false;
       const sendMsg = async () => {
+        if (sending) return;
         const txt = inp.value.trim(); if (!txt) return;
-        if (!window._fbAuthDone && window._retryFbBoot) window._retryFbBoot();
-        if (!window._fbAuthDone && window._fbAuthReady) { try { await Promise.race([window._fbAuthReady, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 5000))]); } catch(e){} }
-        if (!window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone){ window.toast && toast("Нет соединения с сервером", "err"); return; }
-        inp.value = ""; snd.disabled = true;
-        try { sessionStorage.removeItem("DRAFT_CHAT"); } catch(e){}
+        sending = true; snd.disabled = true;
         try {
-          const ref = firebase.database().ref("chat");
-          const uname = ls("USER_NAME") || "Водитель", ucar = (ls("USER_CAR") || "").toUpperCase();
-          await ref.push({ uid: ls("ADM_UID") || "", name: uname, car: ucar, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
-          if (window.EuroPush) {
-            EuroPush.send({ type: "chat", title: uname + (ucar ? " · " + ucar : ""), body: txt.slice(0, 140), tag: "eurobaza-chat", action: "OPEN_CHAT" });
-          }
-        } catch(e){ inp.value = txt; window.toast && toast("Не удалось отправить сообщение", "err"); }
-        snd.disabled = false; inp.blur();
+          if (!window._fbAuthDone && window._retryFbBoot) window._retryFbBoot();
+          if (!window._fbAuthDone && window._fbAuthReady) { try { await Promise.race([window._fbAuthReady, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 5000))]); } catch(e){} }
+          if (!window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone){ window.toast && toast("Нет соединения с сервером", "err"); return; }
+          inp.value = "";
+          try { sessionStorage.removeItem("DRAFT_CHAT"); } catch(e){}
+          try {
+            const ref = firebase.database().ref("chat");
+            const uname = ls("USER_NAME") || "Водитель", ucar = (ls("USER_CAR") || "").toUpperCase();
+            await ref.push({ uid: ls("ADM_UID") || "", name: uname, car: ucar, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
+            if (window.EuroPush) {
+              EuroPush.send({ type: "chat", title: uname + (ucar ? " · " + ucar : ""), body: txt.slice(0, 140), tag: "eurobaza-chat", action: "OPEN_CHAT" });
+            }
+          } catch(e){ inp.value = txt; window.toast && toast("Не удалось отправить сообщение", "err"); }
+          inp.blur();
+        } finally {
+          sending = false; snd.disabled = false;
+        }
       };
       snd.onclick = sendMsg;
-      inp.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); sendMsg(); } };
+      inp.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); if (!sending && !snd.disabled) sendMsg(); } };
     }
     m.classList.add("open"); renderChatRows();
     
@@ -418,7 +460,7 @@
     curList.forEach(m=>{
       const dl=dayLabel(m.t);if(dl&&dl!==ld){ld=dl;h+='<div class="ch-day">'+esc(dl)+'</div>'}
       const adm=!!m.adm;
-      const isDeliv=adm&&(m.role==="delivery"||m.name==="Доставка"||_dmActiveCh==="dlv");
+      const isDeliv=adm&&(m.role==="subadmin"||m.role==="delivery"||m.name==="Доставка"||_dmActiveCh==="dlv");
       const myCb=!adm?crewBadgeHtml(ls("USER_CAR")||m.car||""):"";
       const au=adm?(isDeliv?'<div class="ch-au" style="color:#7dd3fc">👩‍💼 Доставка</div>':'<div class="ch-au" style="color:#fde047">👑 Администратор</div>'):(myCb?'<div class="ch-au">'+myCb+'<span data-no-i18n="1">'+esc(ls("USER_NAME")||m.name||"Водитель")+'</span></div>':'');
       h+='<div class="ch-row'+(!adm?" mine":"")+'"><div class="ch-msg'+(!adm?" mine":(isDeliv?" dlv":" adm"))+'">'+au+'<div class="ch-body"><span class="ch-txt" data-no-i18n="1">'+esc(m.txt||"")+'</span><span class="ch-tm">'+fmtTime(m.t)+'</span></div></div></div>';
@@ -495,32 +537,51 @@
       renderDmRows();
     };
 
+    let sending = false;
     const sendMsg = async () => {
+      if (sending) return;
       const txt = inp.value.trim(); if (!txt) return;
-      const myUid = ls("ADM_UID") || "";
-      if (!myUid || !window.firebase || !firebase.apps || !firebase.apps.length){ window.toast && toast("Нет соединения с сервером", "err"); return; }
-      inp.value = ""; snd.disabled = true;
-      try { sessionStorage.removeItem("DRAFT_DM_" + _dmActiveCh); } catch(e){}
+      const ch = _dmActiveCh;
+      sending = true; snd.disabled = true;
       try {
-        const path = "dm/" + myUid + (_dmActiveCh === "dlv" ? "/dlv" : "/adm");
-        const ref = firebase.database().ref(path);
-        const uname = ls("USER_NAME") || "Водитель", ucar = (ls("USER_CAR") || "").toUpperCase();
-        await ref.push({ uid: myUid, name: uname, car: ucar, adm: false, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
-        if (window.EuroPush) {
-          EuroPush.send({
-            type: _dmActiveCh === "dlv" ? "dm_to_dlv" : "dm_to_adm",
-            title: uname + (ucar ? " · " + ucar : "") + (_dmActiveCh === "dlv" ? " · Доставка" : ""),
-            body: txt.slice(0, 140),
-            tag: "eurobaza-dm-" + myUid,
-            action: "OPEN_DM",
-            uid: myUid
-          });
+        if (!window._fbAuthDone && window._retryFbBoot) window._retryFbBoot();
+        if (!window._fbAuthDone && window._fbAuthReady) {
+          try { await Promise.race([window._fbAuthReady, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 5000))]); } catch(e){}
         }
-      } catch(e){ inp.value = txt; window.toast && toast("Не удалось отправить сообщение", "err"); }
-      snd.disabled = false; inp.blur();
+        const myUid = ls("ADM_UID") || "";
+        if (!myUid || !window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone){
+          window.toast && toast("Нет соединения с сервером", "err");
+          return;
+        }
+        if (_dmActiveCh === ch) inp.value = "";
+        try { sessionStorage.removeItem("DRAFT_DM_" + ch); } catch(e){}
+        try {
+          const path = "dm/" + myUid + (ch === "dlv" ? "/dlv" : "/adm");
+          const ref = firebase.database().ref(path);
+          const uname = ls("USER_NAME") || "Водитель", ucar = (ls("USER_CAR") || "").toUpperCase();
+          await ref.push({ uid: myUid, name: uname, car: ucar, adm: false, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
+          if (window.EuroPush) {
+            EuroPush.send({
+              type: ch === "dlv" ? "dm_to_dlv" : "dm_to_adm",
+              title: uname + (ucar ? " · " + ucar : "") + (ch === "dlv" ? " · Доставка" : ""),
+              body: txt.slice(0, 140),
+              tag: "eurobaza-dm-" + myUid,
+              action: "OPEN_DM",
+              uid: myUid
+            });
+          }
+        } catch(e){
+          if (_dmActiveCh === ch) inp.value = txt;
+          else { try { sessionStorage.setItem("DRAFT_DM_" + ch, txt); } catch(err){} }
+          window.toast && toast("Не удалось отправить сообщение", "err");
+        }
+        if (_dmActiveCh === ch) inp.blur();
+      } finally {
+        sending = false; snd.disabled = false;
+      }
     };
     snd.onclick = sendMsg;
-    inp.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); sendMsg(); } };
+    inp.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); if (!sending && !snd.disabled) sendMsg(); } };
 
     m.classList.add("open");
     renderDmRows();
@@ -529,7 +590,7 @@
   window.openDmChat = openDmChat;
   function bindDm(){
     const myUid = ls("ADM_UID") || "";
-    if (_dmBound || !myUid || !window.firebase || !firebase.apps || !firebase.apps.length) return;
+    if (_dmBound || window._fbSessionMissing || !myUid || !window.firebase || !firebase.apps || !firebase.apps.length) return;
     _dmBound = true;
     const parseList = data => {
       if (!data || typeof data !== "object") return [];
@@ -553,8 +614,8 @@
           if (isDlv) { _lastDlvNotifT = nt; lsSet("DM_NOTIF_DLV_T", String(nt)); }
           else { _lastAdmNotifT = nt; lsSet("DM_NOTIF_ADM_T", String(nt)); }
           if (nt > _dmLastNotifT) { _dmLastNotifT = nt; lsSet("DM_NOTIF_T", String(nt)); }
-          if (!_dmOpen || document.hidden) {
-            const msgDlv = isDlv || lastMsg.role === "delivery" || lastMsg.name === "Доставка";
+          if (!_dmOpen || document.hidden || ch !== _dmActiveCh) {
+            const msgDlv = isDlv || lastMsg.role === "subadmin" || lastMsg.role === "delivery" || lastMsg.name === "Доставка";
             alertNewDm(msgDlv);
             const dmCh = msgDlv ? "dlv" : "adm";
             const rawDmTitle = msgDlv ? "👩‍💼 Доставка" : "👑 Админ";
@@ -571,28 +632,45 @@
       if (isDlv) { _dmDlvInit = true; _dmDlvList = list; }
       else { _dmAdmInit = true; _dmList = list; }
       _dmInit = _dmAdmInit || _dmDlvInit;
-      if (_dmOpen && !document.hidden){ markDmSeen(_dmActiveCh); renderDmRows(); } else updBadges();
+      if (_dmOpen && !document.hidden && ch === _dmActiveCh){ markDmSeen(_dmActiveCh); renderDmRows(); } else updBadges();
     };
 
     const db = firebase.database();
     const rAdm = db.ref("dm/" + myUid + "/adm").limitToLast(50);
-    const fAdm = rAdm.on("value", snap => {
+    const rDlv = db.ref("dm/" + myUid + "/dlv").limitToLast(50);
+    let fAdm = null, fDlv = null;
+    const resetDmBind = () => {
+      if (fAdm) { try { rAdm.off("value", fAdm); } catch(e){} fAdm = null; }
+      if (fDlv) { try { rDlv.off("value", fDlv); } catch(e){} fDlv = null; }
+      _dmOffs = [];
+      _dmBound = false;
+    };
+    fAdm = rAdm.on("value", snap => {
       const list = parseList(snap.val() || {});
+      if (list.length) _legacyChecked = true;
       if (!list.length && !_legacyChecked) {
         _legacyChecked = true;
         db.ref("dm/" + myUid).limitToLast(50).once("value").then(lsnap => {
+          if (!_dmBound) return;
           const leg = parseList(lsnap.val() || {});
+          if (!leg.length && _dmList.length) return;
+          if (leg.length && _dmList.length) {
+            const byK = {};
+            leg.concat(_dmList).forEach(m => { byK[m.k] = m; });
+            const merged = Object.keys(byK).map(k => byK[k]).sort((a, b) => (+a.t || 0) - (+b.t || 0)).slice(-50);
+            handleCh("adm", merged);
+            return;
+          }
           handleCh("adm", leg);
-        }).catch(() => handleCh("adm", []));
+        }).catch(() => { if (_dmBound && !_dmList.length) handleCh("adm", []); });
         return;
       }
       handleCh("adm", list);
-    }, () => {});
-    const rDlv = db.ref("dm/" + myUid + "/dlv").limitToLast(50);
-    const fDlv = rDlv.on("value", snap => {
+    }, resetDmBind);
+    fDlv = rDlv.on("value", snap => {
       handleCh("dlv", parseList(snap.val() || {}));
-    }, () => {});
-    _dmOffs = [() => rAdm.off("value", fAdm), () => rDlv.off("value", fDlv)];
+    }, resetDmBind);
+    _dmOffs = [resetDmBind];
   }
   function openUserSettings(){
     let m = g("setMdl");
@@ -714,7 +792,7 @@ function openProfileMenu(){
   let m=g("profMdl");if(m)m.remove();
   const nm=ls("USER_NAME")||"Водитель",car=(ls("USER_CAR")||"").toUpperCase(),av=ls("USER_AVATAR")||"";
   m=document.createElement("div");m.id="profMdl";m.className="cm sheet-ov open";
-    const isOn = navigator.onLine && window._firebaseConnected !== false;
+    const isOn = navigator.onLine && window._firebaseConnected === true;
     m.innerHTML='<div class="sheet-b"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="pmX">✕</button>'
     +'<div class="sh-head"><div class="sh-av-wrap" id="pmAvBtn"><div class="sh-av" id="pmAvBox" data-no-i18n="1">'+(av?'<img src="'+esc(av)+'">':esc(nm.trim().slice(0,2).toUpperCase()))+'</div><span class="sh-cam">📷</span></div>'
     +'<div class="sh-name" data-no-i18n="1">'+esc(nm)+'</div>'
@@ -737,45 +815,67 @@ function openProfileMenu(){
   g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");lsDel("USER_PERMS");window._userPerms={};location.replace(location.pathname)};
   updBadges();
 }
-let _blkBound = false, _blkRefs = [];
+let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
+  function unbindUserBlockWatch(){
+    _usrBlkRefs.forEach(([r, fn]) => { try { r.off("value", fn); } catch(e){} });
+    _usrBlkRefs = [];
+  }
   function unbindBlockWatch(){
-    _blkRefs.forEach(([r, fn]) => { try { r.off("value", fn); } catch(e){} });
-    _blkRefs = [];
+    unbindUserBlockWatch();
+    if (_devBlkRef) { try { _devBlkRef[0].off("value", _devBlkRef[1]); } catch(e){} _devBlkRef = null; }
     _blkBound = false;
   }
   function bindBlockWatch(force){
     if (!window.firebase || !firebase.apps || !firebase.apps.length) return;
     if (_blkBound && !force) return;
-    if (force) unbindBlockWatch();
+    unbindUserBlockWatch();
     _blkBound = true;
     const db = firebase.database();
     const uid = ls("ADM_UID"), key = ls("USER_KEY"), devId = getDevId();
     const kick = (byDev) => {
       if (byDev) _devBlocked = true;
-      try { if (uid) db.ref("online/" + uid).set({ t: 0 }).catch(() => {}); } catch(e){}
+      const curUid = ls("ADM_UID") || uid || "";
+      try { if (curUid) db.ref("online/" + curUid).set({ t: 0 }).catch(() => {}); } catch(e){}
       if (window.EuroPush) EuroPush.disable(false).catch(() => {});
       if (window._clearFbSession) window._clearFbSession();
-      unbindBlockWatch();
+      unbindUserBlockWatch();
+      _blkBound = false;
       if (typeof _dmOffs !== "undefined" && _dmOffs.length) { _dmOffs.forEach(fn => { try { fn(); } catch(e){} }); _dmOffs = []; }
       if (typeof _chatOff === "function") { try { _chatOff(); } catch(e){} _chatOff = null; }
-      _dmBound = false; _chatBound = false;
-      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR"); lsDel("USER_PERMS"); window._userPerms = {};
+      _dmBound = false; _chatBound = false; _chatInit = false; _dmInit = false;
+      _chatList = []; _dmList = []; _dmDlvList = []; _chatOpen = false; _dmOpen = false;
+      ["chatMdl", "dmMdl"].forEach(id => { const el = g(id); if (el) el.classList.remove("open"); });
+      ["profMdl", "setMdl"].forEach(id => { const el = g(id); if (el) el.remove(); });
+      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR"); lsDel("USER_PERMS"); lsDel("DM_NOTIF_ADM_T"); lsDel("DM_NOTIF_DLV_T"); window._userPerms = {};
+      if (window._setDriverCar) window._setDriverCar("");
+      if (window._syncOnlineWatchers) window._syncOnlineWatchers();
       ensureModal();
       const err = g("auErr"), btn = g("auGo");
       if (err) err.textContent = byDev ? "Это устройство заблокировано администратором" : "Ваш профиль заблокирован администратором";
       if (btn && byDev) btn.disabled = true;
       const ub = g("usrBtn"); if (ub) ub.remove();
+      updBadges();
     };
-    const rDev = db.ref("accounts/__dev_" + devId + "/blocked");
-    const fDev = rDev.on("value", s => {
-      if (s.val()) kick(true);
-      else if (_devBlocked){ _devBlocked = false; const err = g("auErr"), btn = g("auGo"); if (err) err.textContent = ""; if (btn) btn.disabled = false; }
-    }, () => {});
-    _blkRefs.push([rDev, fDev]);
+    if (!_devBlkRef) {
+      const rDev = db.ref("accounts/__dev_" + devId + "/blocked");
+      const fDev = rDev.on("value", s => {
+        if (s.val()) kick(true);
+        else if (_devBlocked){
+          _devBlocked = false;
+          const err = g("auErr"), btn = g("auGo");
+          if (err) err.textContent = "";
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg>';
+          }
+        }
+      }, () => { _devBlkRef = null; });
+      _devBlkRef = [rDev, fDev];
+    }
     if (uid) {
       const rU = db.ref("users/" + uid + "/blocked");
       const fU = rU.on("value", s => { if (s.val()) kick(false); }, () => {});
-      _blkRefs.push([rU, fU]);
+      _usrBlkRefs.push([rU, fU]);
       const rP = db.ref("users/" + uid + "/perms");
       const fP = rP.on("value", s => {
         const raw = s.val();
@@ -785,14 +885,15 @@ let _blkBound = false, _blkRefs = [];
           else { window._userPerms = {}; lsDel("USER_PERMS"); }
         } catch(e) { window._userPerms = {}; lsDel("USER_PERMS"); }
       }, () => {});
-      _blkRefs.push([rP, fP]);
+      _usrBlkRefs.push([rP, fP]);
     }
     if (key) {
       const rA = db.ref("accounts/" + key + "/blocked");
       const fA = rA.on("value", s => { if (s.val()) kick(false); }, () => {});
-      _blkRefs.push([rA, fA]);
+      _usrBlkRefs.push([rA, fA]);
     }
   }
+  window._bindBlockWatch = bindBlockWatch;
   let _chatInit = false, _lastNotifiedT = +(ls("CHAT_NOTIF_T") || 0);
   function reqNotifyPerm(){
     try {
@@ -836,7 +937,8 @@ let _blkBound = false, _blkRefs = [];
               badge: "icon-192.png",
               tag: opts.tag || "eurobaza-chat",
               renotify: true,
-              vibrate: new Array(180, 90, 180)
+              vibrate: new Array(180, 90, 180),
+              data: { url: "./", action: opts.action || "OPEN_CHAT", uid: opts.uid || "" }
             });
           }
         }).catch(() => {});
@@ -846,10 +948,16 @@ let _blkBound = false, _blkRefs = [];
     } catch(e){}
   }
   function bindChat(){
-    if (_chatBound || !window.firebase || !firebase.apps || !firebase.apps.length) return;
+    if (_chatBound || window._fbSessionMissing || !window.firebase || !firebase.apps || !firebase.apps.length) return;
     _chatBound = true;
     const rChat = firebase.database().ref("chat").limitToLast(50);
-    const fChat = rChat.on("value", snap => {
+    let fChat = null;
+    const resetChatBind = () => {
+      if (fChat) { try { rChat.off("value", fChat); } catch(e){} fChat = null; }
+      _chatOff = null;
+      _chatBound = false;
+    };
+    fChat = rChat.on("value", snap => {
       const val = snap.val() || {};
       const nextList = Object.keys(val).map(k => Object.assign({ k: k }, val[k])).sort((a, b) => (+a.t || 0) - (+b.t || 0));
       const myUid = ls("ADM_UID") || "";
@@ -860,8 +968,8 @@ let _blkBound = false, _blkRefs = [];
           _lastNotifiedT = +lastMsg.t || Date.now();
           lsSet("CHAT_NOTIF_T", String(_lastNotifiedT));
           if (!_chatOpen || document.hidden) {
-            const rawSender = lastMsg.adm ? ((lastMsg.role === "delivery" || lastMsg.name === "Доставка") ? "👩‍💼 Доставка" : "👑 Админ") : (lastMsg.name || "Водитель");
-            const sender = (lastMsg.adm || !lastMsg.name) && window.i18nTranslateText ? window.i18nTranslateText(rawSender) : rawSender;
+            const rawSender = lastMsg.adm === true ? ((lastMsg.role === "subadmin" || lastMsg.role === "delivery" || lastMsg.name === "Доставка") ? "👩‍💼 Доставка" : "👑 Админ") : (lastMsg.name || "Водитель");
+            const sender = (lastMsg.adm === true || !lastMsg.name) && window.i18nTranslateText ? window.i18nTranslateText(rawSender) : rawSender;
             pushSysNotify(sender, String(lastMsg.txt || "").slice(0, 140));
           }
         }
@@ -875,8 +983,8 @@ let _blkBound = false, _blkRefs = [];
       _chatInit = true;
       _chatList = nextList;
       if (_chatOpen && !document.hidden){ markChatSeen(); renderChatRows(); } else updBadges();
-    }, () => {});
-    _chatOff = () => rChat.off("value", fChat);
+    }, resetChatBind);
+    _chatOff = resetChatBind;
   }
   function renderUserBtn(){
     const hdr = document.querySelector("h2"), uname = ls("USER_NAME");
@@ -903,7 +1011,38 @@ let _blkBound = false, _blkRefs = [];
     b.onclick = openProfileMenu; updBadges();
   }
   window._renderUserBtn = renderUserBtn;
+  let _pendingPushAct = "", _pendingPushUid = "";
+  function readPendingPush(){
+    try {
+      if (typeof location === "undefined" || typeof URLSearchParams === "undefined") return;
+      const sp = new URLSearchParams(location.search || "");
+      const pa = sp.get("push_action") || "";
+      if (pa === "OPEN_CHAT" || pa === "OPEN_DM") {
+        _pendingPushAct = pa;
+        _pendingPushUid = sp.get("push_uid") || "";
+      }
+    } catch(e){}
+  }
+  function consumePendingPush(){
+    if (!_pendingPushAct || !ls("USER_NAME") || !ls("ADM_UID") || window._fbSessionMissing) return;
+    const act = _pendingPushAct, uid = _pendingPushUid;
+    _pendingPushAct = ""; _pendingPushUid = "";
+    try {
+      if (typeof location !== "undefined" && typeof URLSearchParams !== "undefined" && typeof history !== "undefined" && history.replaceState) {
+        const sp = new URLSearchParams(location.search || "");
+        if (sp.has("push_action") || sp.has("push_uid")) {
+          sp.delete("push_action");
+          sp.delete("push_uid");
+          const qs = sp.toString();
+          history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + (location.hash || ""));
+        }
+      }
+    } catch(e){}
+    if (act === "OPEN_DM") openDmChat(uid === "dlv" || uid === "adm" ? uid : undefined);
+    else if (act === "OPEN_CHAT") openChat();
+  }
   function boot(){
+    readPendingPush();
     if (navigator.serviceWorker) {
       navigator.serviceWorker.addEventListener("message", e => {
         if (e.data && ls("USER_NAME")) {
@@ -935,7 +1074,7 @@ let _blkBound = false, _blkRefs = [];
         window._sessReauthShown = true;
         openAuth();
       }
-      if (ls("USER_NAME") && ls("ADM_UID")) { bindChat(); bindDm(); }
+      if (ls("USER_NAME") && ls("ADM_UID") && !window._fbSessionMissing) { bindChat(); bindDm(); consumePendingPush(); }
       bindBlockWatch();
     };
     if (window._fbAuthReady) {

@@ -1,5 +1,15 @@
 [
   {
+    "v": "20261210125940",
+    "items": [
+      {
+        "ru": "Восстановление сессии Firebase через окно входа без сброса текущего профиля",
+        "hy": "Firebase սեսիայի վերականգնում մուտքի պատուհանով՝ առանց ընթացիկ պրոֆիլը զրոյացնելու",
+        "en": "Restore Firebase session via login modal without resetting the current profile"
+      }
+    ]
+  },
+  {
     "v": "20261208021757",
     "items": [
       {

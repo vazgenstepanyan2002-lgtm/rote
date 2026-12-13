@@ -178,3 +178,70 @@ test('CSS: style.css и admin.css содержат токены, tabular-nums, �
     assert.ok(ad.includes(token), 'admin.css missing ' + token);
   }
 });
+
+test('ui.js: toast(msg, true) трактуется как err с вибрацией (B-26)', () => {
+  const { ctx, vibrated } = loadUi();
+  ctx.toast('Ошибка экспорта', true);
+  const t = ctx.document.getElementById('toast');
+  assert.equal(t.className, 'show err');
+  assert.equal(vibrated.length, 1);
+
+  ctx.toast('Инфо', false);
+  assert.equal(t.className, 'show ok');
+  assert.equal(vibrated.length, 1);
+});
+
+test('ui.js: showPermDenied вызывает vib и уважает NO_VIB=1 (B-34)', () => {
+  const android = loadUi({ ua: 'Linux Android' });
+  android.win.requestAnimationFrame = fn => fn();
+  android.win.showPermDenied();
+  assert.equal(android.vibrated.length, 1);
+
+  const muted = loadUi({ ua: 'Linux Android', storage: { NO_VIB: '1' } });
+  muted.win.requestAnimationFrame = fn => fn();
+  muted.win.showPermDenied();
+  assert.equal(muted.vibrated.length, 0);
+});
+
+test('ui.js: MutationObserver в DOCK-AUTO-HIDE игнорирует мутации style не-модалок (B-34)', () => {
+  const store = {};
+  const body = createEl('body');
+  let moCb = null;
+  let rafCalls = 0;
+  const noop = () => {};
+  const document = {
+    hidden: false,
+    documentElement: { dataset: {} },
+    body,
+    createElement: createEl,
+    getElementById: () => null,
+    addEventListener: noop,
+    removeEventListener: noop,
+    querySelector: () => null,
+    querySelectorAll: () => []
+  };
+  const win = {
+    console, Math, Date, URLSearchParams, document,
+    navigator: { userAgent: 'Linux Android', platform: 'Linux', maxTouchPoints: 0 },
+    localStorage: { getItem: k => store[k] || null, setItem: noop, removeItem: noop },
+    fetch: async () => ({ ok: false }),
+    setTimeout: () => 1,
+    clearTimeout: noop,
+    requestAnimationFrame: () => { rafCalls++; return 1; },
+    MutationObserver: function (cb) { moCb = cb; return { observe() {}, disconnect() {} }; },
+    addEventListener: noop,
+    open: noop
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8'), ctx, { filename: 'ui.js' });
+  assert.equal(typeof moCb, 'function');
+
+  // 60fps мутация стрелки навигатора — не должна запускать scheduleSyncDock
+  moCb([{ type: 'attributes', attributeName: 'style', target: { nodeType: 1, id: '', matches: () => false } }]);
+  assert.equal(rafCalls, 0);
+
+  // Мутация модалки (.mdl) — должна запланировать syncDock
+  moCb([{ type: 'attributes', attributeName: 'class', target: { nodeType: 1, id: 'ptMdl', matches: sel => sel.includes('.mdl') } }]);
+  assert.equal(rafCalls, 1);
+});

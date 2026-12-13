@@ -26,7 +26,11 @@
         if (rawAdr) {
           const arr = JSON.parse(rawAdr);
           if (Array.isArray(arr) && arr.length > 20) {
-            localStorage.setItem('ADR_CACHE', JSON.stringify(arr.slice(0, Math.floor(arr.length / 2))));
+            const trimmed = arr.slice(0, Math.floor(arr.length / 2));
+            localStorage.setItem('ADR_CACHE', JSON.stringify(trimmed));
+            if (typeof window !== 'undefined' && typeof window._syncAdrCache === 'function') {
+              try { window._syncAdrCache(trimmed); } catch (e2) {}
+            }
             freed = true;
           }
         }
@@ -64,7 +68,11 @@
     // Безопасная запись JSON
     setJSON(key, value) {
       try {
-        return this.set(key, JSON.stringify(value));
+        const raw = JSON.stringify(value);
+        if (raw === undefined) {
+          return this.remove(key);
+        }
+        return this.set(key, raw);
       } catch (e) {
         console.error('StorageService.setJSON error for key:', key, e);
         return false;

@@ -265,12 +265,14 @@
         let styleId = isHead ? (isShort ? 2 : 1) : (isTot ? (isShort ? 4 : 3) : (isShort ? 5 : 0));
         if (mergeFirstCol && c === 0 && !isHead && !isTot) styleId = 6;
         if (mergeFirstCol && c === 0 && isHead) styleId = 2;
-        if (rType === 'cat') styleId = (typeof val === 'number' && isFinite(val)) ? 11 : 10;
-        else if (rType === 'hi') styleId = (typeof val === 'number' && isFinite(val)) ? 13 : 12;
+        const isNum = typeof val === 'number' && isFinite(val);
+        const isFrac = isNum && !Number.isInteger(val);
+        if (rType === 'cat') styleId = isNum ? (isFrac ? 16 : 11) : 10;
+        else if (rType === 'hi') styleId = isNum ? (isFrac ? 17 : 13) : 12;
 
-        if (typeof val === 'number' && isFinite(val)) {
-          if (rType === '' && !isHead && !isTot && (!isShort || colCount <= 4)) styleId = 14;
-          if (isTot && (!isShort || colCount <= 4)) styleId = 15;
+        if (isNum) {
+          if (rType === '' && !isHead && !isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 18 : 14;
+          if (isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 19 : 15;
           cells.push(`<c r="${ref}" s="${styleId}"><v>${val}</v></c>`);
         } else {
           const str = String(val);
@@ -316,6 +318,7 @@
 
     const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.###"/></numFmts>'
       + '<fonts count="6">'
       + '<font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font>'
       + '<font><b/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font>'
@@ -340,7 +343,7 @@
       + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top style="thin"><color rgb="FF475569"/></top><bottom style="thin"><color rgb="FF475569"/></bottom><diagonal/></border>'
       + '</borders>'
       + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-      + '<cellXfs count="16">'
+      + '<cellXfs count="20">'
       + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
       + '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
       + '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
@@ -357,6 +360,10 @@
       + '<xf numFmtId="3" fontId="3" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
       + '<xf numFmtId="3" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
       + '<xf numFmtId="3" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+      + '<xf numFmtId="164" fontId="1" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+      + '<xf numFmtId="164" fontId="3" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+      + '<xf numFmtId="164" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+      + '<xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
       + '</cellXfs>'
       + '</styleSheet>';
 
@@ -482,7 +489,7 @@
   }
 
   // Печать таблицы на принтер (чистый белый лист А4, альбомная для широких таблиц)
-  function printTable({ title, headers = [], rows = [], totalRow = null, mergeFirstCol = false, rowTypes = [], mergeCols = null }) {
+  function printTable({ title, headers = [], rows = [], totalRow = null, mergeFirstCol = false, rowTypes = [], mergeCols = null, lang = null }) {
     const isWide = headers.length > 7;
     const isCatalog = rowTypes && rowTypes.length > 0;
     const mColSet = new Set(Array.isArray(mergeCols) && mergeCols.length ? mergeCols : (mergeFirstCol ? [0] : []));
@@ -533,7 +540,9 @@
       const cls = isCatalog ? (idx === 1 ? '' : (idx === 2 ? 'c' : 'r')) : (mColSet.has(idx) && idx > 0 ? 'r' : (isNumCol(idx) && !isWide ? 'r' : (idx > 1 ? 'c' : '')));
       return `<td class="${cls}">${esc(val)}</td>`;
     }).join('')}</tr></tfoot>` : '';
-    const pLang = (() => { try { const l = localStorage.getItem('EXCEL_LANG'); return (l === 'ru' || l === 'hy' || l === 'en') ? l : ((window.getLang && window.getLang()) || 'ru'); } catch (e) { return 'ru'; } })();
+    const pLang = (lang === 'ru' || lang === 'hy' || lang === 'en')
+      ? lang
+      : (() => { try { const l = localStorage.getItem('EXCEL_LANG'); return (l === 'ru' || l === 'hy' || l === 'en') ? l : 'hy'; } catch (e) { return 'hy'; } })();
     const dt = new Date().toLocaleDateString(pLang === 'hy' ? 'hy-AM' : (pLang === 'en' ? 'en-US' : 'ru-RU'));
     const printLbl = pLang === 'hy' ? 'Տպման ամսաթիվը՝' : (pLang === 'en' ? 'Print date:' : 'Дата печати:');
 
@@ -569,7 +578,7 @@
     fr.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
     document.body.appendChild(fr);
     const doc = fr.contentDocument || (fr.contentWindow && fr.contentWindow.document);
-    if (!doc) { fr.remove(); if (window.toast) window.toast('Не удалось открыть печать', true); return; }
+    if (!doc) { fr.remove(); if (window.toast) window.toast('Не удалось открыть печать', window.Adm ? true : 'err'); return; }
     doc.open();
     doc.write(html);
     doc.close();
@@ -580,7 +589,7 @@
         fr.contentWindow.focus();
         fr.contentWindow.print();
       } catch (e) {
-        if (window.toast) window.toast('Не удалось открыть печать', true);
+        if (window.toast) window.toast('Не удалось открыть печать', window.Adm ? true : 'err');
       }
       setTimeout(cleanup, 120000);
     }, 150);
@@ -700,7 +709,11 @@
     if (mCrew) {
       const pref = lang === 'hy' ? 'Անձնակազմ ' : (lang === 'en' ? 'Crew ' : 'Экипаж ');
       const names = mCrew[2] ? (' (' + translitPersonName(mCrew[2], lang) + ')') : '';
-      const rest = mCrew[3] ? ((lang !== 'ru' && window.i18nTranslateText) ? window.i18nTranslateText(mCrew[3], lang) : mCrew[3]) : '';
+      const tail = mCrew[3] || '';
+      const mSep = tail.match(/^(\s*·\s*)(.+)$/);
+      const rest = mSep
+        ? mSep[1] + ((lang !== 'ru' && window.i18nTranslateText) ? window.i18nTranslateText(mSep[2], lang) : mSep[2])
+        : (tail ? ((lang !== 'ru' && window.i18nTranslateText) ? window.i18nTranslateText(tail, lang) : tail) : '');
       return pref + mCrew[1] + names + rest;
     }
     if (lang === 'ru') return s;
@@ -901,7 +914,7 @@
       // Печать (на ПК)
       const printBtn = document.getElementById('tvPrint');
       if (printBtn) {
-        printBtn.onclick = () => printTable({ title: loc.lTitle, headers: loc.lHeaders, rows: loc.lRows, totalRow: loc.lTotal, mergeFirstCol, rowTypes, mergeCols });
+        printBtn.onclick = () => printTable({ title: loc.lTitle, headers: loc.lHeaders, rows: loc.lRows, totalRow: loc.lTotal, mergeFirstCol, rowTypes, mergeCols, lang: excelLang });
       }
 
       // Поделиться (на мобильном)
@@ -999,7 +1012,7 @@
         `;
       }).join('');
     },
-    _test: { makeZip, createXlsxBlob, trExcelVal, translitPersonName }
+    _test: { makeZip, createXlsxBlob, trExcelVal, translitPersonName, printTable }
   };
 
   window.TableViewer = TableViewer;

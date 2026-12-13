@@ -45,13 +45,20 @@
     const u = firebase.auth().currentUser;
     if (!u) throw new Error('no-auth');
     const tok = await u.getIdToken();
-    const res = await fetch(WORKER_AUTH_URL + path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-      body: JSON.stringify(payload || {})
-    });
-    const data = await res.json().catch(() => ({}));
-    return { ok: res.ok, status: res.status, data };
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tm = ac ? setTimeout(() => ac.abort(), 12000) : null;
+    try {
+      const res = await fetch(WORKER_AUTH_URL + path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+        body: JSON.stringify(payload || {}),
+        signal: ac ? ac.signal : undefined
+      });
+      const data = await res.json().catch(() => ({}));
+      return { ok: res.ok, status: res.status, data };
+    } finally {
+      if (tm) clearTimeout(tm);
+    }
   }
   window._callWorkerAuth = callWorkerAuth;
 
@@ -161,10 +168,11 @@
       b.innerHTML = '<i class="' + dotClass + '"></i><b id="onCnt">' + n + '</b>';
     }
     b.dataset.n = n;
+    b.title = !navigator.onLine ? 'Офлайн (нет интернета)' : (window._firebaseConnected === true ? 'Сейчас в приложении: ' + n : 'Подключение к серверу...');
   }
 
   let db = null, ref = null, hbTimer = null, renderTimer = null;
-  let bgOffTimer = null, bgGoOffTimer = null, reconnTimer = null, isBgOffline = false;
+  let bgOffTimer = null, bgGoOffTimer = null, reconnTimer = null, reconnResumeTimer = null, isBgOffline = false, isSoftOffline = false;
   let serverOffset = 0, armedUid = '', lastSessFix = 0;
   const TTL = 60 * 1000, HB = 20 * 1000, BG_OFFLINE_MS = 45 * 1000;
   let last = {};
@@ -204,9 +212,13 @@
     reconnTimer = setTimeout(() => {
       reconnTimer = null;
       if (!db || document.hidden || isBgOffline || !navigator.onLine || window._firebaseConnected === true) return;
+      clearTimeout(reconnResumeTimer);
+      isSoftOffline = true;
       try { db.goOffline(); } catch(e){}
-      setTimeout(() => {
+      reconnResumeTimer = setTimeout(() => {
+        reconnResumeTimer = null;
         if (!db || document.hidden || isBgOffline) return;
+        isSoftOffline = false;
         try { db.goOnline(); } catch(e){}
       }, 250);
     }, 3500);
@@ -267,8 +279,10 @@
       if (document.hidden) return;
       clearTimeout(bgOffTimer); bgOffTimer = null;
       clearTimeout(bgGoOffTimer); bgGoOffTimer = null;
-      if (isBgOffline && db) {
+      clearTimeout(reconnResumeTimer); reconnResumeTimer = null;
+      if ((isBgOffline || isSoftOffline) && db) {
         isBgOffline = false;
+        isSoftOffline = false;
         try { db.goOnline(); } catch(e){}
       }
       if (navigator.onLine && window._firebaseConnected !== true) {
@@ -281,13 +295,19 @@
 
     window.addEventListener('online', () => {
       syncConnStatus(window._firebaseConnected === true);
-      if (isBgOffline && !document.hidden && db) {
+      clearTimeout(reconnResumeTimer); reconnResumeTimer = null;
+      if ((isBgOffline || isSoftOffline) && !document.hidden && db) {
         isBgOffline = false;
+        isSoftOffline = false;
         try { db.goOnline(); } catch(e){}
       }
       if (!document.hidden && db && window._firebaseConnected !== true) {
+        isSoftOffline = true;
         try { db.goOffline(); } catch(e){}
-        setTimeout(() => { if (!document.hidden && !isBgOffline) { try { db.goOnline(); } catch(e){} } }, 180);
+        reconnResumeTimer = setTimeout(() => {
+          reconnResumeTimer = null;
+          if (!document.hidden && !isBgOffline) { isSoftOffline = false; try { db.goOnline(); } catch(e){} }
+        }, 180);
       }
       beat();
       render();
@@ -305,6 +325,7 @@
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {
         clearTimeout(reconnTimer); reconnTimer = null;
+        clearTimeout(reconnResumeTimer); reconnResumeTimer = null;
         try { if (window._flushBonusPending) window._flushBonusPending(); } catch(e){}
         clearTimeout(bgOffTimer);
         clearTimeout(bgGoOffTimer);
@@ -313,6 +334,7 @@
           const finishOff = () => {
             clearTimeout(bgGoOffTimer); bgGoOffTimer = null;
             if (!document.hidden || !db || isBgOffline) return;
+            isSoftOffline = false;
             isBgOffline = true;
             try { db.goOffline(); } catch(e){}
           };
@@ -447,7 +469,7 @@
     const ref = dbRef.ref("users/" + curUid);
     if (curUid !== lastUid){ lastUid = curUid; lastSig = ""; }
     const p = payload();
-    const sig = [p.devId, p.uname, p.ukey, p.cur, p.hist, p.specPts, p.v, p.lang, p.addr].join('|');
+    const sig = [p.devId, p.uname, p.ukey, p.cur, p.bonRaw, p.hist, p.specPts, p.v, p.lang, p.addr].join('|');
     if (sig === lastSig){ ref.child('t').set(p.t).catch(() => {}); return; }
     lastSig = sig;
     ref.update(p).catch(() => { lastSig = ''; });
@@ -482,17 +504,23 @@
     dbRef = db;
 
     let _watchedCarUid = "", _carRefW = null, _carFnW = null;
+    const unwatchCar = () => {
+      if (_carRefW && _carFnW) { try { _carRefW.off("value", _carFnW); } catch(e){} }
+      _carRefW = null; _carFnW = null; _watchedCarUid = "";
+    };
     const watchCar = () => {
       const uid = ls("ADM_UID") || "";
-      if (!uid || uid === _watchedCarUid) return;
-      if (_carRefW && _carFnW) { try { _carRefW.off("value", _carFnW); } catch(e){} }
+      if (!uid) { unwatchCar(); return; }
+      if (uid === _watchedCarUid) return;
+      unwatchCar();
       _watchedCarUid = uid;
       _carRefW = db.ref("users/" + uid + "/car");
       _carFnW = _carRefW.on("value", snap => {
+        if (ls("ADM_UID") !== uid) return;
         const c = String(snap.val() || "").trim().toUpperCase();
         lsSet("USER_CAR", c);
         if (window._setDriverCar) window._setDriverCar(c);
-      }, () => {});
+      }, () => { unwatchCar(); });
     };
 
     const normKey = s => String(s || "").trim().toLowerCase().replace(/[.#$\[\]\/]+/g, "_").replace(/\s+/g, " ");
@@ -504,6 +532,7 @@
       lsSet("USER_KEY", nk);
       lastSig = "";
       if (window._renderUserBtn) window._renderUserBtn();
+      if (window._bindBlockWatch) window._bindBlockWatch(true);
       const pm = document.getElementById("profMdl");
       if (pm) {
         const sn = pm.querySelector(".sh-name");
@@ -513,25 +542,33 @@
       }
     };
     let _watchedNameUid = "", _nameRefW = null, _nameFnW = null;
+    const unwatchName = () => {
+      if (_nameRefW && _nameFnW) { try { _nameRefW.off("value", _nameFnW); } catch(e){} }
+      _nameRefW = null; _nameFnW = null; _watchedNameUid = "";
+    };
     const watchName = () => {
       const uid = ls("ADM_UID") || "";
-      if (!uid || uid === _watchedNameUid) return;
-      if (_nameRefW && _nameFnW) { try { _nameRefW.off("value", _nameFnW); } catch(e){} }
+      if (!uid || window._fbSessionMissing) { unwatchName(); return; }
+      if (uid === _watchedNameUid) return;
+      unwatchName();
       _watchedNameUid = uid;
       _nameRefW = db.ref("users/" + uid + "/uname");
       _nameFnW = _nameRefW.on("value", snap => {
+        if (ls("ADM_UID") !== uid) return;
         applySrvName(snap.val());
-      }, () => {});
+      }, () => { unwatchName(); });
     };
 
     let _pushedUid = "";
     const syncPushCtx = () => {
       const uCur = ls("ADM_UID") || "";
-      if (window.EuroPush && uCur && uCur !== _pushedUid) {
+      if (!uCur) { _pushedUid = ""; return; }
+      if (window.EuroPush && uCur !== _pushedUid) {
         _pushedUid = uCur;
         window.EuroPush.init({ role: 'driver', uid: uCur, db: db, auth: firebase.auth() });
       }
     };
+    window._syncOnlineWatchers = () => { watchCar(); watchName(); syncPushCtx(); };
     watchCar();
     watchName();
     syncPushCtx();
@@ -542,9 +579,9 @@
 
     window._admPushNow = push;
     const initUid = ls("ADM_UID") || "";
-    if (initUid) {
+    if (initUid && !window._fbSessionMissing) {
       db.ref("users/" + initUid + "/uname").once("value").then(snap => {
-        applySrvName(snap.val());
+        if (ls("ADM_UID") === initUid) applySrvName(snap.val());
         push();
       }).catch(() => push());
     } else {
@@ -586,7 +623,7 @@
 // ADMIN-GEO: передача только текущего местоположения для карты админа
 (function(){
   const ls = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
-  let lastGeo = 0;
+  let lastGeo = 0, geoInFlight = false;
 
   async function canLocate(){
     if(window.GeoService)return window.GeoService.hasPermission();
@@ -601,38 +638,45 @@
   }
 
   async function sendGeo(){
-    if (document.hidden || !navigator.onLine || !ls("USER_NAME")) return;
+    if (geoInFlight || document.hidden || !navigator.onLine || !ls("USER_NAME")) return;
     const now = Date.now();
     if (now - lastGeo < 25000) return;
-    if (!(await canLocate())) return;
-    const aid = ls("ADM_UID");
-    if (!aid || !window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone) return;
+    geoInFlight = true;
+    try {
+      if (!(await canLocate())) { geoInFlight = false; return; }
+      const aid = ls("ADM_UID");
+      if (!aid || !window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone || window._fbSessionMissing) { geoInFlight = false; return; }
 
-    if (window.GeoService) {
-      window.GeoService.getPosition({ timeout: 10000, maximumAge: 15000 }).then(g => {
+      if (window.GeoService) {
+        window.GeoService.getPosition({ timeout: 10000, maximumAge: 15000 }).then(g => {
+          if (ls("ADM_UID") !== aid) return;
+          lastGeo = Date.now();
+          return firebase.database().ref("users/" + aid).update({
+            lat: +g.lat.toFixed(6),
+            lon: +g.lon.toFixed(6),
+            spd: g.speed,
+            gt: lastGeo
+          }).catch(() => {});
+        }).catch(() => {}).finally(() => { geoInFlight = false; });
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(pos => {
+        if (ls("ADM_UID") !== aid) { geoInFlight = false; return; }
         lastGeo = Date.now();
+        const lat = +pos.coords.latitude.toFixed(6);
+        const lon = +pos.coords.longitude.toFixed(6);
+        const spd = pos.coords.speed != null && isFinite(pos.coords.speed) ? Math.round(pos.coords.speed * 3.6) : null;
         firebase.database().ref("users/" + aid).update({
-          lat: +g.lat.toFixed(6),
-          lon: +g.lon.toFixed(6),
-          spd: g.speed,
+          lat: lat,
+          lon: lon,
+          spd: spd,
           gt: lastGeo
-        }).catch(() => {});
-      }).catch(() => {});
-      return;
+        }).catch(() => {}).finally(() => { geoInFlight = false; });
+      }, () => { geoInFlight = false; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+    } catch(e) {
+      geoInFlight = false;
     }
-
-    navigator.geolocation.getCurrentPosition(pos => {
-      lastGeo = Date.now();
-      const lat = +pos.coords.latitude.toFixed(6);
-      const lon = +pos.coords.longitude.toFixed(6);
-      const spd = pos.coords.speed != null && isFinite(pos.coords.speed) ? Math.round(pos.coords.speed * 3.6) : null;
-      firebase.database().ref("users/" + aid).update({
-        lat: lat,
-        lon: lon,
-        spd: spd,
-        gt: lastGeo
-      }).catch(() => {});
-    }, () => {}, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
   }
 
   setInterval(sendGeo, 30000);

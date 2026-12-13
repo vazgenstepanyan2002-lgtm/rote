@@ -37,10 +37,12 @@ const ASSETS = [
   'admin-main.js',
   'manifest.json',
   'auto-translations.json',
+  'changelog.json',
   'bg.webp',
   'icon-192.png',
   'icon-512.png'
 ];
+const OPTIONAL_ASSETS = new Set(['bg.webp', 'icon-192.png', 'icon-512.png', 'cameras.json', 'changelog.json', 'auto-translations.json']);
 
 function fetchTimed(req, ms, opts) {
   if (typeof AbortController === 'undefined') return fetch(req, opts);
@@ -55,13 +57,20 @@ self.addEventListener('install', e => {
     caches.open(CACHE_NAME).then(async cache => {
       for (let i = 0; i < ASSETS.length; i += 6) {
         const chunk = ASSETS.slice(i, i + 6);
-        await Promise.all(chunk.map(u =>
-          fetchTimed(new Request(u, { cache: 'no-cache' }), 8000)
-            .then(res => (res && res.status === 200) ? cache.put(u, res) : null)
-            .catch(() => {})
-        ));
+        await Promise.all(chunk.map(u => {
+          const opt = OPTIONAL_ASSETS.has(u);
+          return fetchTimed(new Request(u, { cache: 'no-cache' }), 8000)
+            .then(res => {
+              if (res && res.status === 200) return cache.put(u, res);
+              if (!opt) throw new Error('Failed to cache ' + u + ' (' + (res ? res.status : 'no response') + ')');
+              return null;
+            })
+            .catch(err => {
+              if (!opt) throw err;
+            });
+        }));
       }
-    }).then(() => self.skipWaiting())
+    })
   );
 });
 
@@ -171,25 +180,37 @@ self.addEventListener('fetch', e => {
             return res;
           });
         })
-      ).catch(() => caches.match(req, { ignoreSearch: true }))
+      ).catch(() => caches.match(req, { ignoreSearch: true }).then(c => c || new Response('', { status: 503 })))
     );
     return;
   }
 
   const isHtml = req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html');
+  const isChangelog = url.pathname.endsWith('changelog.json');
   const isFastNet = isHtml || url.pathname.endsWith('cameras.json');
+  const cacheKey = (isChangelog || (isHtml && url.search)) ? new Request(url.origin + url.pathname) : req;
   const fetchWithTimeout = () => {
     if (!isFastNet) return fetchTimed(req, 8000);
     return fetchTimed(req.url, 4500, { cache: 'no-cache' });
   };
   e.respondWith(
     fetchWithTimeout().then(res => {
-      if (res && res.status === 200) {
+      if (res && res.status === 200 && !res.redirected) {
         const copy = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put(req, copy)).catch(() => {});
+        caches.open(CACHE_NAME).then(c => c.put(cacheKey, copy)).catch(() => {});
+      }
+      if (res && res.redirected && req.mode === 'navigate') {
+        return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
       }
       return res;
-    }).catch(() => caches.match(req, { ignoreSearch: true }))
+    }).catch(() => caches.match(cacheKey, { ignoreSearch: true }).then(cached => {
+      if (cached) return cached;
+      if (isHtml) {
+        const fallback = /admin\.html/i.test(url.pathname) ? 'admin.html' : 'index.html';
+        return caches.match(fallback, { ignoreSearch: true }).then(fb => fb || new Response('', { status: 503 }));
+      }
+      return new Response('', { status: 503 });
+    }))
   );
 });
 
@@ -241,16 +262,25 @@ self.addEventListener('notificationclick', e => {
   const d = e.notification.data || {};
   const targetUrl = d.url || './';
   const wantAdmin = /admin\.html/i.test(targetUrl);
+  const act = d.action || 'OPEN_CHAT';
+  const uid = d.uid || '';
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-      const preferred = list.find(c => 'focus' in c && wantAdmin === /admin\.html/i.test(c.url || ''));
-      const client = preferred || list.find(c => 'focus' in c);
+      const client = list.find(c => 'focus' in c && wantAdmin === /admin\.html/i.test(c.url || ''));
       if (client) {
-        client.postMessage({ type: d.action || 'OPEN_CHAT', uid: d.uid || '' });
+        client.postMessage({ type: act, uid: uid });
         return client.focus();
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow(targetUrl);
+        let openHref = targetUrl;
+        try {
+          const base = self.location.href || (self.location.origin + '/');
+          const u = new URL(targetUrl, base);
+          if (act) u.searchParams.set('push_action', act);
+          if (uid) u.searchParams.set('push_uid', uid);
+          openHref = u.href;
+        } catch (_) {}
+        return self.clients.openWindow(openHref);
       }
     })
   );

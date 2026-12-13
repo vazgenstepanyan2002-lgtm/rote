@@ -4,7 +4,7 @@
  const Adm = window.Adm = window.Adm || {};
  const {
   S, g, esc, CUR, trAdm, ago, verFmt, auth, db,
-  getCarsList, getCrewOffLbl, isSubAdm, devs, accByUid, dispName, parseDev, isLive,
+  getCarsList, getCrewOff, getCrewOffLbl, isSubAdm, devs, accByUid, dispName, parseDev, isLive,
   dmUnread, toast, ask
  } = Adm;
 
@@ -24,6 +24,14 @@
 
  let _busy = false;
  let _lastDocsSyncAt = 0;
+ let _aiReqTok = 0;
+
+ function resetAiState(){
+  _aiReqTok++;
+  _busy = false;
+  _lastDocsSyncAt = 0;
+  S.AI_HISTORY = null;
+ }
 
  function loadAiHistory(){
   if (Array.isArray(S.AI_HISTORY)) return S.AI_HISTORY;
@@ -100,8 +108,9 @@
 
  function buildAdminSnapshot(){
   const now = Date.now();
+  const dNow = new Date(now);
   const todayStr = mkDay(now);
-  const yesterdayStr = mkDay(now - 86400000);
+  const yesterdayStr = mkDay(new Date(dNow.getFullYear(), dNow.getMonth(), dNow.getDate() - 1).getTime());
   const curMonth = mkMonth(now);
   const list = devs();
 
@@ -128,12 +137,15 @@
    const parsed = typeof Adm.parseCar === 'function' ? Adm.parseCar(cd) : null;
    const docsObj = (raw.docs && typeof raw.docs === 'object') ? raw.docs : {};
    const docsArr = Object.keys(docsObj).map(k => docsObj[k]).filter(x => x && typeof x === 'object');
+   const orderDocs = docsArr.filter(x => x.type !== 'manual');
+   const manualEdits = docsArr.filter(x => x.type === 'manual');
    let todayDocs = 0, todaySum = 0, yesterdayDocs = 0, yesterdaySum = 0, monthDocs = 0, monthSum = 0;
    const byDayMap = {};
    const cutoffMs = now - 14 * 86400000;
-   docsArr.forEach(doc => {
+   orderDocs.forEach(doc => {
     const t = +doc.t || 0;
     const sm = +doc.sum || +doc.bonus || 0;
+    const zn = doc.z === 2 ? 'Район' : (doc.z === 1 ? 'Город' : (doc.p && typeof doc.p === 'object' && Object.keys(doc.p).some(k => k.endsWith('_2')) ? 'Район' : ''));
     if (t) {
      const dk = mkDay(t);
      if (dk === todayStr) { todayDocs++; todaySum += sm; }
@@ -149,9 +161,11 @@
       t,
       day: dk,
       time: new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
-      addr: doc.adr || doc.addr || doc.client || '',
+      doc: doc.doc || '—',
+      by: doc.by || 'Водитель',
+      qty: +doc.qty || 0,
       sum: sm,
-      zone: doc.zone || doc.z || ''
+      zone: zn
      });
     }
    });
@@ -174,7 +188,8 @@
     drivers: drivers.filter(x => x.car === cd).map(x => x.name),
     qtyTotal,
     bonusSum,
-    totalDocs: docsArr.length,
+    totalDocs: orderDocs.length,
+    manualEditsCount: manualEdits.length,
     todayDocs,
     todaySum,
     yesterdayDocs,
@@ -189,26 +204,68 @@
   const recentDocsAll = allDocsPool
    .sort((a, b) => b.t - a.t)
    .slice(0, 15)
-   .map(({ crew, day, time, addr, sum, zone }) => ({ crew, day, time, addr, sum, zone }));
+   .map(({ crew, day, time, doc, by, qty, sum, zone }) => ({ crew, day, time, doc, by, qty, sum, zone }));
 
-  let ocrPendingCount = 0;
-  Object.keys(S.USERS || {}).forEach(uid => {
-   const op = S.USERS[uid] && S.USERS[uid].ocrPending;
-   if (op && typeof op === 'object') ocrPendingCount += Object.keys(op).length;
-  });
+  const ocrPendingCount = typeof Adm.getOcrPending === 'function'
+   ? Adm.getOcrPending().length
+   : Object.keys(S.USERS || {}).reduce((acc, uid) => {
+      const op = S.USERS[uid] && S.USERS[uid].ocrPending;
+      return acc + (op && typeof op === 'object' ? Object.keys(op).length : 0);
+     }, 0);
 
   const attMonth = S.ATT_YM || curMonth;
+  const attParts = String(attMonth).split('-');
+  const attYr = +attParts[0] || dNow.getFullYear();
+  const attMo = (+attParts[1] || 1) - 1;
   const mData = (S.ATT && S.ATT.months && S.ATT.months[attMonth]) || {};
   const workers = (S.ATT && S.ATT.workers) || {};
-  const attSummary = Object.keys(mData).map(pid => {
+  const knownCars = new Set(Array.isArray(S.CARS_LIST) ? S.CARS_LIST : []);
+  const seenPids = new Set();
+  const attMembers = [];
+  list.forEach(d => {
+   const car = String((d.u && d.u.car) || '').toUpperCase();
+   const acc = accByUid(d.id);
+   const blk = !!((acc && acc.blocked) || (d.u && d.u.blocked));
+   if (blk || car === 'ADMIN') return;
+   const pid = 'u_' + d.id;
+   seenPids.add(pid);
+   attMembers.push({ pid, name: dispName(d), car: knownCars.has(car) ? car : '' });
+  });
+  Object.keys(workers).forEach(wid => {
+   const w = workers[wid];
+   const wName = String((w && w.name) || '').trim();
+   if (!wName) return;
+   const car = String((w && w.car) || '').toUpperCase();
+   seenPids.add(wid);
+   attMembers.push({ pid: wid, name: wName, car: knownCars.has(car) ? car : '' });
+  });
+  Object.keys(mData).forEach(pid => {
+   if (seenPids.has(pid)) return;
    const daysObj = mData[pid];
-   if (!daysObj || typeof daysObj !== 'object') return null;
-   const days = Object.keys(daysObj).filter(d => !!daysObj[d]);
-   if (!days.length) return null;
+   if (!daysObj || typeof daysObj !== 'object' || !Object.keys(daysObj).some(d => !!daysObj[d])) return;
+   const rawUid = pid.startsWith('u_') ? pid.slice(2) : pid;
    const w = workers[pid];
-   const drvName = (w && w.name) || (S.USERS && S.USERS[pid] ? dispName(parseDev(pid, S.USERS[pid])) : pid);
-   return { name: drvName, workDays: days.length };
-  }).filter(Boolean);
+   const uObj = S.USERS && S.USERS[rawUid];
+   const drvName = (w && w.name) || (uObj ? dispName(parseDev(rawUid, uObj)) : rawUid);
+   const rawCar = String((w && w.car) || (uObj && uObj.car) || '').toUpperCase();
+   attMembers.push({ pid, name: drvName, car: knownCars.has(rawCar) ? rawCar : '' });
+  });
+  const attSummary = attMembers.map(m => {
+   const daysObj = mData[m.pid];
+   const offWd = (m.car && typeof getCrewOff === 'function') ? getCrewOff(m.car) : -1;
+   let absences = 0, extraWorkDays = 0;
+   if (daysObj && typeof daysObj === 'object') {
+    Object.keys(daysObj).forEach(dk => {
+     if (!daysObj[dk]) return;
+     const dayNum = +dk;
+     if (!dayNum) return;
+     const isOff = offWd >= 0 && new Date(attYr, attMo, dayNum).getDay() === offWd;
+     if (isOff) extraWorkDays++;
+     else absences++;
+    });
+   }
+   return { name: m.name, car: m.car || null, absences, extraWorkDays };
+  });
 
   const sublog = (S.SUB_LOG || []).slice(0, 8).map(x => ({
    time: x.t ? ago(+x.t) : '',
@@ -273,7 +330,8 @@
       'СТРОГИЙ ЗАПРЕТ НА ГАЛЛЮЦИНАЦИИ: используй ИСКЛЮЧИТЕЛЬНО числа, имена, адреса и даты из JSON-среза ниже.',
       'Если каких-то данных нет (массив пустой, дата отсутствует или значение равно 0) — прямо напиши, что данных нет или значение 0. ЗАПРЕЩЕНО додумывать, угадывать, округлять или придумывать причины.',
       'Для общих итогов бери уже посчитанные числа из общего итога (не складывай суммы приблизительно в уме).',
-      'Никогда не пиши в ответе технические названия полей из JSON (например todaySum, yesterdaySum, bonusSum, qtyTotal, byDay, totalsSummary, unreadDm) — называй показатели простым человеческим языком.',
+      'Никогда не пиши в ответе технические названия полей из JSON (например todaySum, yesterdaySum, bonusSum, qtyTotal, byDay, totalsSummary, unreadDm, absences, extraWorkDays) — называй показатели простым человеческим языком.',
+      'В разделе табеля (attendance) absences — это количество пропусков в рабочие дни, extraWorkDays — выходы в свой выходной день; 0 пропусков означает, что сотрудник работал без пропусков.',
       'Валюта в проекте: ' + CUR + '. Используй списки и **жирный** шрифт для ключевых цифр и имён.',
       '',
       'АКТУАЛЬНЫЙ СРЕЗ ДАННЫХ EUROBAZA:',
@@ -353,7 +411,8 @@
  }
 
  function renderAiMessages(){
-  const box = g('admAiList');
+  const ov = g('admAiOv');
+  const box = ov ? ov.querySelector('#admAiList') : g('admAiList');
   if (!box) return;
   const list = loadAiHistory();
   if (!list.length && !_busy) {
@@ -390,65 +449,93 @@
   const q = String(text || '').trim();
   if (!q || _busy || isSubAdm()) return;
   loadAiHistory();
+  const myTok = ++_aiReqTok;
+  const sessTok = S._sessTok;
   const tm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
   const isProj = needsProjectContext(q, forceProject);
   S.AI_HISTORY.push({ role: 'user', text: q, time: tm, proj: isProj });
   _busy = true;
-  const snd = g('admAiSnd'), inp = g('admAiInp');
-  if (snd) snd.disabled = true;
-  if (inp) { inp.blur(); inp.disabled = true; }
+  const curOv = g('admAiOv');
+  const snd0 = curOv ? curOv.querySelector('#admAiSnd') : g('admAiSnd');
+  const inp0 = curOv ? curOv.querySelector('#admAiInp') : g('admAiInp');
+  if (snd0) snd0.disabled = true;
+  if (inp0) { inp0.blur(); inp0.disabled = true; }
   renderAiMessages();
 
   try {
    let snap = null;
    if (isProj) {
     await ensureAiProjectData(false);
+    if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
     snap = buildAdminSnapshot();
    }
-   const ans = await callGeminiAdmin(S.AI_HISTORY.filter(x => !x.err), snap);
+   const ans = await callGeminiAdmin((S.AI_HISTORY || []).filter(x => !x.err), snap);
+   if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
    const atm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+   if (!Array.isArray(S.AI_HISTORY)) S.AI_HISTORY = [];
    S.AI_HISTORY.push({ role: 'model', text: ans, time: atm, proj: isProj });
    saveAiHistory();
   } catch (e) {
+   if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
+   if (!Array.isArray(S.AI_HISTORY)) S.AI_HISTORY = [];
    S.AI_HISTORY.push({ role: 'model', err: true, text: (e && e.message) || 'Не удалось получить ответ ИИ' });
   } finally {
-   _busy = false;
-   if (snd) snd.disabled = false;
-   if (inp) inp.disabled = false;
-   renderAiMessages();
+   if (myTok === _aiReqTok) {
+    _busy = false;
+    const ovNow = g('admAiOv');
+    const snd = ovNow ? ovNow.querySelector('#admAiSnd') : g('admAiSnd');
+    const inp = ovNow ? ovNow.querySelector('#admAiInp') : g('admAiInp');
+    if (snd) snd.disabled = false;
+    if (inp) inp.disabled = false;
+    renderAiMessages();
+   }
   }
  }
 
  async function verifyAiAnswer(idx){
   if (_busy || isSubAdm()) return;
   loadAiHistory();
+  if (!Array.isArray(S.AI_HISTORY) || idx < 0 || idx >= S.AI_HISTORY.length) return;
   let userMsg = null;
   for (let i = idx - 1; i >= 0; i--) {
    if (S.AI_HISTORY[i] && S.AI_HISTORY[i].role === 'user') { userMsg = S.AI_HISTORY[i]; break; }
   }
   if (!userMsg) return;
+  const myTok = ++_aiReqTok;
+  const sessTok = S._sessTok;
   _busy = true;
-  const snd = g('admAiSnd'), inp = g('admAiInp');
-  if (snd) snd.disabled = true;
-  if (inp) { inp.blur(); inp.disabled = true; }
+  const curOv = g('admAiOv');
+  const snd0 = curOv ? curOv.querySelector('#admAiSnd') : g('admAiSnd');
+  const inp0 = curOv ? curOv.querySelector('#admAiInp') : g('admAiInp');
+  if (snd0) snd0.disabled = true;
+  if (inp0) { inp0.blur(); inp0.disabled = true; }
   renderAiMessages();
 
   try {
    await ensureAiProjectData(true);
+   if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
    const snap = buildAdminSnapshot();
-   const subHist = S.AI_HISTORY.slice(0, idx).filter(x => !x.err);
+   const subHist = (S.AI_HISTORY || []).slice(0, idx).filter(x => !x.err);
    const ans = await callGeminiAdmin(subHist, snap);
+   if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
+   if (!Array.isArray(S.AI_HISTORY) || idx < 0 || idx >= S.AI_HISTORY.length) return;
    const atm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
    S.AI_HISTORY[idx] = { role: 'model', text: ans, time: atm, proj: true, verified: true };
    saveAiHistory();
    toast(trAdm('Данные сверены с базой'));
   } catch (e) {
+   if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
    toast((e && e.message) || trAdm('Ошибка сверки'), true);
   } finally {
-   _busy = false;
-   if (snd) snd.disabled = false;
-   if (inp) inp.disabled = false;
-   renderAiMessages();
+   if (myTok === _aiReqTok) {
+    _busy = false;
+    const ovNow = g('admAiOv');
+    const snd = ovNow ? ovNow.querySelector('#admAiSnd') : g('admAiSnd');
+    const inp = ovNow ? ovNow.querySelector('#admAiInp') : g('admAiInp');
+    if (snd) snd.disabled = false;
+    if (inp) inp.disabled = false;
+    renderAiMessages();
+   }
   }
  }
 
@@ -456,8 +543,11 @@
   if (isSubAdm()) return;
   const old = g('admAiOv');
   if (old) {
-   if (typeof old._close === 'function') old._close();
-   else old.remove();
+   if (typeof old._closeNow === 'function') old._closeNow();
+   else {
+    if (typeof old._close === 'function') old._close();
+    old.remove();
+   }
   }
   const ov = document.createElement('div');
   ov.id = 'admAiOv';
@@ -489,15 +579,22 @@
    '</div>';
 
   document.body.appendChild(ov);
-  let closed = false;
+  let closed = false, closeT = null;
+  const closeNow = () => {
+   if (closeT) { clearTimeout(closeT); closeT = null; }
+   closed = true;
+   document.removeEventListener('keydown', onK);
+   ov.remove();
+  };
   const close = () => {
    if (closed) return;
    closed = true;
    ov.classList.remove('show');
    document.removeEventListener('keydown', onK);
-   setTimeout(() => ov.remove(), 180);
+   closeT = setTimeout(() => { closeT = null; ov.remove(); }, 180);
   };
   ov._close = close;
+  ov._closeNow = closeNow;
   const onK = e => {
    if (e.key === 'Escape' && (!g('cOv') || g('cOv').hidden)) {
     e.preventDefault();
@@ -505,19 +602,30 @@
    }
   };
 
-  g('admAiX').onclick = close;
+  const xBtn = ov.querySelector('#admAiX');
+  const clrBtn = ov.querySelector('#admAiClr');
+  const listEl = ov.querySelector('#admAiList');
+  const chipsEl = ov.querySelector('.ai-chips');
+  const inp = ov.querySelector('#admAiInp');
+  const snd = ov.querySelector('#admAiSnd');
+
+  if (xBtn) xBtn.onclick = close;
   ov.onclick = e => { if (e.target === ov) close(); };
-  g('admAiClr').onclick = async () => {
+  if (clrBtn) clrBtn.onclick = async () => {
    const hist = loadAiHistory();
-   if (!hist.length) return;
+   if (!hist.length && !_busy) return;
    if (await ask(trAdm('Очистить историю диалога с ИИ?'), { title: trAdm('Очистка чата'), okText: trAdm('Очистить'), danger: true })) {
+    _aiReqTok++;
+    _busy = false;
     S.AI_HISTORY = [];
     try { localStorage.removeItem(AI_LS_KEY); } catch (e) {}
+    if (snd) snd.disabled = false;
+    if (inp) inp.disabled = false;
     renderAiMessages();
    }
   };
 
-  g('admAiList').onclick = e => {
+  if (listEl) listEl.onclick = e => {
    const vf = e.target.closest('[data-aiverify]');
    if (vf) { verifyAiAnswer(+vf.dataset.aiverify); return; }
    const cp = e.target.closest('[data-aicp]');
@@ -528,25 +636,29 @@
    }
   };
 
-  ov.querySelector('.ai-chips').onclick = e => {
+  if (chipsEl) chipsEl.onclick = e => {
    const b = e.target.closest('[data-aiq]');
    if (!b) return;
    const q = QUICK_PROMPTS[+b.dataset.aiq];
    if (q) sendAiPrompt(q.prompt, true);
   };
 
-  const inp = g('admAiInp'), snd = g('admAiSnd');
   const send = () => {
-   const txt = inp.value.trim();
+   const txt = inp ? inp.value.trim() : '';
    if (!txt || _busy) return;
    inp.value = '';
    sendAiPrompt(txt, false);
   };
-  snd.onclick = send;
-  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+  if (snd) snd.onclick = send;
+  if (inp) {
+   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+   if (_busy) inp.disabled = true;
+  }
+  if (snd && _busy) snd.disabled = true;
 
   document.addEventListener('keydown', onK);
   requestAnimationFrame(() => {
+   if (closed) return;
    ov.classList.add('show');
    renderAiMessages();
   });
@@ -555,5 +667,5 @@
  const btn = g('admAiBtn');
  if (btn) btn.onclick = openAdmAi;
 
- Object.assign(Adm, { openAdmAi, buildAdminSnapshot });
+ Object.assign(Adm, { openAdmAi, buildAdminSnapshot, resetAiState });
 })();

@@ -43,7 +43,7 @@
               lat: pos.coords.latitude,
               lon: pos.coords.longitude,
               accuracy: pos.coords.accuracy,
-              speed: (pos.coords.speed != null && isFinite(pos.coords.speed)) ? Math.round(pos.coords.speed * 3.6) : null,
+              speed: (pos.coords.speed != null && isFinite(pos.coords.speed) && pos.coords.speed >= 0) ? Math.round(pos.coords.speed * 3.6) : null,
               heading: pos.coords.heading,
               timestamp: pos.timestamp || Date.now()
             });

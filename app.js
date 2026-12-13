@@ -4,7 +4,43 @@ let P=(()=>{try{return(window.StorageService?window.StorageService.getJSON('P',[
 function save(){if(window.StorageService)window.StorageService.setJSON('P',P);else try{localStorage.setItem('P',JSON.stringify(P))}catch(e){}draw()}
 function syncGoGrp(){const g=$('goGrp');if(g)g.classList.toggle('show',P.length>0||!!($('o')&&$('o').innerHTML.trim()))}
 function clearDone(){if(window.checkUserPerm&&!checkUserPerm('route_clear'))return;P=P.filter(p=>!p.done);save();window.toast&&toast('Выполненные адреса убраны')}
-function toggleP(i){if(!P[i])return;P[i].done=!P[i].done;const p=P[i];if(window.CUR){let ch=false;window.CUR.forEach(it=>{if(String(it.name||'').indexOf('🏁')===0)return;if(it.name===p.name||Math.hypot((it.lat-p.lat)*111000,(it.lon-p.lon)*85000)<35){it.done=!!p.done;ch=true}});if(ch){try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{};sv.curOrder=window.CUR;localStorage.setItem('R_SAVE',JSON.stringify(sv));renderOut(window.CUR,sv.startPt,sv.totT,sv.totD,sv.approx)}catch(e){}}}save()}
+function _syncDoneOne(list,src,doneVal){
+ if(!Array.isArray(list)||!src)return false;
+ const targetDone=!!doneVal;
+ const isBase=it=>!it||String(it.name||'').indexOf('🏁')===0;
+ const byName=list.filter(it=>!isBase(it)&&it.name===src.name);
+ if(byName.length){
+  const pick=byName.find(it=>!!it.done!==targetDone)||byName[0];
+  if(!!pick.done===targetDone)return false;
+  pick.done=targetDone;
+  return true;
+ }
+ let best=null,bestD=35;
+ list.forEach(it=>{
+  if(isBase(it))return;
+  if(typeof it.lat!=='number'||typeof it.lon!=='number'||typeof src.lat!=='number'||typeof src.lon!=='number')return;
+  const d=Math.hypot((it.lat-src.lat)*111000,(it.lon-src.lon)*85000);
+  if(d<35&&(!best||(!!it.done!==targetDone&&!!best.done===targetDone)||(!!it.done===!!best.done&&d<bestD))){
+   best=it;bestD=d;
+  }
+ });
+ if(!best||!!best.done===targetDone)return false;
+ best.done=targetDone;
+ return true;
+}
+function toggleP(i){
+ if(!P[i])return;
+ P[i].done=!P[i].done;
+ const p=P[i];
+ if(window.CUR&&_syncDoneOne(window.CUR,p,p.done)){
+  let sv={};
+  try{sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
+  sv.curOrder=window.CUR;
+  try{localStorage.setItem('R_SAVE',JSON.stringify(sv))}catch(e){}
+  renderOut(window.CUR,sv.startPt,sv.totT,sv.totD,sv.approx);
+ }
+ save();
+}
 function draw(){
  const actCnt=P.filter(p=>!p.done).length;if($('cnt'))$('cnt').textContent=actCnt;syncGoGrp();
  const hasRoute=!!($('o')&&$('o').innerHTML.trim());if(!hasRoute||!P.length)window._lCol=false;
@@ -115,22 +151,29 @@ function closeAddSpec(){
  $('ptAddMdl').classList.remove('open');
  $('ptMsg').textContent='';
 }
+let _addSpecBusy=false;
 async function addSpec(){
+ if(_addSpecBusy)return;
  const n=$('pn').value.trim(),c=$('pc').value.trim(),m=$('ptMsg');
  if(!n){m.textContent='Введите название точки';return}
  let lat,lon;
- if(c){
-  const nums=c.match(/-?\d+(?:[.,]\d+)?/g);
-  if(!nums||nums.length!==2){m.textContent='Нужно два числа: 40.1630, 44.3882';return}
-  lat=parseFloat(nums[0].replace(',','.'));lon=parseFloat(nums[1].replace(',','.'));
-  if(lat>43&&lon<43){const t=lat;lat=lon;lon=t}
-  if(!(lat>38.8&&lat<41.3&&lon>43.4&&lon<46.7)){m.textContent='Координаты вне Армении, проверьте';return}
- }else{
-  m.textContent='Определяю вашу геопозицию...';
-  try{const me=await pos();lat=me.lat;lon=me.lon}catch(e){m.textContent='Нет доступа к геолокации. Введите координаты вручную';return}
+ _addSpecBusy=true;
+ try{
+  if(c){
+   const nums=c.match(/-?\d+(?:[.,]\d+)?/g);
+   if(!nums||nums.length!==2){m.textContent='Нужно два числа: 40.1630, 44.3882';return}
+   lat=parseFloat(nums[0].replace(',','.'));lon=parseFloat(nums[1].replace(',','.'));
+   if(lat>43&&lon<43){const t=lat;lat=lon;lon=t}
+   if(!(lat>38.8&&lat<41.3&&lon>43.4&&lon<46.7)){m.textContent='Координаты вне Армении, проверьте';return}
+  }else{
+   m.textContent='Определяю вашу геопозицию...';
+   try{const me=await pos();lat=me.lat;lon=me.lon}catch(e){m.textContent='Нет доступа к геолокации. Введите координаты вручную';return}
+  }
+  SPEC_PTS.push({name:n,lat:+lat.toFixed(6),lon:+lon.toFixed(6)});saveSpec();
+  closeAddSpec();window.toast&&toast('Точка добавлена');openPts();
+ }finally{
+  _addSpecBusy=false;
  }
- SPEC_PTS.push({name:n,lat:+lat.toFixed(6),lon:+lon.toFixed(6)});saveSpec();
- closeAddSpec();window.toast&&toast('Точка добавлена');openPts();
 }
 async function fillPos(){
  const m=$('ptMsg');
@@ -290,9 +333,13 @@ function setShift(mode){
   window.toast&&toast(m==="day"?"☀️ Дневная смена: порядок в обход Покр Кентрона до 21:00":"🌙 Ночная смена: въезд в Покр Кентрон разрешён");
 }
 setShift(getShift());
+let _goInFlight=false;
 async function go(){
+ if(_goInFlight)return;
  if(window.checkUserPerm&&!checkUserPerm('route_go'))return;
-  if(!P.length)return;
+ if(!P.length)return;
+ _goInFlight=true;
+ try{
   const isDay=getShift()==="day",back=$("ret").checked;
   let activeP=P.filter(p=>!p.done),allowKentron=false;
   if(!activeP.length){window.toast&&toast("Все адреса уже выполнены","err");return}
@@ -372,27 +419,195 @@ async function go(){
   renderOut(curOrder,pts[0],totT,totD,approx);
   if(P.length){window._lCol=true;try{localStorage.setItem('L_COL','1')}catch(e){}draw()}setTimeout(()=>{const o=$("o");if(o)o.scrollIntoView({behavior:"smooth",block:"start"})},90);
   window.toast&&toast(approx?"Маршрут построен (время приблизительно)":"Маршрут построен",approx?"err":"ok");
+ }finally{
+  _goInFlight=false;
+ }
 }
-function toggleDone(k){const c=window.CUR;if(!c||!c[k])return;c[k].done=!c[k].done;const it=c[k];if(String(it.name||'').indexOf('🏁')!==0){let ch=false;P.forEach(p=>{if(p.name===it.name||Math.hypot((p.lat-it.lat)*111000,(p.lon-it.lon)*85000)<35){p.done=!!it.done;ch=true}});if(ch)save()}try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{};sv.curOrder=c;localStorage.setItem('R_SAVE',JSON.stringify(sv));renderOut(c,sv.startPt,sv.totT,sv.totD,sv.approx)}catch(e){}window.toast&&toast(c[k].done?'✅ Адрес отмечен как выполненный':'↩️ Адрес возвращён в маршрут')}
-function renderOut(curOrder,startPt,totT,totD,approx){syncGoGrp();window.CUR=curOrder;try{localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:totT,totD:totD,approx:!!approx}))}catch(e){}const km=totD?' • '+Math.round(totD/1000)+' км':'',liHtml=curOrder.map((it,k)=>`<li class="${it.done?'done':''}"><span class="done-btn" onclick="toggleDone(${k})" title="Выполнено">✓</span><span class="ord-txt" style="flex:1"><span data-no-i18n="1">${esc(it.name)}</span><span class="t-tag">(${esc(it.sub||'')})</span></span>${it.done?'':'<a class="pt-nav" href="yandexnavi://build_route_on_map?lat_to='+it.lat+'&lon_to='+it.lon+'" title="Навигатор" onclick="event.stopPropagation()">🧭</a>'}<span class="dh">☰</span></li>`).join('');$('o').innerHTML=`<h3>Порядок (потяните ☰):</h3><div class="stat">⏱ Весь путь: ~${fmtT(totT)}${km}${approx?' ⚠ приблизительно':''}</div><ol>${liHtml}</ol><a class="nav" href="${buildNav(curOrder)}" onclick="if(this.getAttribute('href')==='#'){event.preventDefault();window.toast&&toast('Все адреса в маршруте уже выполнены','err');}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Открыть в навигаторе</span></a>`;updEta();const ol=$('o').querySelector('ol');let dragEl=null;const moveDrag=(cx,cy)=>{const over=document.elementFromPoint(cx,cy),target=over&&over.closest('#o ol li');if(target&&target!==dragEl){const items=Array.from(ol.children),fromI=items.indexOf(dragEl),toI=items.indexOf(target);if(fromI<toI)target.after(dragEl);else target.before(dragEl);const moved=curOrder.splice(fromI,1)[0];if(moved)curOrder.splice(toI,0,moved)}};const endDrag=async()=>{if(!dragEl)return;dragEl.classList.remove('drag');dragEl=null;const navA=document.querySelector('#o a.nav');if(navA)navA.href=buildNav(curOrder);let prevSv=null;try{prevSv=JSON.parse(localStorage.getItem('R_SAVE')||'null')}catch(e){}let tT=(prevSv&&prevSv.totT!=null)?prevSv.totT:totT,tD=(prevSv&&prevSv.totD!=null)?prevSv.totD:totD,ap=!!approx;try{if(!startPt)throw 0;const active=curOrder.map((it,idx)=>({it,idx})).filter(x=>!x.it.done);if(!active.length){tT=0;tD=0;ap=false}else{const rPts=[startPt].concat(active.map(x=>x.it)),rc=rPts.map(p=>p.lon+','+p.lat).join(';'),getLegs=async u=>{const r=await fT(u+rc+'?overview=false');if(!r.ok)throw 0;const j=await r.json();if(!j.routes||!j.routes[0])throw 0;return j.routes[0].legs};let legs=null;try{legs=await getLegs('https://router.project-osrm.org/route/v1/driving/')}catch(e){legs=await getLegs('https://routing.openstreetmap.de/routed-car/route/v1/driving/')}if(legs){ap=false;tT=0;tD=0;const lis=ol.querySelectorAll('li');legs.forEach((leg,k)=>{const entry=active[k],item=entry&&entry.it,isBase=String((item&&item.name)||'').indexOf('🏁')===0,sT=(isBase?0:600)+leg.duration,sD=leg.distance;tT+=sT;tD+=sD;const sKm=sD?' • '+(sD<10000?(sD/1000).toFixed(1):Math.round(sD/1000))+' км':'',sub='+'+fmtT(sT)+sKm;if(item){item.sub=sub;item.st=sT;item.drv=leg.duration}const li=entry&&lis.item(entry.idx),tag=li&&li.querySelector('.t-tag');if(tag)tag.textContent='('+sub+')'})}}const st=document.querySelector('#o .stat');if(st)st.textContent='⏱ Весь путь: ~'+fmtT(tT)+(tD?' • '+Math.round(tD/1000)+' км':'')+(ap?' ⚠ приблизительно':'')}catch(e){ap=true}try{localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:tT,totD:tD,approx:ap}))}catch(e){}updEta()};ol.addEventListener('touchstart',ev=>{const h=ev.target.closest('.dh');if(!h)return;dragEl=h.closest('li');dragEl.classList.add('drag')},{passive:true});ol.addEventListener('touchmove',ev=>{if(!dragEl)return;ev.preventDefault();const t=ev.touches&&ev.touches[0];if(t)moveDrag(t.clientX,t.clientY)},{passive:false});ol.addEventListener('touchend',endDrag);ol.addEventListener('touchcancel',()=>{if(dragEl){dragEl.classList.remove('drag');dragEl=null}});ol.addEventListener('mousedown',ev=>{const h=ev.target.closest('.dh');if(!h)return;ev.preventDefault();dragEl=h.closest('li');dragEl.classList.add('drag');const onMm=e=>moveDrag(e.clientX,e.clientY),onMu=()=>{document.removeEventListener('mousemove',onMm);document.removeEventListener('mouseup',onMu);endDrag()};document.addEventListener('mousemove',onMm);document.addEventListener('mouseup',onMu)})}
+function toggleDone(k){
+ const c=window.CUR;
+ if(!c||!c[k])return;
+ c[k].done=!c[k].done;
+ const it=c[k];
+ if(String(it.name||'').indexOf('🏁')!==0&&_syncDoneOne(P,it,it.done))save();
+ let sv={};
+ try{sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
+ sv.curOrder=c;
+ try{localStorage.setItem('R_SAVE',JSON.stringify(sv))}catch(e){}
+ renderOut(c,sv.startPt,sv.totT,sv.totD,sv.approx);
+ window.toast&&toast(c[k].done?'✅ Адрес отмечен как выполненный':'↩️ Адрес возвращён в маршрут');
+}
+function renderOut(curOrder,startPt,totT,totD,approx){
+ syncGoGrp();
+ window.CUR=curOrder;
+ try{localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:totT,totD:totD,approx:!!approx}))}catch(e){}
+ const km=totD?' • '+Math.round(totD/1000)+' км':'';
+ const liHtml=curOrder.map(it=>`<li class="${it.done?'done':''}"><span class="done-btn" title="Выполнено">✓</span><span class="ord-txt" style="flex:1"><span data-no-i18n="1">${esc(it.name)}</span><span class="t-tag">(${esc(it.sub||'')})</span></span>${it.done?'':'<a class="pt-nav" href="yandexnavi://build_route_on_map?lat_to='+it.lat+'&lon_to='+it.lon+'" title="Навигатор">🧭</a>'}<span class="dh">☰</span></li>`).join('');
+ $('o').innerHTML=`<h3>Порядок (потяните ☰):</h3><div class="stat">⏱ Весь путь: ~${fmtT(totT)}${km}${approx?' ⚠ приблизительно':''}</div><ol>${liHtml}</ol><a class="nav" href="${buildNav(curOrder)}" onclick="if(this.getAttribute('href')==='#'){event.preventDefault();window.toast&&toast('Все адреса в маршруте уже выполнены','err');}"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg><span>Открыть в навигаторе</span></a>`;
+ updEta();
+ const ol=$('o').querySelector('ol');
+ if(!ol)return;
+ ol.addEventListener('click',ev=>{
+  const btn=ev.target&&ev.target.closest&&ev.target.closest('.done-btn');
+  if(!btn)return;
+  const li=btn.closest('li');
+  if(!li)return;
+  const idx=Array.from(ol.children).indexOf(li);
+  if(idx>=0)toggleDone(idx);
+ });
+ let dragEl=null,dragTok=0;
+ const moveDrag=(cx,cy)=>{
+  const over=document.elementFromPoint(cx,cy),target=over&&over.closest('#o ol li');
+  if(target&&target!==dragEl){
+   const items=Array.from(ol.children),fromI=items.indexOf(dragEl),toI=items.indexOf(target);
+   if(fromI<toI)target.after(dragEl);else target.before(dragEl);
+   const moved=curOrder.splice(fromI,1)[0];
+   if(moved)curOrder.splice(toI,0,moved);
+  }
+ };
+ const endDrag=async()=>{
+  if(!dragEl)return;
+  dragEl.classList.remove('drag');dragEl=null;
+  if(window.CUR!==curOrder)return;
+  const tok=++dragTok;
+  const navA=document.querySelector('#o a.nav');
+  if(navA)navA.href=buildNav(curOrder);
+  let prevSv=null;try{prevSv=JSON.parse(localStorage.getItem('R_SAVE')||'null')}catch(e){}
+  let tT=(prevSv&&prevSv.totT!=null)?prevSv.totT:totT,tD=(prevSv&&prevSv.totD!=null)?prevSv.totD:totD,ap=!!approx;
+  try{localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:tT,totD:tD,approx:ap}))}catch(e){}
+  try{
+   if(!startPt)throw 0;
+   const active=curOrder.map((it,idx)=>({it,idx})).filter(x=>!x.it.done);
+   if(!active.length){tT=0;tD=0;ap=false}
+   else{
+    const rPts=[startPt].concat(active.map(x=>x.it)),rc=rPts.map(p=>p.lon+','+p.lat).join(';');
+    const getLegs=async u=>{const r=await fT(u+rc+'?overview=false');if(!r.ok)throw 0;const j=await r.json();if(!j.routes||!j.routes[0])throw 0;return j.routes[0].legs};
+    let legs=null;
+    try{legs=await getLegs('https://router.project-osrm.org/route/v1/driving/')}
+    catch(e){legs=await getLegs('https://routing.openstreetmap.de/routed-car/route/v1/driving/')}
+    if(window.CUR!==curOrder||tok!==dragTok)return;
+    if(legs){
+     ap=false;tT=0;tD=0;
+     const lis=ol.querySelectorAll('li');
+     legs.forEach((leg,k)=>{
+      const entry=active[k],item=entry&&entry.it,isBase=String((item&&item.name)||'').indexOf('🏁')===0,sT=(isBase?0:600)+leg.duration,sD=leg.distance;
+      tT+=sT;tD+=sD;
+      const sKm=sD?' • '+(sD<10000?(sD/1000).toFixed(1):Math.round(sD/1000))+' км':'',sub='+'+fmtT(sT)+sKm;
+      if(item){item.sub=sub;item.st=sT;item.drv=leg.duration}
+      const li=entry&&lis.item(entry.idx),tag=li&&li.querySelector('.t-tag');
+      if(tag)tag.textContent='('+sub+')';
+     });
+    }
+   }
+   if(window.CUR!==curOrder||tok!==dragTok)return;
+   const st=document.querySelector('#o .stat');
+   if(st)st.textContent='⏱ Весь путь: ~'+fmtT(tT)+(tD?' • '+Math.round(tD/1000)+' км':'')+(ap?' ⚠ приблизительно':'');
+  }catch(e){
+   if(window.CUR!==curOrder||tok!==dragTok)return;
+   ap=true;
+  }
+  if(window.CUR!==curOrder||tok!==dragTok)return;
+  try{localStorage.setItem('R_SAVE',JSON.stringify({curOrder:curOrder,startPt:startPt,totT:tT,totD:tD,approx:ap}))}catch(e){}
+  updEta();
+ };
+ ol.addEventListener('touchstart',ev=>{const h=ev.target.closest('.dh');if(!h)return;dragEl=h.closest('li');dragEl.classList.add('drag')},{passive:true});
+ ol.addEventListener('touchmove',ev=>{if(!dragEl)return;ev.preventDefault();const t=ev.touches&&ev.touches[0];if(t)moveDrag(t.clientX,t.clientY)},{passive:false});
+ ol.addEventListener('touchend',endDrag);
+ ol.addEventListener('touchcancel',endDrag);
+ ol.addEventListener('mousedown',ev=>{const h=ev.target.closest('.dh');if(!h)return;ev.preventDefault();dragEl=h.closest('li');dragEl.classList.add('drag');const onMm=e=>moveDrag(e.clientX,e.clientY),onMu=()=>{document.removeEventListener('mousemove',onMm);document.removeEventListener('mouseup',onMu);endDrag()};document.addEventListener('mousemove',onMm);document.addEventListener('mouseup',onMu)});
+}
 try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'null');if(sv&&sv.curOrder&&sv.curOrder.length){window._lCol=localStorage.getItem('L_COL')==='1';renderOut(sv.curOrder,sv.startPt,sv.totT,sv.totD,sv.approx);draw()}}catch(e){}
 ;
 (function(){
  const K='APP_V',g=id=>document.getElementById(id);
- 
+ function isAppBusy(){
+  const m=g('mapM'),b=g('busy');
+  return !!(window._ocrScanning||(m&&m.classList.contains('nav'))||(b&&b.classList.contains('on'))||(g('a')&&g('a').value.trim())||(g('pn')&&g('pn').value.trim())||['ptMdl','ptAddMdl','cm','mapM','bnMdl','chatMdl','dmMdl','setMdl','authMdl','profMdl','lgM','tvMdl','ocrBonMdl','ocrCatMdl','ocrSrcMdl','kzMdl'].some(id=>g(id)&&g(id).classList.contains('open'))||g('ocrLiveCam'));
+ }
+
  // 1. Слушаем обновление Service Worker'а
  const hadController = ('serviceWorker' in navigator) && !!navigator.serviceWorker.controller;
  let _swReloaded = false;
+ let _pendingReload = false;
+ let _pendingSw = null;
+ let _pendingVer = null;
+ let _waitTm = null;
+
+ function doReload(){
+  if(_swReloaded)return;
+  _swReloaded=true;
+  _pendingReload=false;
+  _pendingSw=null;
+  if(_waitTm){clearInterval(_waitTm);_waitTm=null}
+  window.location.reload();
+ }
+ function flushPending(){
+  if(_swReloaded||isAppBusy())return;
+  if(_pendingSw){
+   const w=_pendingSw;
+   _pendingSw=null;
+   if(_pendingVer){try{localStorage.setItem(K,_pendingVer)}catch(e){}_pendingVer=null}
+   if(w.state==='installed'){
+    try{w.postMessage({type:'SKIP_WAITING'});return}catch(e){}
+   }
+   doReload();
+   return;
+  }
+  if(_pendingReload){
+   if(_pendingVer){try{localStorage.setItem(K,_pendingVer)}catch(e){}_pendingVer=null}
+   doReload();
+  }
+ }
+ function ensureWaitTimer(){
+  if(_waitTm||_swReloaded)return;
+  _waitTm=setInterval(()=>{
+   if(_swReloaded||(!_pendingReload&&!_pendingSw)){clearInterval(_waitTm);_waitTm=null;return}
+   flushPending();
+  },2000);
+ }
+ function scheduleReload(ver){
+  if(_swReloaded)return;
+  if(ver)_pendingVer=ver;
+  if(!isAppBusy()){
+   if(_pendingVer){try{localStorage.setItem(K,_pendingVer)}catch(e){}_pendingVer=null}
+   doReload();
+   return;
+  }
+  _pendingReload=true;
+  ensureWaitTimer();
+ }
+ function activateWaitingSw(w,ver){
+  if(!w)return false;
+  if(isAppBusy()){
+   _pendingSw=w;
+   if(ver)_pendingVer=ver;
+   ensureWaitTimer();
+   return true;
+  }
+  if(ver){try{localStorage.setItem(K,ver)}catch(e){}}
+  try{w.postMessage({type:'SKIP_WAITING'});return true}catch(e){return false}
+ }
+ function waitInstalled(sw){
+  return new Promise(resolve=>{
+   if(!sw||sw.state==='installed'||sw.state==='activated'||sw.state==='redundant'){resolve(sw?sw.state:'');return}
+   let done=false;
+   const finish=st=>{if(done)return;done=true;clearTimeout(t);if(typeof sw.removeEventListener==='function')sw.removeEventListener('statechange',onSt);resolve(st)};
+   const onSt=()=>{if(sw.state==='installed'||sw.state==='activated'||sw.state==='redundant')finish(sw.state)};
+   const t=setTimeout(()=>finish(sw.state||''),12000);
+   if(typeof sw.addEventListener==='function')sw.addEventListener('statechange',onSt);
+   else finish(sw.state||'');
+  });
+ }
+
  if ('serviceWorker' in navigator) {
    navigator.serviceWorker.addEventListener('controllerchange', () => {
      if (hadController && !_swReloaded) {
-       _swReloaded = true;
-       window.location.reload();
+       scheduleReload();
      }
    });
  }
 
  async function chk(){
+  if(_pendingReload||_pendingSw)flushPending();
   if(!navigator.onLine||document.hidden)return;
   let tm=null;
   try{
@@ -404,28 +619,33 @@ try{const sv=JSON.parse(localStorage.getItem('R_SAVE')||'null');if(sv&&sv.curOrd
    let old=null;try{old=localStorage.getItem(K)}catch(e){}
    if(!old){try{localStorage.setItem(K,v)}catch(e){}return}
    if(old===v)return;
-   const busy=window._ocrScanning||(g('a')&&g('a').value.trim())||(g('pn')&&g('pn').value.trim())||['ptMdl','ptAddMdl','cm','mapM','bnMdl','chatMdl','dmMdl','setMdl','authMdl','profMdl','lgM','tvMdl','ocrBonMdl','ocrCatMdl','ocrSrcMdl','kzMdl'].some(id=>g(id)&&g(id).classList.contains('open'))||!!g('ocrLiveCam');
-   if(busy)return;
-   try{localStorage.setItem(K,v)}catch(e){}
-   
-   // 2. Если есть новый SW, говорим ему примениться (это вызовет controllerchange -> reload)
+   if(isAppBusy())return;
+
+   // 2. Если есть новый SW, ждём установки и шлём SKIP_WAITING только когда !busy (это вызовет controllerchange -> reload)
    if ('serviceWorker' in navigator) {
      navigator.serviceWorker.getRegistration().then(async reg => {
        if (reg) {
-         if (!reg.waiting) { try { await reg.update(); } catch(e){} }
+         if (!reg.waiting && !reg.installing) { try { await reg.update(); } catch(e){} }
          if (reg.waiting) {
-           reg.waiting.postMessage({type: 'SKIP_WAITING'});
-           return;
+           if (activateWaitingSw(reg.waiting, v)) return;
+         }
+         if (reg.installing) {
+           const st = await waitInstalled(reg.installing);
+           if (st === 'redundant' && !reg.waiting) return;
+           if (reg.waiting) {
+             if (activateWaitingSw(reg.waiting, v)) return;
+           }
+           if (_swReloaded || _pendingReload || _pendingSw) return;
          }
        }
-       if (!_swReloaded) { _swReloaded = true; window.location.reload(); }
-     }).catch(() => { if (!_swReloaded) { _swReloaded = true; window.location.reload(); } });
-   } else if (!_swReloaded) {
-     _swReloaded = true;
-     window.location.reload();
+       scheduleReload(v);
+     }).catch(() => { scheduleReload(v); });
+   } else {
+     scheduleReload(v);
    }
   }catch(e){}finally{if(tm)clearTimeout(tm)}
  }
+ window._ebSwCheck=chk;
  chk();
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});
  setInterval(chk,60000);
@@ -454,20 +674,59 @@ function askC(text,ok,icon,noText){return new Promise(res=>{
 
 ;
 (function ptBack(){
- const m=document.getElementById('ptMdl');if(!m)return;
+ const m=document.getElementById('ptMdl');
+ const am=document.getElementById('ptAddMdl');
+ if(!m)return;
+ let ptBackTm=null,addBackTm=null,fromPop=false;
  let was=m.classList.contains('open');
+ let wasAm=!!(am&&am.classList.contains('open'));
  new MutationObserver(()=>{
   const now=m.classList.contains('open');
   if(now===was)return;
   was=now;
-  if(now){try{history.pushState({pt:1},'')}catch(e){}}
-  else{try{if(history.state&&history.state.pt)setTimeout(()=>history.back(),0)}catch(e){}}
+  if(ptBackTm){clearTimeout(ptBackTm);ptBackTm=null}
+  if(now){
+   if(!fromPop){try{history.pushState({pt:1},'')}catch(e){}}
+  }else if(!fromPop){
+   try{
+    if(history.state&&history.state.pt){
+     ptBackTm=setTimeout(()=>{ptBackTm=null;if(!m.classList.contains('open')&&history.state&&history.state.pt)history.back()},0);
+    }
+   }catch(e){}
+  }
  }).observe(m,{attributes:true,attributeFilter:['class']});
- window.addEventListener('popstate',()=>{const am=document.getElementById('ptAddMdl');if(am&&am.classList.contains('open')){am.classList.remove('open');return}if(m.classList.contains('open'))m.classList.remove('open')});
+ if(am){
+  new MutationObserver(()=>{
+   const now=am.classList.contains('open');
+   if(now===wasAm)return;
+   wasAm=now;
+   if(addBackTm){clearTimeout(addBackTm);addBackTm=null}
+   if(now){
+    if(!fromPop){try{history.pushState({ptAdd:1},'')}catch(e){}}
+   }else if(!fromPop){
+    try{
+     if(history.state&&history.state.ptAdd){
+      addBackTm=setTimeout(()=>{addBackTm=null;if(!am.classList.contains('open')&&history.state&&history.state.ptAdd)history.back()},0);
+     }
+    }catch(e){}
+   }
+  }).observe(am,{attributes:true,attributeFilter:['class']});
+ }
+ window.addEventListener('popstate',()=>{
+  if(addBackTm){clearTimeout(addBackTm);addBackTm=null}
+  if(ptBackTm){clearTimeout(ptBackTm);ptBackTm=null}
+  fromPop=true;
+  try{
+   if(am&&am.classList.contains('open')){am.classList.remove('open');wasAm=false;return}
+   if(m.classList.contains('open')){m.classList.remove('open');was=false}
+  }finally{fromPop=false}
+ });
 })();
 
+let _askKzPrevDone=null;
 function askKentron(list){
   return new Promise(res=>{
+    if(_askKzPrevDone){const prev=_askKzPrevDone;_askKzPrevDone=null;prev(null)}
     let m=$("kzMdl");if(m)m.remove();
     m=document.createElement("div");
     m.id="kzMdl";
@@ -485,7 +744,9 @@ function askKentron(list){
       +'<button type="button" class="kz-go" id="kzGo">Продолжить</button>'
       +'</div></div>';
     document.body.appendChild(m);
-    const done=v=>{m.remove();res(v)};
+    let finished=false;
+    const done=v=>{if(finished)return;finished=true;if(_askKzPrevDone===done)_askKzPrevDone=null;m.remove();res(v)};
+    _askKzPrevDone=done;
     $("kzX").onclick=()=>done(null);
     $("kzDel").onclick=()=>done("del");
     $("kzGo").onclick=()=>done("keep");

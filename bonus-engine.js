@@ -7,14 +7,20 @@
   const BonusEngine = {
     // Безопасное число
     num(v) {
-      const n = typeof v === 'string' ? +v.replace(',', '.').trim() : +v;
+      if (v === null || v === undefined || typeof v === 'boolean') return 0;
+      const raw = typeof v === 'string' ? v.replace(/[\s\u00A0]+/g, '').replace(',', '.') : v;
+      if (raw === '') return 0;
+      const n = +raw;
       return Number.isFinite(n) && n >= 0 ? n : 0;
     },
 
     // Форматирование числа с разделением тысяч
     formatMoney(val) {
-      const v = Math.round((this.num(val) || 0) * 100) / 100;
-      return v.toLocaleString('ru-RU');
+      if (val === null || val === undefined || typeof val === 'boolean') return '0';
+      const raw = typeof val === 'string' ? val.replace(/[\s\u00A0]+/g, '').replace(',', '.') : val;
+      const n = raw === '' ? NaN : +raw;
+      const v = Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+      return (Object.is(v, -0) ? 0 : v).toLocaleString('ru-RU');
     },
 
     // Расчёт и группировка итоговых строк из дерева категорий
@@ -32,6 +38,7 @@
           const parts = [];
 
           SUMM_ZONES.forEach(x => {
+            if (s.one && x[0] === '2') return;
             const n = this.num(s['qty' + x[0]]);
             const p = this.num(s['price' + x[0]]);
             if (n > 0) {

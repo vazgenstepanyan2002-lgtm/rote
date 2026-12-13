@@ -17,12 +17,13 @@
   } = Adm;
  function reqAdmNotify(){
   try{
-   if('Notification' in window){
-    if(Notification.permission==='default'){
-     Notification.requestPermission().then(p=>{
+   const N=window.Notification;
+   if(N){
+    if(N.permission==='default'){
+     N.requestPermission().then(p=>{
       if(p==='granted'&&window.EuroPush)EuroPush.syncSubscription(false).catch(()=>{});
      }).catch(()=>{});
-    }else if(Notification.permission==='granted'&&window.EuroPush){
+    }else if(N.permission==='granted'&&window.EuroPush){
      EuroPush.syncSubscription(false).catch(()=>{});
     }
    }
@@ -31,21 +32,41 @@
  function admNotify(title,body,opts){
   opts=opts||{};
   try{
-   if(!('Notification' in window)||Notification.permission!=='granted')return;
-   const tag=opts.tag||'eurobaza-adm-chat',action=opts.action||'OPEN_CHAT',uid=opts.uid||'';
-   if(navigator.serviceWorker&&navigator.serviceWorker.controller){
-    navigator.serviceWorker.controller.postMessage({type:'NOTIFY',title:title,body:body,tag:tag,action:action,uid:uid,url:'admin.html'});
+   const N=window.Notification,nav=window.navigator;
+   if(!N||N.permission!=='granted')return;
+   const tag=opts.tag||'eurobaza-adm-chat',action=opts.action||'OPEN_CHAT',uid=opts.uid||'',ch=opts.ch||'';
+   if(nav&&nav.serviceWorker&&nav.serviceWorker.controller){
+    nav.serviceWorker.controller.postMessage({type:'NOTIFY',title:title,body:body,tag:tag,action:action,uid:uid,ch:ch,url:'admin.html'});
     return;
    }
-   if(navigator.serviceWorker&&navigator.serviceWorker.ready){
-    navigator.serviceWorker.ready.then(reg=>{
-     if(reg&&reg.showNotification)return reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag,renotify:true,data:{url:'admin.html',action:action,uid:uid}});
-     try{new Notification(title,{body:body,icon:'icon-192.png',tag:tag})}catch(e){}
+   if(nav&&nav.serviceWorker&&nav.serviceWorker.ready){
+    nav.serviceWorker.ready.then(reg=>{
+     if(reg&&reg.showNotification)return reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag,renotify:true,data:{url:'admin.html',action:action,uid:uid,ch:ch}});
+     try{new N(title,{body:body,icon:'icon-192.png',tag:tag})}catch(e){}
     }).catch(()=>{});
     return;
    }
-   new Notification(title,{body:body,icon:'icon-192.png',tag:tag});
+   new N(title,{body:body,icon:'icon-192.png',tag:tag});
   }catch(e){}
+ }
+ function getDmNotifStorageKey(ch){
+  if(isSubAdm())return 'SUBADM_DM_NOTIF_DLV';
+  return ch==='dlv'?'ADM_DM_NOTIF_DLV':'ADM_DM_NOTIF_ADM';
+ }
+ function getDmNotifMap(ch){
+  const key=getDmNotifStorageKey(ch);
+  if(!S._admDmNotif||typeof S._admDmNotif!=='object')S._admDmNotif={};
+  if(!S._admDmNotif[key]){
+   try{S._admDmNotif[key]=JSON.parse(localStorage.getItem(key)||'{}');}
+   catch(e){S._admDmNotif[key]={};}
+  }
+  return S._admDmNotif[key];
+ }
+ function setDmNotifVal(ch,uid,ts){
+  const key=getDmNotifStorageKey(ch);
+  const map=getDmNotifMap(ch);
+  map[uid]=ts;
+  try{localStorage.setItem(key,JSON.stringify(map));}catch(e){}
  }
  function getDmSeenDlvStorageKey(){
   return isSubAdm() ? 'SUBADM_DM_SEEN_DLV' : 'ADM_DM_SEEN_DLV';
@@ -138,25 +159,27 @@
   S.DMS[uid][ch]=finalMsgs;
   if(!S._admDmChInit)S._admDmChInit={};
   const initKey=uid+':'+ch;
+  const notifMap=getDmNotifMap(ch);
   if(S._admDmChInit[initKey]){
-   const prevN=+(S._admDmNotif[uid]||0);
+   const prevN=+(notifMap[uid]||0);
    const fresh=msgs.filter(m=>(+m.t||0)>prevN&&!m.adm);
    if(fresh.length){
     const lm=fresh[fresh.length-1];
-    S._admDmNotif[uid]=+lm.t||Date.now();
-    try{localStorage.setItem('ADM_DM_NOTIF',JSON.stringify(S._admDmNotif))}catch(e){}
-    if(S.DM_UID!==uid||document.hidden){
+    setDmNotifVal(ch,uid,+lm.t||Date.now());
+    const activeCh=isSubAdm()?'dlv':S.DM_TAB;
+    if(S.DM_UID!==uid||activeCh!==ch||document.hidden){
      const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):(lm.name||trAdm('Водитель'));
-     admNotify(who,String(lm.txt||'').slice(0,140),{tag:'eurobaza-dm-'+uid,action:'OPEN_DM',uid:uid});
+     admNotify(who,String(lm.txt||'').slice(0,140),{tag:'eurobaza-dm-'+uid+'-'+ch,action:'OPEN_DM',uid:uid,ch:ch});
     }
    }
   }else if(msgs.length){
    const mx=Math.max.apply(null,msgs.map(m=>+m.t||0));
-   if(mx>(+(S._admDmNotif[uid]||0))){S._admDmNotif[uid]=mx;try{localStorage.setItem('ADM_DM_NOTIF',JSON.stringify(S._admDmNotif))}catch(e){}}
+   if(mx>(+(notifMap[uid]||0)))setDmNotifVal(ch,uid,mx);
   }
   S._admDmChInit[initKey]=true;
   if(S.DM_UID===uid){
-   if(!document.hidden)markAdmDmSeen(S.DM_UID,S.DM_TAB);
+   const activeCh=isSubAdm()?'dlv':S.DM_TAB;
+   if(!document.hidden&&activeCh===ch)markAdmDmSeen(S.DM_UID,activeCh);
    updAdmDmTabBadges();
    renderAdmDm();
   }
@@ -167,6 +190,7 @@
  }
  function onDmSnap(v){
   const raw=v||{},next={};
+  const chs=isSubAdm()?['dlv']:['adm','dlv'];
   Object.keys(raw).forEach(uid=>{
    const obj=raw[uid]||{};
    let admMsgs=[],dlvMsgs=[];
@@ -179,23 +203,26 @@
     admMsgs=parseDmChannel(obj);
    }
    next[uid]={adm:admMsgs,dlv:dlvMsgs};
-   const relevant=isSubAdm()?dlvMsgs:[...admMsgs,...dlvMsgs];
-   if(S._admDmInit){
-    const prevN=+(S._admDmNotif[uid]||0);
-    const fresh=relevant.filter(m=>(+m.t||0)>prevN&&!m.adm);
-    if(fresh.length){
-     const lm=fresh[fresh.length-1];
-     S._admDmNotif[uid]=+lm.t||Date.now();
-     try{localStorage.setItem('ADM_DM_NOTIF',JSON.stringify(S._admDmNotif))}catch(e){}
-     if(S.DM_UID!==uid||document.hidden){
-      const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):(lm.name||trAdm('Водитель'));
-      admNotify(who,String(lm.txt||'').slice(0,140),{tag:'eurobaza-dm-'+uid,action:'OPEN_DM',uid:uid});
+   chs.forEach(ch=>{
+    const chMsgs=ch==='dlv'?dlvMsgs:admMsgs;
+    const notifMap=getDmNotifMap(ch);
+    if(S._admDmInit){
+     const prevN=+(notifMap[uid]||0);
+     const fresh=chMsgs.filter(m=>(+m.t||0)>prevN&&!m.adm);
+     if(fresh.length){
+      const lm=fresh[fresh.length-1];
+      setDmNotifVal(ch,uid,+lm.t||Date.now());
+      const activeCh=isSubAdm()?'dlv':S.DM_TAB;
+      if(S.DM_UID!==uid||activeCh!==ch||document.hidden){
+       const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):(lm.name||trAdm('Водитель'));
+       admNotify(who,String(lm.txt||'').slice(0,140),{tag:'eurobaza-dm-'+uid+'-'+ch,action:'OPEN_DM',uid:uid,ch:ch});
+      }
      }
+    }else if(chMsgs.length){
+     const mx=Math.max.apply(null,chMsgs.map(m=>+m.t||0));
+     if(mx>(+(notifMap[uid]||0)))setDmNotifVal(ch,uid,mx);
     }
-   }else if(relevant.length){
-    const mx=Math.max.apply(null,relevant.map(m=>+m.t||0));
-    if(mx>(+(S._admDmNotif[uid]||0))){S._admDmNotif[uid]=mx;try{localStorage.setItem('ADM_DM_NOTIF',JSON.stringify(S._admDmNotif))}catch(e){}}
-   }
+   });
   });
   S._admDmInit=true;
   S.DMS=next;
@@ -230,13 +257,15 @@
   if(!S.CHAT.length){box.innerHTML='<div class="mut" style="text-align:center;padding:24px">Сообщений пока нет</div>';return}
   box.innerHTML=S.CHAT.map(m=>{
    const d=m.t?new Date(m.t):null,tm=d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
-   const isDeliv=m.adm&&(m.role==='delivery'||m.name==='Доставка');
-   const car=!m.adm?String((m.uid&&S.USERS[m.uid]&&S.USERS[m.uid].car)||m.car||'').toUpperCase():'';
+   const isMainAdm=m.adm===true&&m.role!=='subadmin'&&m.role!=='delivery'&&m.name!=='Доставка';
+   const isDeliv=m.adm===true&&!isMainAdm;
+   const uCar=(m.uid&&S.USERS[m.uid]&&S.USERS[m.uid].car)?String(S.USERS[m.uid].car).toUpperCase():'';
+   const msgCar=m.car?String(m.car).toUpperCase():'';
+   const car=!m.adm?(uCar||(msgCar!=='ADMIN'?msgCar:'')):'';
    const drvName=(m.uid&&S.USERS[m.uid])?dispName(parseDev(m.uid,S.USERS[m.uid])):(m.name||'Водитель');
-   const isAdmCrew=!m.adm&&car==='ADMIN';
-   const admCrewWho=/^(admin|админ|администратор)$/i.test(drvName.trim())?'👑 Администратор':('👑 <span>Админ</span> · <span data-no-i18n="1">'+esc(drvName)+'</span>');
-   const who=m.adm?(isDeliv?'👩‍💼 Доставка':'👑 Администратор'):(isAdmCrew?admCrewWho:(crewBadgeHtml(car)+'<span data-no-i18n="1">'+esc(drvName)+'</span>'));
-   return '<div class="ach-m'+(m.adm?(isDeliv?' dlv':' adm'):(isAdmCrew?' adm':''))+'"><div class="ach-mt"><span>'+who+'</span>'+(isSubAdm()?'':'<button type="button" class="ach-del" data-ck="'+esc(m.k)+'" aria-label="Удалить">✕</button>')+'</div><div class="ach-bd"><span class="ach-tx" data-no-i18n="1">'+esc(m.txt||'')+'</span><span class="ach-tm">'+tm+'</span></div></div>';
+   const who=m.adm===true?(isDeliv?'👩‍💼 Доставка':'👑 Администратор'):(crewBadgeHtml(car)+'<span data-no-i18n="1">'+esc(drvName)+'</span>');
+   const cls=m.adm===true?(isDeliv?' dlv':' adm'):'';
+   return '<div class="ach-m'+cls+'"><div class="ach-mt"><span>'+who+'</span>'+(isSubAdm()?'':'<button type="button" class="ach-del" data-ck="'+esc(m.k)+'" aria-label="Удалить">✕</button>')+'</div><div class="ach-bd"><span class="ach-tx" data-no-i18n="1">'+esc(m.txt||'')+'</span><span class="ach-tm">'+tm+'</span></div></div>';
   }).join('');
   box.scrollTop=box.scrollHeight;
  }
@@ -261,7 +290,7 @@
    inp.value='';snd.disabled=true;
    try{
     const cref=db.ref('chat');
-    await cref.push({uid:admTag(),name:admRawName(),role:admTag(),adm:true,txt:txt,t:firebase.database.ServerValue.TIMESTAMP});
+    await cref.push({uid:admTag(),name:admRawName(),role:isSubAdm()?'subadmin':'admin',adm:true,txt:txt,t:firebase.database.ServerValue.TIMESTAMP});
     if(window.EuroPush){
      EuroPush.send({type:'chat',title:admRawName(),body:txt.slice(0,140),tag:'eurobaza-chat',action:'OPEN_CHAT'});
     }
@@ -296,7 +325,7 @@
   }
   box.innerHTML=list.map(m=>{
    const d=m.t?new Date(m.t):null,tm=d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
-   const isDeliv=m.adm&&(m.role==='delivery'||m.name==='Доставка');
+   const isDeliv=m.adm===true&&(m.role==='subadmin'||m.role==='delivery'||m.name==='Доставка');
    const car=!m.adm?String((S.USERS[S.DM_UID]&&S.USERS[S.DM_UID].car)||m.car||'').toUpperCase():'';
    const drvName=S.USERS[S.DM_UID]?dispName(parseDev(S.DM_UID,S.USERS[S.DM_UID])):(m.name||'Водитель');
    const who=m.adm?(isDeliv?'👩‍💼 Доставка':'👑 Администратор'):(crewBadgeHtml(car)+'<span data-no-i18n="1">'+esc(drvName)+'</span>');
@@ -305,19 +334,31 @@
   }).join('');
   box.scrollTop=box.scrollHeight;
  }
- function openAdmDm(uid){
+ function openAdmDm(uid,preferredCh){
   if(!uid)return;
   reqAdmNotify();
   const old=g('admDmOv');if(old){if(typeof old._close==='function')old._close();else old.remove()}
+  if(isSubAdm()){
+   S.DM_TAB='dlv';
+  } else if(preferredCh==='adm'||preferredCh==='dlv'){
+   S.DM_TAB=preferredCh;
+  } else {
+   const uAdm = dmUnreadAdm(uid), uDlv = dmUnreadDlv(uid);
+   if(uAdm > 0) S.DM_TAB = 'adm';
+   else if(uDlv > 0) S.DM_TAB = 'dlv';
+   else S.DM_TAB = 'adm';
+  }
   S.DM_UID=uid;
   if(typeof Adm.syncDmSubs==='function')Adm.syncDmSubs();
   if(!isSubAdm()){
    if(!S._admDmLegacyLoaded)S._admDmLegacyLoaded={};
    if(!S._admDmLegacyLoaded[uid]){
+    const sessTok=S._sessTok;
     S._admDmLegacyLoaded[uid]=[];
     const baseRef=db.ref('dm/'+uid);
     const lq=typeof baseRef.limitToLast==='function'?baseRef.limitToLast(50):baseRef;
     lq.once('value').then(snap=>{
+     if(sessTok!==S._sessTok)return;
      const val=snap.val();
      if(!val||typeof val!=='object')return;
      const legacy=parseDmChannel(val);
@@ -330,18 +371,16 @@
      const merged=Object.keys(byKey).map(k=>byKey[k]).sort((a,b)=>(+a.t||0)-(+b.t||0)).slice(-50);
      if(!S.DMS[uid])S.DMS[uid]={adm:[],dlv:[]};
      S.DMS[uid].adm=merged;
-     if(S.DM_UID===uid){updAdmDmTabBadges();renderAdmDm()}
+     if(S.DM_UID===uid){
+      if(!document.hidden&&S.DM_TAB==='adm')markAdmDmSeen(uid,'adm');
+      updAdmDmTabBadges();
+      renderAdmDm();
+     }
      if(S.TAB==='online'&&typeof Adm.scheduleDraw==='function')Adm.scheduleDraw(120);
-    }).catch(()=>{});
+    }).catch(()=>{
+     if(sessTok===S._sessTok&&S._admDmLegacyLoaded)delete S._admDmLegacyLoaded[uid];
+    });
    }
-  }
-  if(isSubAdm()){
-   S.DM_TAB='dlv';
-  } else {
-   const uAdm = dmUnreadAdm(uid), uDlv = dmUnreadDlv(uid);
-   if(uAdm > 0) S.DM_TAB = 'adm';
-   else if(uDlv > 0) S.DM_TAB = 'dlv';
-   else S.DM_TAB = 'adm';
   }
   markAdmDmSeen(uid, S.DM_TAB);if(S.TAB==='online')Adm.drawOnline();
   const who=S.USERS[uid]?dispName(parseDev(uid,S.USERS[uid])):'Водитель';
@@ -394,13 +433,17 @@
      try{
       if(curCh==='dlv'){
        await db.ref('dm/'+uid+'/dlv').remove();
+       if(S.DMS[uid])S.DMS[uid].dlv=[];
       }else{
        const snap=await db.ref('dm/'+uid).once('value'),val=snap.val()||{};
        const patch={adm:null};
        Object.keys(val).forEach(k=>{if(k!=='dlv'&&k!=='adm')patch[k]=null});
        await db.ref('dm/'+uid).update(patch);
        if(S._admDmLegacyLoaded)S._admDmLegacyLoaded[uid]=[];
+       if(S.DMS[uid])S.DMS[uid].adm=[];
       }
+      renderAdmDm();
+      updAdmDmTabBadges();
       toast('Переписка очищена');
      }catch(err){toast('Ошибка',true)}
     }
@@ -437,7 +480,7 @@
     await dref.push({
      uid:admTag(),
      name:admRawName(),
-     role:admTag(),
+     role:isSubAdm()?'subadmin':'admin',
      adm:true,
      txt:txt,
      t:firebase.database.ServerValue.TIMESTAMP
@@ -474,7 +517,41 @@
   document.addEventListener('keydown',onK);
   requestAnimationFrame(()=>{ov.classList.add('show');renderAdmDm()});
  }
- if(navigator.serviceWorker){navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||g('panel').hidden)return;if(e.data.type==='OPEN_DM'&&e.data.uid)openAdmDm(e.data.uid);else if(e.data.type==='OPEN_CHAT')openAdmChat();else if(e.data.type==='OPEN_OCR'){S.TAB='ocr';if(Adm.draw)Adm.draw()}})}
+ function handlePushNav(data){
+  if(!data||!data.type)return;
+  const panel=g('panel');
+  if(!panel||panel.hidden){
+   S._pendingPushNav={type:data.type,uid:data.uid||'',ch:data.ch||data.channel||''};
+   return;
+  }
+  if(data.type==='OPEN_DM'&&data.uid)openAdmDm(data.uid,data.ch||data.channel||'');
+  else if(data.type==='OPEN_CHAT')openAdmChat();
+  else if(data.type==='OPEN_OCR'){S.TAB='ocr';if(Adm.draw)Adm.draw()}
+ }
+ function flushPendingPushNav(){
+  const nav=S._pendingPushNav;
+  if(!nav)return;
+  const panel=g('panel');
+  if(!panel||panel.hidden)return;
+  S._pendingPushNav=null;
+  handlePushNav(nav);
+ }
+ try{
+  const sp=new URLSearchParams((typeof location!=='undefined'&&location.search)||'');
+  const pa=sp.get('push_action')||sp.get('action')||'';
+  const pu=sp.get('push_uid')||sp.get('uid')||'';
+  const pc=sp.get('push_ch')||sp.get('ch')||sp.get('channel')||'';
+  if(pa==='OPEN_DM'||pa==='OPEN_CHAT'||pa==='OPEN_OCR'){
+   S._pendingPushNav={type:pa,uid:pu,ch:pc};
+   if(typeof history!=='undefined'&&typeof history.replaceState==='function'){
+    sp.delete('push_action');sp.delete('push_uid');sp.delete('push_ch');
+    const qs=sp.toString();
+    const cleanUrl=((typeof location!=='undefined'&&location.pathname)||'')+(qs?'?'+qs:'')+((typeof location!=='undefined'&&location.hash)||'');
+    try{history.replaceState(history.state,'',cleanUrl||location.href)}catch(e){}
+   }
+  }
+ }catch(e){}
+ if(navigator.serviceWorker){navigator.serviceWorker.addEventListener('message',e=>{if(!e||!e.data)return;handlePushNav(e.data)})}
  function openChangePw(){
   const u=auth.currentUser;
   if(!u||!u.email){toast('Нет активной сессии',true);return}
@@ -527,7 +604,10 @@
    if(e.target===ov){close();return}
    const it=e.target.closest('.sel-it');if(!it)return;
    const l=it.dataset.l;close();
-   if(l&&window.setAppLang)window.setAppLang(l);
+   if(l&&window.setAppLang){
+    window.setAppLang(l);
+    if(typeof S._boostAdmLabels==='function')S._boostAdmLabels();
+   }
   };
   requestAnimationFrame(()=>ov.classList.add('show'));
  }
@@ -552,7 +632,7 @@
  function renderSubLog(){
   const box=g('slogList'),statsEl=g('slogStats'),chipsEl=g('slogChips'),subEl=g('slogSub');
   if(!box)return;
-  const now=new Date(),tdStart=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),wkStart=tdStart-6*864e5;
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth(),d0=now.getDate(),tdStart=new Date(y,m,d0).getTime(),wkStart=new Date(y,m,d0-6).getTime();
   const tdCnt=S.SUB_LOG.filter(x=>(+x.t||0)>=tdStart).length;
   const wkCnt=S.SUB_LOG.filter(x=>(+x.t||0)>=wkStart).length;
   if(statsEl){
@@ -605,7 +685,7 @@
    del:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>'
   };
   const catLbl={att:'Табель',crew:'Экипажи',chat:'Чаты',ocr:'Словарь',sys:'Система'};
-  const yestStart=tdStart-864e5;
+  const yestStart=new Date(y,m,d0-1).getTime();
   const monRu=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
   const dayKey=ts=>{
    if(!ts)return 'Без даты';
@@ -848,8 +928,8 @@
  if(g('admChatBtn'))g('admChatBtn').onclick=openAdmChat;
 
  Object.assign(Adm, {
-  admNotify, dmUnread, markAdmDmSeen, updAdmDmTabBadges, onDmSnap, onDmChannelSnap,
-  updAdmChatBdg, markAdmChatSeen, renderAdmChat, openAdmChat, openAdmDm,
+  admNotify, getDmNotifStorageKey, dmUnread, markAdmDmSeen, updAdmDmTabBadges, onDmSnap, onDmChannelSnap,
+  updAdmChatBdg, markAdmChatSeen, renderAdmChat, openAdmChat, openAdmDm, handlePushNav, flushPendingPushNav,
   renderSubLog, drawSubLog, openSubLogModal, openPushMgrModal, openAdmMenu
  });
 })(window.Adm);
@@ -901,6 +981,13 @@
 
   const maskKey = k => (!k || typeof k !== 'string') ? 'не найден' : (k.slice(0, 6) + '...' + k.slice(-4));
 
+  function fetchT(url, opts, ms) {
+    const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tm = ac ? setTimeout(() => { try { ac.abort(); } catch (e) {} }, ms || 5000) : null;
+    const o = ac ? Object.assign({}, opts || {}, { signal: ac.signal }) : opts;
+    return fetch(url, o).finally(() => { if (tm) clearTimeout(tm); });
+  }
+
   async function probe(name, keyInfo, fn) {
     const t0 = performance.now();
     try {
@@ -909,7 +996,8 @@
       return { name, keyInfo, ok: res.ok, detail: res.detail + ' (' + ms + ' мс)' };
     } catch (e) {
       const ms = Math.round(performance.now() - t0);
-      return { name, keyInfo, ok: false, detail: 'Ошибка: ' + (e.message || e) + ' (' + ms + ' мс)' };
+      const msg = (e && e.name === 'AbortError') ? 'Таймаут (5с)' : ('Ошибка: ' + ((e && e.message) || e));
+      return { name, keyInfo, ok: false, detail: msg + ' (' + ms + ' мс)' };
     }
   }
 
@@ -953,29 +1041,29 @@
       let srvVer = '—';
       const checks = await Promise.all([
         probe('Firebase Auth', maskKey(fbKey), async () => { const ok = Boolean(fbKey && fbKey.startsWith('AIza') && curU); return { ok, detail: ok ? 'Сессия ОК' : 'Нет сессии' }; }),
-        probe('Realtime DB', 'europe-west1', async () => { const r = await fetch(fbDb + '/config/forceUpdate.json' + (idTok ? '?auth=' + idTok : '')); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
-        probe('Яндекс Геокодер', 'Cloudflare Worker', async () => { const r = await fetch(proxyUrl + '/yandex/geocode?q=44.4425,40.0686', { headers: authHdr }); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
-        probe('Яндекс Подсказки', 'Cloudflare Worker', async () => { const r = await fetch(proxyUrl + '/yandex/suggest?q=Masis', { headers: authHdr }); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
-        probe('OSRM Основной', 'project-osrm', async () => { const r = await fetch(p4); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
-        probe('OSRM Резервный', 'osm.de', async () => { const r = await fetch(p5); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
+        probe('Realtime DB', 'europe-west1', async () => { const r = await fetchT(fbDb + '/config/forceUpdate.json' + (idTok ? '?auth=' + idTok : ''), null, 5000); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
+        probe('Яндекс Геокодер', 'Cloudflare Worker', async () => { const r = await fetchT(proxyUrl + '/yandex/geocode?q=44.4425,40.0686', { headers: authHdr }, 5000); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
+        probe('Яндекс Подсказки', 'Cloudflare Worker', async () => { const r = await fetchT(proxyUrl + '/yandex/suggest?q=Masis', { headers: authHdr }, 5000); return { ok: r.ok, detail: r.ok ? 'HTTP 200' : 'HTTP ' + r.status }; }),
+        probe('OSRM Основной', 'project-osrm', async () => { const r = await fetchT(p4, null, 5000); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
+        probe('OSRM Резервный', 'osm.de', async () => { const r = await fetchT(p5, null, 5000); const d = await r.json().catch(() => ({})); return { ok: r.ok && d.code === 'Ok', detail: (r.ok && d.code === 'Ok') ? 'Маршрут ОК' : 'HTTP ' + r.status }; }),
         probe('OpenRouteService', 'Cloudflare Worker', async () => {
-          const r = await fetch(proxyUrl + '/ors/route', {
+          const r = await fetchT(proxyUrl + '/ors/route', {
             method: 'POST',
             headers: Object.assign({ 'Content-Type': 'application/json' }, authHdr),
             body: JSON.stringify({ coordinates: [[44.4425, 40.0686], [44.4500, 40.0750]], includeClosures: false, steps: false })
-          });
+          }, 5000);
           const d = await r.json().catch(() => null);
           if (r.ok && d && d.ok) return { ok: true, detail: 'Маршрут ОК' };
           return { ok: false, detail: (d && d.error) ? String(d.error).slice(0, 32) : ('HTTP ' + r.status) };
         }),
         probe('Gemini OCR', 'Cloudflare Worker', async () => {
-          const r = await fetch(proxyUrl + '/ocr-health', { headers: authHdr });
+          const r = await fetchT(proxyUrl + '/ocr-health', { headers: authHdr }, 5000);
           const d = r.ok ? await r.json().catch(() => null) : null;
           if (!r.ok || !d) return { ok: false, detail: 'HTTP ' + r.status };
           return { ok: Boolean(d.ok), detail: d.okCnt === d.total ? (d.okCnt + '/' + d.total + ' OK') : (d.okCnt + '/' + d.total + ' (HTTP ' + (d.bad || 'ERR') + ')') };
         }),
         probe('Домен', location.host || 'local', async () => {
-          const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+          const r = await fetchT('version.json?t=' + Date.now(), { cache: 'no-store' }, 5000);
           const d = r.ok ? await r.json().catch(() => null) : null;
           if (d && d.v) srvVer = d.v;
           const proto = location.protocol === 'https:' ? 'HTTPS' : location.protocol.replace(':', '').toUpperCase();
@@ -986,7 +1074,7 @@
           if (proxyUrl) { try { hostInfo = new URL(proxyUrl).host; } catch (_) { hostInfo = proxyUrl; } }
           return probe('Push-сервер', hostInfo, async () => {
             if (!proxyUrl) return { ok: false, detail: 'Не настроен' };
-            const r = await fetch(proxyUrl + '/health', { cache: 'no-store' });
+            const r = await fetchT(proxyUrl + '/health', { cache: 'no-store' }, 5000);
             const d = r.ok ? await r.json().catch(() => null) : null;
             const ok = Boolean(r.ok && d && d.ok && d.hasVapid && d.hasFirebase && d.hasGemini && d.hasYandex);
             if (ok) return { ok: true, detail: 'OK · VAPID + API' };
@@ -997,8 +1085,8 @@
       ]);
       if (runTok !== _dgRunTok || !document.getElementById('dgBody')) return;
       let swInfo = 'Нет', cacheList = 'пусто';
-      if ('serviceWorker' in navigator) { const reg = await navigator.serviceWorker.getRegistration(); swInfo = reg && reg.active ? reg.active.state : 'не активен'; }
-      if ('caches' in window) { const ks = await caches.keys(); if (ks.length) cacheList = ks.join(', '); }
+      try { if (navigator && navigator.serviceWorker && typeof navigator.serviceWorker.getRegistration === 'function') { const reg = await navigator.serviceWorker.getRegistration(); swInfo = reg && reg.active ? reg.active.state : 'не активен'; } } catch (_) {}
+      try { if ('caches' in window && caches && typeof caches.keys === 'function') { const ks = await caches.keys(); if (ks.length) cacheList = ks.join(', '); } } catch (_) {}
       if (runTok !== _dgRunTok) return;
       const curBox = document.getElementById('dgBody');
       if (!curBox) return;
@@ -1036,7 +1124,7 @@
     };
     const reBtn = document.getElementById('dgRe');
     if (reBtn) reBtn.onclick = run;
-    if (myTok === _dgRunTok) run();
+    if (myTok === _dgRunTok) return run();
   }
 
   function openDiag() {

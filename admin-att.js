@@ -15,6 +15,8 @@
     downloadCsv, exportCrewMonthCsv, exportCarDetailCsv, copyReport, detail,
     openDialog, ask, askInput
   } = Adm;
+ const _attBusy=new Set();
+ function clearAttBusy(){_attBusy.clear()}
  function attCurYm(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
  function attShiftYm(ym,delta){
   const p=String(ym||attCurYm()).split('-');
@@ -78,7 +80,7 @@
    return s;
   };
   groups.forEach(gr=>{
-   const offWd=getCrewOff(gr.code);
+   const offWd=(gr.code&&S.CARS_LIST.includes(gr.code))?getCrewOff(gr.code):-1;
    let ga=0,gw=0;
    gr.members.forEach(m=>{
     const wm=mData[m.pid]||{};
@@ -95,7 +97,7 @@
    gAbs[gr.code]=ga;gWork[gr.code]=gw;
   });
 
-  const structKey=S.ATT_YM+'|'+groups.map(gr=>gr.code+':'+getCrewOff(gr.code)+':'+gr.members.map(m=>m.pid+'='+m.name).join(',')).join(';');
+  const structKey=S.ATT_YM+'|'+todayDay+'|'+groups.map(gr=>gr.code+':'+(gr.code&&S.CARS_LIST.includes(gr.code)?getCrewOff(gr.code):-1)+':'+gr.members.map(m=>m.pid+'='+m.name).join(',')).join(';');
   const exWrap=g('attWrap');
 
   // Точечное обновление без пересоздания DOM (ноль дёрганий и сбросов скролла)
@@ -274,17 +276,22 @@
   }catch(e){toast('Ошибка сохранения: '+((e&&e.message)||e),true)}
  }
  async function attToggle(pid,day){
-  if(!pid||!day)return;
+  const ym=S.ATT_YM;
+  if(!pid||!day||!ym||S.ATT_LOADING)return;
+  const cellKey=ym+'|'+pid+'|'+day;
+  if(_attBusy.has(cellKey))return;
+  _attBusy.add(cellKey);
+  if(!S.ATT||typeof S.ATT!=='object')S.ATT={};
   if(!S.ATT.months)S.ATT.months={};
-  if(!S.ATT.months[S.ATT_YM])S.ATT.months[S.ATT_YM]={};
-  if(!S.ATT.months[S.ATT_YM][pid])S.ATT.months[S.ATT_YM][pid]={};
-  const isSet=!!S.ATT.months[S.ATT_YM][pid][day];
+  if(!S.ATT.months[ym])S.ATT.months[ym]={};
+  if(!S.ATT.months[ym][pid])S.ATT.months[ym][pid]={};
+  const isSet=!!S.ATT.months[ym][pid][day];
   // Оптимистическое точечное обновление без задержки и без дёрганий
-  if(isSet)delete S.ATT.months[S.ATT_YM][pid][day];
-  else S.ATT.months[S.ATT_YM][pid][day]=true;
-  drawAtt();
+  if(isSet)delete S.ATT.months[ym][pid][day];
+  else S.ATT.months[ym][pid][day]=true;
+  if(S.TAB==='att'&&S.ATT_YM===ym)drawAtt();
   try{
-   const ref=db.ref('attendance/months/'+S.ATT_YM+'/'+pid+'/'+day);
+   const ref=db.ref('attendance/months/'+ym+'/'+pid+'/'+day);
    if(isSet)await ref.remove();
    else await ref.set(true);
    if(isSubAdm()){
@@ -296,18 +303,44 @@
      const w=S.ATT&&S.ATT.workers&&S.ATT.workers[pid];
      if(w){nm=w.name||pid;car=String(w.car||'').toUpperCase()}
     }
-    const pts=S.ATT_YM.split('-'),yr=+pts[0]||new Date().getFullYear(),mo=(+pts[1]||1)-1;
+    const pts=ym.split('-'),yr=+pts[0]||new Date().getFullYear(),mo=(+pts[1]||1)-1;
     const wd=new Date(yr,mo,day).getDay();
-    const isOff=car&&typeof getCrewOff==='function'&&getCrewOff(car)===wd;
+    const isOff=!!(car&&S.CARS_LIST.includes(car)&&typeof getCrewOff==='function'&&getCrewOff(car)===wd);
     const dtStr=String(day).padStart(2,'0')+'.'+String(mo+1).padStart(2,'0')+'.'+yr;
     const ttl=isOff?(isSet?'Снята отметка выхода в выходной':'Выход в выходной'):(isSet?'Снят пропуск в табеле':'Отмечен пропуск в табеле');
     logSubAct('att',isSet?'att_unmark':'att_mark',ttl,nm+' · '+dtStr,{car:car,target:nm});
    }
   }catch(e){
-   if(isSet)S.ATT.months[S.ATT_YM][pid][day]=true;
-   else delete S.ATT.months[S.ATT_YM][pid][day];
-   drawAtt();
+   if(!S.ATT||typeof S.ATT!=='object')S.ATT={};
+   if(!S.ATT.months)S.ATT.months={};
+   if(!S.ATT.months[ym])S.ATT.months[ym]={};
+   if(!S.ATT.months[ym][pid])S.ATT.months[ym][pid]={};
+   if(isSet)S.ATT.months[ym][pid][day]=true;
+   else delete S.ATT.months[ym][pid][day];
+   if(S.TAB==='att'&&S.ATT_YM===ym)drawAtt();
    toast('Ошибка сохранения',true);
+  }finally{
+   _attBusy.delete(cellKey);
+  }
+ }
+ async function attDeleteWorker(wid){
+  if(!wid)return;
+  const snap=await db.ref('attendance/months').once('value');
+  const months=(snap&&typeof snap.val==='function'?snap.val():null)||{};
+  const updates={};
+  updates['workers/'+wid]=null;
+  Object.keys(months).forEach(ym=>{
+   if(months[ym]&&Object.prototype.hasOwnProperty.call(months[ym],wid)){
+    updates['months/'+ym+'/'+wid]=null;
+   }
+  });
+  await db.ref('attendance').update(updates);
+  if(S.ATT&&S.ATT.months){
+   Object.keys(S.ATT.months).forEach(ym=>{
+    if(S.ATT.months[ym]&&Object.prototype.hasOwnProperty.call(S.ATT.months[ym],wid)){
+     delete S.ATT.months[ym][wid];
+    }
+   });
   }
  }
  async function attMergeManualToApp(wid,uid){
@@ -411,7 +444,7 @@
     });
    }else if(op==='del'){
     if(!(await ask('Удалить «'+w.name+'» из списка рабочих?',{title:'Удаление рабочего',okText:'Удалить',danger:true})))return;
-    try{await db.ref('attendance/workers/'+wid).remove();logSubAct('att','att_del','Удалён рабочий из табеля',w.name+(curCar?' · Экипаж '+curCar:''),{car:curCar,target:w.name,danger:true});toast('Сотрудник удалён')}
+    try{await attDeleteWorker(wid);logSubAct('att','att_del','Удалён рабочий из табеля',w.name+(curCar?' · Экипаж '+curCar:''),{car:curCar,target:w.name,danger:true});toast('Сотрудник удалён')}
     catch(err){toast('Ошибка удаления',true)}
    }
   };
@@ -535,7 +568,7 @@
  }
 
  Object.assign(Adm, {
-  attCurYm, attShiftYm, drawAtt, attAddWorker, attToggle, attMergeManualToApp,
+  attCurYm, attShiftYm, drawAtt, attAddWorker, attToggle, attMergeManualToApp, attDeleteWorker, clearAttBusy,
   openAttWorkerModal, openCrewOffModal, attExportCsv, attCopyReport
  });
 })(window.Adm);

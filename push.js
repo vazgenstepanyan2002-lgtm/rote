@@ -11,6 +11,30 @@
   let _workerUrl = (() => { try { return localStorage.getItem(LS_URL) || ''; } catch (e) { return ''; } })();
   let _urlBound = false;
   let _syncInFlight = null;
+  let _syncGen = 0;
+  const _localDisabled = {};
+
+  function optOutKey(role) {
+    const r = role || _ctx.role;
+    if (r === 'driver') return 'PUSH_OPT_OUT_drv';
+    if (r === 'subadmin') return 'PUSH_OPT_OUT_sub';
+    if (r === 'admin') return 'PUSH_OPT_OUT_adm';
+    return LS_OPT_OUT;
+  }
+
+  function isOptedOut(role) {
+    const r = role || _ctx.role;
+    if (r === 'driver') return false;
+    try {
+      return localStorage.getItem(optOutKey(r)) === '1' || localStorage.getItem(LS_OPT_OUT) === '1';
+    } catch (e) { return false; }
+  }
+
+  function ctxKey(role, uid) {
+    const r = role !== undefined ? role : _ctx.role;
+    const u = uid !== undefined ? uid : _ctx.uid;
+    return String(r || '') + ':' + String(u || '');
+  }
 
   function urlBase64ToUint8Array(base64String) {
     const clean = String(base64String || '').replace(/-/g, '+').replace(/_/g, '/');
@@ -40,7 +64,7 @@
   function isIosSafariBrowser() {
     try {
       const ua = navigator.userAgent || '';
-      const isIos = /iPhone|iPad|iPod/i.test(ua);
+      const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
       const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
       return isIos && !standalone;
     } catch (e) { return false; }
@@ -77,8 +101,9 @@
   }
 
   async function setWorkerUrl(raw) {
-    const clean = normWorkerUrl(raw);
-    if (raw && !clean) throw new Error('URL должен начинаться с https://');
+    const trimmed = String(raw || '').trim();
+    const clean = normWorkerUrl(trimmed);
+    if (trimmed && !clean) throw new Error('URL должен начинаться с https://');
     const db = _ctx.db || (window.firebase && firebase.apps && firebase.apps.length && firebase.database());
     if (!db) throw new Error('Нет подключения к базе');
     await db.ref('config/pushUrl').set(clean || null);
@@ -101,7 +126,7 @@
     try {
       db.ref('config/pushUrl').on('value', snap => {
         cacheWorkerUrl(snap.val() || '');
-      }, () => {});
+      }, () => { _urlBound = false; });
     } catch (e) { _urlBound = false; }
   }
 
@@ -109,11 +134,12 @@
     if (!('serviceWorker' in navigator)) return null;
     try {
       const reg = await navigator.serviceWorker.getRegistration();
-      if (reg) return reg;
+      if (reg && reg.active) return reg;
+      let tm = null;
       return await Promise.race([
         navigator.serviceWorker.ready,
-        new Promise(res => setTimeout(() => res(null), 5000))
-      ]);
+        new Promise(res => { tm = setTimeout(() => res(null), 5000); })
+      ]).finally(() => { if (tm) clearTimeout(tm); });
     } catch (e) { return null; }
   }
 
@@ -131,8 +157,8 @@
 
   async function syncSubscription(force) {
     if (!isSupported()) return { ok: false, reason: isIosSafariBrowser() ? 'ios_pwa' : 'unsupported' };
-    if (!force && _ctx.role !== 'driver') {
-      try { if (localStorage.getItem(LS_OPT_OUT) === '1') return { ok: false, reason: 'opt_out' }; } catch (e) {}
+    if (!force && isOptedOut(_ctx.role)) {
+      return { ok: false, reason: 'opt_out' };
     }
     if (getPermission() !== 'granted') return { ok: false, reason: getPermission() };
 
@@ -142,11 +168,19 @@
     if (_ctx.role === 'driver' && !_ctx.uid) return { ok: false, reason: 'no_uid' };
 
     if (_syncInFlight && !force) return _syncInFlight;
-    _syncInFlight = (async () => {
+    if (force) _syncGen++;
+    const gen = _syncGen;
+    const snapRole = _ctx.role;
+    const snapUid = _ctx.uid;
+    const snapKey = ctxKey(snapRole, snapUid);
+
+    const p = (async () => {
       try {
         const reg = await getRegistration();
+        if (gen !== _syncGen) return { ok: false, reason: 'stale' };
         if (!reg || !reg.pushManager) return { ok: false, reason: 'no_sw' };
         let sub = await reg.pushManager.getSubscription();
+        if (gen !== _syncGen) return { ok: false, reason: 'stale' };
         if (sub && !keysMatch(sub)) {
           try { await sub.unsubscribe(); } catch (e) {}
           sub = null;
@@ -157,44 +191,61 @@
             applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
           });
         }
+        if (gen !== _syncGen) return { ok: false, reason: 'stale' };
         const json = sub.toJSON ? sub.toJSON() : null;
         if (!json || !json.endpoint || !json.keys || !json.keys.p256dh || !json.keys.auth) {
           return { ok: false, reason: 'bad_sub' };
         }
         const legacyId = hashEndpoint(json.endpoint);
-        const subId = makeSubId(json.endpoint, _ctx.role);
-        if (!force && _ctx.role !== 'driver') {
-          try { if (localStorage.getItem(LS_OPT_OUT) === '1') return { ok: false, reason: 'opt_out' }; } catch (e) {}
+        const subId = makeSubId(json.endpoint, snapRole);
+        if (!force && isOptedOut(snapRole)) {
+          return { ok: false, reason: 'opt_out' };
         }
         const rec = {
           endpoint: json.endpoint,
           keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-          role: _ctx.role,
-          uid: _ctx.role === 'driver' ? String(_ctx.uid) : _ctx.role,
+          role: snapRole,
+          uid: snapRole === 'driver' ? String(snapUid) : snapRole,
           lang: (() => { try { return localStorage.getItem('LANG') || 'ru'; } catch (e) { return 'ru'; } })(),
           ua: String(navigator.userAgent || '').slice(0, 120),
           t: Date.now()
         };
+        if (gen !== _syncGen) return { ok: false, reason: 'stale' };
         await db.ref('pushSubs/' + user.uid + '/' + subId).set(rec);
+        if (gen !== _syncGen) {
+          if (_localDisabled[snapKey] || isOptedOut(snapRole)) {
+            db.ref('pushSubs/' + user.uid + '/' + subId).remove().catch(() => {});
+          }
+          return { ok: false, reason: 'stale' };
+        }
         if (legacyId !== subId) {
           db.ref('pushSubs/' + user.uid + '/' + legacyId).remove().catch(() => {});
         }
-        if (force || _ctx.role === 'driver') {
-          try { localStorage.removeItem(LS_OPT_OUT); } catch (e) {}
+        delete _localDisabled[snapKey];
+        if (force || snapRole === 'driver') {
+          try {
+            localStorage.removeItem(optOutKey(snapRole));
+            if (force && snapRole !== 'driver') localStorage.removeItem(LS_OPT_OUT);
+          } catch (e) {}
         }
         return { ok: true, subId };
       } catch (e) {
         return { ok: false, reason: (e && e.code) || (e && e.message) || 'error' };
       } finally {
-        _syncInFlight = null;
+        if (_syncInFlight === p) _syncInFlight = null;
       }
     })();
-    return _syncInFlight;
+    _syncInFlight = p;
+    return p;
   }
 
   async function enable() {
     if (!isSupported()) return { ok: false, reason: isIosSafariBrowser() ? 'ios_pwa' : 'unsupported' };
-    try { localStorage.removeItem(LS_OPT_OUT); } catch (e) {}
+    try {
+      localStorage.removeItem(optOutKey(_ctx.role));
+      if (_ctx.role !== 'driver') localStorage.removeItem(LS_OPT_OUT);
+    } catch (e) {}
+    delete _localDisabled[ctxKey()];
     let perm = getPermission();
     if (perm === 'default') {
       try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; }
@@ -204,8 +255,11 @@
   }
 
   async function disable(keepOptOut = true) {
+    _syncGen++;
+    _syncInFlight = null;
+    _localDisabled[ctxKey()] = true;
     if (keepOptOut) {
-      try { localStorage.setItem(LS_OPT_OUT, '1'); } catch (e) {}
+      try { localStorage.setItem(optOutKey(_ctx.role), '1'); } catch (e) {}
     }
     try {
       const { auth, db } = getFbRefs();
@@ -229,9 +283,8 @@
 
   async function isSubscribed() {
     if (!isSupported() || getPermission() !== 'granted') return false;
-    if (_ctx.role !== 'driver') {
-      try { if (localStorage.getItem(LS_OPT_OUT) === '1') return false; } catch (e) {}
-    }
+    if (isOptedOut(_ctx.role)) return false;
+    if (_localDisabled[ctxKey()]) return false;
     try {
       const reg = await getRegistration();
       const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
@@ -241,12 +294,14 @@
 
   function init(opts) {
     opts = opts || {};
+    _syncGen++;
+    _syncInFlight = null;
     if (opts.role) _ctx.role = opts.role;
     if (opts.uid !== undefined) _ctx.uid = String(opts.uid || '');
     if (opts.db) _ctx.db = opts.db;
     if (opts.auth) _ctx.auth = opts.auth;
     if (_ctx.role === 'driver') {
-      try { localStorage.removeItem(LS_OPT_OUT); } catch (e) {}
+      try { localStorage.removeItem(optOutKey('driver')); } catch (e) {}
     }
     bindConfigUrl();
     if (getPermission() === 'granted') {
