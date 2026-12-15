@@ -45,8 +45,9 @@
   projectId:'eurobaza-c5aa5'
  };
  if(!window.firebase){g('lgMsg').textContent='Не загрузился Firebase. Проверьте интернет и обновите страницу.';return}
- firebase.initializeApp(CFG);
- const auth=firebase.auth(),db=firebase.database();
+ const fbApp=(firebase.apps&&firebase.apps.find(a=>a&&a.name==='admin'))||firebase.initializeApp(CFG,'admin')||null;
+ const auth=(fbApp&&typeof fbApp.auth==='function')?fbApp.auth():firebase.auth();
+ const db=(fbApp&&typeof fbApp.database==='function')?fbApp.database():firebase.database();
 
  const DEFAULT_CREWS=[
   {code:'BB',off:1,note:''},{code:'CC',off:2,note:''},{code:'VV',off:3,note:''},{code:'RR',off:4,note:''},

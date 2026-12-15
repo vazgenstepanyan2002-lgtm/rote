@@ -1028,9 +1028,13 @@
       const sumEl = document.getElementById('dgSummary');
       if (sumEl) sumEl.textContent = 'Проверка сервисов...';
       box.innerHTML = '<div class="empty-box">Проверка сервисов...</div>';
-      const fbOpts = (window.firebase && firebase.apps && firebase.apps.length) ? firebase.app().options : {};
+      const admAuth = window.Adm && window.Adm.auth;
+      const admDb = window.Adm && window.Adm.db;
+      const fbOpts = (admAuth && admAuth.app && admAuth.app.options)
+        || (admDb && admDb.app && admDb.app.options)
+        || ((window.firebase && firebase.apps && firebase.apps.length && typeof firebase.app === 'function' && firebase.app().options) || {});
       const fbKey = fbOpts.apiKey || '', fbDb = fbOpts.databaseURL || '';
-      const curU = window.firebase && firebase.auth && firebase.auth().currentUser;
+      const curU = (admAuth && admAuth.currentUser) || null;
       const idTok = (curU && typeof curU.getIdToken === 'function') ? await curU.getIdToken().catch(() => '') : '';
       const authHdr = idTok ? { Authorization: 'Bearer ' + idTok } : {};
       const proxyUrl = (window.EuroPush && EuroPush.getWorkerUrl && EuroPush.getWorkerUrl())

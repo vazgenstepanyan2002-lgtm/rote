@@ -900,3 +900,10 @@ test('B-45: admin-map.js использует getLang(), сохраняет ADM_
   assert.ok(mapSrc.includes('clearTimeout(S._subSugT)'), 'Таймер подсказок _subSugT должен отменяться в destroyMap и точках сброса');
   assert.ok(mapSrc.includes('if(!g("admMap")||(!S._map&&!S._lfProm))'), 'drawMap должен восстанавливаться после сбоя MapLibre');
 });
+
+test('B-46: admin-core.js изолирует Firebase App под именем "admin", не затрагивая [DEFAULT] сессию', () => {
+  const coreSrc = fs.readFileSync(path.join(ROOT, 'admin-core.js'), 'utf8');
+  assert.ok(coreSrc.includes("firebase.initializeApp(CFG,'admin')"), 'admin-core.js должен инициализировать Firebase с именем "admin"');
+  const commsSrc = fs.readFileSync(path.join(ROOT, 'admin-comms.js'), 'utf8');
+  assert.ok(!commsSrc.includes('firebase.auth().currentUser'), 'admin-comms.js должен читать currentUser из Adm.auth, а не [DEFAULT]');
+});
