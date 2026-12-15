@@ -286,3 +286,30 @@ test('auth.js: B-08/B-11/B-14 защита от спуфинга ADMIN в чат
   assert.equal(env.byId.auGo.disabled, false, 'После разблокировки кнопка входа должна разблокироваться');
   assert.equal(env.byId.auErr.textContent, '');
 });
+
+test('auth.js: бейдж 🛡️ Админ отображается при реальном car=ADMIN (USER_CAR или users/{uid}/car)', async () => {
+  const env = loadAuthFull({
+    storage: { USER_NAME: 'Vazgen', USER_CAR: 'ADMIN', ADM_UID: 'u1', USER_KEY: 'vazgen', DEV_ID: 'd_test_2' },
+    fbOnce: { 'users/u_adm/car': 'ADMIN' }
+  });
+  env.authResolve();
+  await Promise.resolve();
+  await Promise.resolve();
+
+  env.win.openChat();
+  env.fbListeners.get('chat').cb({
+    val: () => ({
+      m1: { uid: 'u1', name: 'Vazgen', car: 'ADMIN', txt: 'Моё сообщение', t: 1000 },
+      m2: { uid: 'u_adm', name: 'Admin', txt: 'Чужое из базы', t: 2000 }
+    })
+  });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  const html = env.byId.chatMsgs.innerHTML;
+  const rows = html.split('<div class="ch-row');
+  const myRow = rows.find(r => r.includes('Моё сообщение')) || '';
+  const admRow = rows.find(r => r.includes('Чужое из базы')) || '';
+  assert.ok(myRow.includes('🛡️ Админ'), 'Своё сообщение с USER_CAR=ADMIN должно показывать бейдж 🛡️ Админ');
+  assert.ok(admRow.includes('🛡️ Админ'), 'Сообщение от пользователя с users/{uid}/car=ADMIN должно показывать бейдж 🛡️ Админ');
+});

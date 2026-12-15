@@ -335,7 +335,12 @@
   }
   function getMsgCar(m){
     const my = ls("ADM_UID") || "";
-    if (m.uid && m.uid === my) return (ls("USER_CAR") || m.car || "").toUpperCase();
+    if (m.uid && m.uid === my){
+      const uc = String(ls("USER_CAR") || "").trim().toUpperCase();
+      if (uc) return uc;
+      const mc = String(m.car || "").trim().toUpperCase();
+      return mc === "ADMIN" ? "" : mc;
+    }
     if (m.uid && _crewCache[m.uid] !== undefined) return _crewCache[m.uid];
     if (m.uid && !_crewLoading[m.uid] && window.firebase && firebase.apps && firebase.apps.length){
       _crewLoading[m.uid] = true;
@@ -345,7 +350,8 @@
         if (_chatOpen) renderChatRows();
       }).catch(() => { _crewLoading[m.uid] = false; });
     }
-    return String(m.car || "").trim().toUpperCase();
+    const mc = String(m.car || "").trim().toUpperCase();
+    return mc === "ADMIN" ? "" : mc;
   }
   function renderChatRows(){
     const box=g("chatMsgs");if(!box)return;const my=ls("ADM_UID")||"";
@@ -357,10 +363,9 @@
       const isMainAdm=adm&&!dlv;
       const mine=Boolean(m.uid&&m.uid===my);
       const msgCar=!adm?getMsgCar(m):"";
-      const safeCar=msgCar==="ADMIN"?"":msgCar;
       const rn=adm?(dlv?"Доставка":"Админ"):(m.name||"Водитель");
       const dispRn=mine?(ls("USER_NAME")||rn):rn;
-      const cb=(!adm&&safeCar)?crewBadgeHtml(safeCar):"";
+      const cb=(!adm&&msgCar)?crewBadgeHtml(msgCar):"";
       const av=!mine?'<div class="ch-av" data-no-i18n="1" style="background:'+(adm?(dlv?"#0284c7":"#ca8a04"):avColor(rn))+'">'+(isMainAdm?"👑":esc(rn.trim().slice(0,2).toUpperCase()))+'</div>':'';
       const au=adm?('<div class="ch-au">'+(dlv?'👩‍💼 Доставка':'👑 Администратор')+'</div>')
         :(!mine?('<div class="ch-au">'+cb+'<span data-no-i18n="1">'+esc(rn)+'</span></div>'):(cb?'<div class="ch-au">'+cb+'<span data-no-i18n="1">'+esc(dispRn)+'</span></div>':''));
