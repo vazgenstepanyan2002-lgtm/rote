@@ -400,9 +400,10 @@ async function applyBatchRecalc(plan){
   let carUpdated=0;
   const tr=await carRef.transaction(car=>{
    carUpdated=0;
-   if(!car||typeof car!=='object'||!car.docs)return;
-   const nextDocs=Object.assign({},car.docs);
-   const nextQty=(car.qty&&typeof car.qty==='object')?Object.assign({},car.qty):{};
+   const srcCar=(car&&typeof car==='object'&&car.docs)?car:preCar;
+   if(!srcCar||typeof srcCar!=='object'||!srcCar.docs)return;
+   const nextDocs=Object.assign({},srcCar.docs);
+   const nextQty=(srcCar.qty&&typeof srcCar.qty==='object')?Object.assign({},srcCar.qty):{};
    for(const item of byCar[carCode]){
     const fresh=nextDocs[item.dk];
     if(!fresh||fresh.type==='manual')continue;
@@ -431,7 +432,7 @@ async function applyBatchRecalc(plan){
     carUpdated++;
    }
    if(!carUpdated)return;
-   return Object.assign({},car,{docs:nextDocs,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
+   return Object.assign({},srcCar,{docs:nextDocs,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
   });
   if(!tr.committed||!carUpdated)continue;
   updatedCount+=carUpdated;

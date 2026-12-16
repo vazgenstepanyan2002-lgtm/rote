@@ -907,3 +907,28 @@ test('B-46: admin-core.js изолирует Firebase App под именем "a
   const commsSrc = fs.readFileSync(path.join(ROOT, 'admin-comms.js'), 'utf8');
   assert.ok(!commsSrc.includes('firebase.auth().currentUser'), 'admin-comms.js должен читать currentUser из Adm.auth, а не [DEFAULT]');
 });
+
+test('B-47: applyBatchRecalc не отменяет транзакцию, если в локальном кэше cars/{code} отсутствуют docs', async () => {
+  const env = createMockEnv();
+  const Adm = env.sandbox.window.Adm;
+  await env.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+
+  env.onceData['cars/RR'] = {
+    qty: { other_a: 2 },
+    docs: {
+      d1: {
+        doc: '0000-13874',
+        it: [{ n: 'Աքսեսուար դռան', c: 'other_a', q: 2 }],
+        p: { other_a: 2 }
+      }
+    }
+  };
+  // В реальном Firebase RTDB при подписке только на qty и t кэш cars/RR не содержит docs
+  env.txData['cars/RR'] = { qty: { other_a: 2 }, t: 100 };
+
+  const updated = await Adm.applyBatchRecalc([
+    { carCode: 'RR', dk: 'd1', edits: [{ n: 'Աքսեսուար դռան', from: 'other_a', to: 'other_d' }] }
+  ]);
+  assert.equal(updated, 1, 'Транзакция должна опираться на preCar, если в кэше transaction нет docs');
+  assert.equal(env.txData['cars/RR'].docs.d1.it[0].c, 'other_d', 'Категория товара должна обновиться в накладной');
+});
