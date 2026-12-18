@@ -676,10 +676,12 @@ function askC(text,ok,icon,noText){return new Promise(res=>{
 (function ptBack(){
  const m=document.getElementById('ptMdl');
  const am=document.getElementById('ptAddMdl');
+ const hm=document.getElementById('histMdl');
  if(!m)return;
- let ptBackTm=null,addBackTm=null,fromPop=false;
+ let ptBackTm=null,addBackTm=null,histBackTm=null,fromPop=false;
  let was=m.classList.contains('open');
  let wasAm=!!(am&&am.classList.contains('open'));
+ let wasHm=!!(hm&&hm.classList.contains('open'));
  new MutationObserver(()=>{
   const now=m.classList.contains('open');
   if(now===was)return;
@@ -712,12 +714,31 @@ function askC(text,ok,icon,noText){return new Promise(res=>{
    }
   }).observe(am,{attributes:true,attributeFilter:['class']});
  }
+ if(hm){
+  new MutationObserver(()=>{
+   const now=hm.classList.contains('open');
+   if(now===wasHm)return;
+   wasHm=now;
+   if(histBackTm){clearTimeout(histBackTm);histBackTm=null}
+   if(now){
+    if(!fromPop){try{history.pushState({histMdl:1},'')}catch(e){}}
+   }else if(!fromPop){
+    try{
+     if(history.state&&history.state.histMdl){
+      histBackTm=setTimeout(()=>{histBackTm=null;if(!hm.classList.contains('open')&&history.state&&history.state.histMdl)history.back()},0);
+     }
+    }catch(e){}
+   }
+  }).observe(hm,{attributes:true,attributeFilter:['class']});
+ }
  window.addEventListener('popstate',()=>{
   if(addBackTm){clearTimeout(addBackTm);addBackTm=null}
   if(ptBackTm){clearTimeout(ptBackTm);ptBackTm=null}
+  if(histBackTm){clearTimeout(histBackTm);histBackTm=null}
   fromPop=true;
   try{
    if(am&&am.classList.contains('open')){am.classList.remove('open');wasAm=false;return}
+   if(hm&&hm.classList.contains('open')){hm.classList.remove('open');wasHm=false;return}
    if(m.classList.contains('open')){m.classList.remove('open');was=false}
   }finally{fromPop=false}
  });
@@ -753,3 +774,236 @@ function askKentron(list){
     m.onclick=e=>{if(e.target===m)done(null)};
   });
 }
+
+(function(){
+  const HIST_KEY='ADDR_HIST',HIST_DAYS=30;
+  const normN=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
+  const isNear=(a,b)=>typeof a.lat==='number'&&Number.isFinite(a.lat)&&typeof a.lon==='number'&&Number.isFinite(a.lon)&&typeof b.lat==='number'&&Number.isFinite(b.lat)&&typeof b.lon==='number'&&Number.isFinite(b.lon)&&Math.hypot((a.lat-b.lat)*111000,(a.lon-b.lon)*85000)<35;
+  function pad2(n){return n<10?'0'+n:String(n)}
+  function histDayKey(ts){
+    const d=new Date(typeof ts==='number'&&Number.isFinite(ts)?ts:Date.now());
+    return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
+  }
+  function histItemKey(it){
+    if(typeof it.lat==='number'&&Number.isFinite(it.lat)&&typeof it.lon==='number'&&Number.isFinite(it.lon)){
+      return 'c_'+Math.round(it.lat*10000)+'_'+Math.round(it.lon*10000);
+    }
+    const s=normN(it.name);let h=0;
+    for(let i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;
+    return 'n_'+(h>>>0).toString(36);
+  }
+  function pruneAddrHist(map,nowMs){
+    const out={},cut=(typeof nowMs==='number'?nowMs:Date.now())-HIST_DAYS*86400000;
+    const cutDay=histDayKey(cut);
+    if(!map||typeof map!=='object')return out;
+    Object.keys(map).sort().reverse().forEach(day=>{
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<cutDay)return;
+      const raw=Array.isArray(map[day])?map[day]:(map[day]&&typeof map[day]==='object'?Object.values(map[day]):[]);
+      const clean=raw.filter(x=>x&&typeof x.name==='string'&&x.name.trim()).map(x=>({
+        name:String(x.name).trim(),
+        lat:typeof x.lat==='number'&&Number.isFinite(x.lat)?x.lat:null,
+        lon:typeof x.lon==='number'&&Number.isFinite(x.lon)?x.lon:null,
+        ts:typeof x.ts==='number'&&Number.isFinite(x.ts)?x.ts:Date.now()
+      })).sort((a,b)=>b.ts-a.ts);
+      if(clean.length)out[day]=clean;
+    });
+    return out;
+  }
+  function upsertAddrHist(map,item,nowMs){
+    const cur=pruneAddrHist(map,nowMs);
+    if(!item||!item.name)return{map:cur,dayKey:'',itemKey:'',entry:null};
+    const ts=typeof item.ts==='number'&&Number.isFinite(item.ts)?item.ts:(typeof nowMs==='number'?nowMs:Date.now());
+    const dayKey=histDayKey(ts);
+    const entry={
+      name:String(item.name).trim(),
+      lat:typeof item.lat==='number'&&Number.isFinite(item.lat)?item.lat:null,
+      lon:typeof item.lon==='number'&&Number.isFinite(item.lon)?item.lon:null,
+      ts:ts
+    };
+    const list=Array.isArray(cur[dayKey])?cur[dayKey].slice():[];
+    const idx=list.findIndex(x=>normN(x.name)===normN(entry.name)||isNear(x,entry));
+    if(idx>=0){
+      if(entry.ts>=list[idx].ts)list[idx]=entry;
+    }else{
+      list.unshift(entry);
+    }
+    list.sort((a,b)=>b.ts-a.ts);
+    cur[dayKey]=list;
+    return{map:pruneAddrHist(cur,nowMs),dayKey:dayKey,itemKey:histItemKey(entry),entry:entry};
+  }
+  function mergeAddrHist(localMap,remoteMap,nowMs){
+    let res=pruneAddrHist(localMap,nowMs);
+    if(remoteMap&&typeof remoteMap==='object'){
+      Object.keys(remoteMap).forEach(day=>{
+        const raw=Array.isArray(remoteMap[day])?remoteMap[day]:(remoteMap[day]&&typeof remoteMap[day]==='object'?Object.values(remoteMap[day]):[]);
+        raw.forEach(it=>{
+          if(it&&it.name){
+            const ts=typeof it.ts==='number'&&Number.isFinite(it.ts)?it.ts:Date.parse(day+'T12:00:00');
+            res=upsertAddrHist(res,{name:it.name,lat:it.lat,lon:it.lon,ts:ts},nowMs).map;
+          }
+        });
+      });
+    }
+    return pruneAddrHist(res,nowMs);
+  }
+  function loadHist(){
+    try{
+      const raw=window.StorageService?window.StorageService.getJSON(HIST_KEY,{}):JSON.parse(localStorage.getItem(HIST_KEY)||'{}');
+      return pruneAddrHist(raw);
+    }catch(e){return{}}
+  }
+  function saveHist(map){
+    const clean=pruneAddrHist(map);
+    try{
+      if(window.StorageService)window.StorageService.setJSON(HIST_KEY,clean);
+      else localStorage.setItem(HIST_KEY,JSON.stringify(clean));
+    }catch(e){}
+    return clean;
+  }
+  function getFbRef(sub){
+    try{
+      const uid=localStorage.getItem('ADM_UID')||'';
+      if(!uid||!window.firebase||!firebase.apps||!firebase.apps.length)return null;
+      const u=firebase.auth&&firebase.auth().currentUser;
+      if(!u||!u.uid)return null;
+      return firebase.database().ref('users/'+uid+'/addrHistory'+(sub?'/'+sub:''));
+    }catch(e){return null}
+  }
+  function recordAddrHist(item){
+    if(!item||!item.name)return;
+    const u=upsertAddrHist(loadHist(),item);
+    saveHist(u.map);
+    if(u.dayKey&&u.itemKey&&u.entry){
+      const r=getFbRef(u.dayKey+'/'+u.itemKey);
+      if(r){try{r.set(u.entry).catch(()=>{})}catch(e){}}
+    }
+  }
+  function fmtDayTitle(day){
+    const now=Date.now(),tKey=histDayKey(now),yKey=histDayKey(now-86400000);
+    if(day===tKey)return 'Сегодня';
+    if(day===yKey)return 'Вчера';
+    const parts=day.split('-');
+    return parts.length===3?parts[2]+'.'+parts[1]+'.'+parts[0]:day;
+  }
+  function fmtTime(ts){
+    const d=new Date(ts);
+    return pad2(d.getHours())+':'+pad2(d.getMinutes());
+  }
+  let _histData={};
+  function renderAddrHist(){
+    const box=$('histList');if(!box)return;
+    _histData=loadHist();
+    const days=Object.keys(_histData).sort().reverse();
+    if(!days.length){
+      box.innerHTML='<div class="pt-empty"><div class="pt-empty-ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div><b>История адресов пуста</b><span>Добавляйте адреса в маршрут — они автоматически сохранятся здесь по дням.</span></div>';
+      return;
+    }
+    box.innerHTML=days.map(day=>{
+      const list=_histData[day]||[];
+      const rows=list.map((it,idx)=>
+        '<div class="hist-it" onclick="addFromHist(\''+esc(day)+'\','+idx+')">'
+        +'<span class="hist-ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span>'
+        +'<span class="hist-tx" data-no-i18n="1">'+esc(it.name)+'</span>'
+        +'<span class="hist-tm">'+fmtTime(it.ts)+'</span>'
+        +'<span class="hist-add">＋</span>'
+        +'</div>'
+      ).join('');
+      return '<div class="hist-day">'
+        +'<div class="hist-day-hd">'
+        +'<span class="hist-day-t"><span>'+esc(fmtDayTitle(day))+'</span><span class="hist-cnt">'+list.length+'</span></span>'
+        +'<span class="hist-day-acts">'
+        +'<button type="button" class="hist-all" onclick="addDayFromHist(\''+esc(day)+'\')">＋ Весь день</button>'
+        +'<button type="button" class="hist-del" onclick="delHistDay(\''+esc(day)+'\')" aria-label="Удалить день">🗑️</button>'
+        +'</span></div>'
+        +'<div class="hist-items">'+rows+'</div>'
+        +'</div>';
+    }).join('');
+  }
+  async function syncAddrHistFromServer(){
+    const r=getFbRef('');
+    if(!r)return;
+    try{
+      const snap=await Promise.race([
+        r.once('value'),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),4000))
+      ]);
+      const val=snap&&snap.val?snap.val():null;
+      if(val&&typeof val==='object'){
+        const merged=mergeAddrHist(loadHist(),val);
+        saveHist(merged);
+        const m=$('histMdl');
+        if(m&&m.classList.contains('open'))renderAddrHist();
+      }
+    }catch(e){}
+  }
+  function openAddrHist(){
+    const m=$('histMdl');if(!m)return;
+    renderAddrHist();
+    m.classList.add('open');
+    syncAddrHistFromServer();
+  }
+  async function addFromHist(day,idx){
+    if(window.checkUserPerm&&!checkUserPerm('route_add'))return;
+    const list=_histData[day]||[],it=list[idx];
+    if(!it)return;
+    const dup=P.find(x=>normN(x.name)===normN(it.name)||isNear(x,it));
+    if(dup&&typeof askC==='function'){
+      const ok=await askC('Адрес уже есть в списке:\n«'+dup.name+'»\n\nДобавить ещё раз?','Добавить','⚠️');
+      if(!ok)return;
+    }
+    P.push({name:it.name,lat:it.lat,lon:it.lon});
+    save();
+    recordAddrHist({name:it.name,lat:it.lat,lon:it.lon});
+    renderAddrHist();
+    window.toast&&toast('Адрес добавлен');
+  }
+  function addDayFromHist(day){
+    if(window.checkUserPerm&&!checkUserPerm('route_add'))return;
+    const list=_histData[day]||[];
+    if(!list.length)return;
+    let added=0;
+    list.forEach(it=>{
+      const dup=P.find(x=>normN(x.name)===normN(it.name)||isNear(x,it));
+      if(!dup){
+        P.push({name:it.name,lat:it.lat,lon:it.lon});
+        added++;
+      }
+    });
+    if(added>0){
+      save();
+      window.toast&&toast('Добавлено адресов: '+added);
+      const m=$('histMdl');if(m)m.classList.remove('open');
+    }else{
+      window.toast&&toast('Все адреса этого дня уже в списке');
+    }
+  }
+  async function delHistDay(day){
+    const ok=typeof askC==='function'?await askC('Удалить историю за '+fmtDayTitle(day)+'?','Удалить','🗑️'):true;
+    if(!ok)return;
+    const cur=loadHist();
+    delete cur[day];
+    saveHist(cur);
+    const r=getFbRef(day);
+    if(r){try{r.remove().catch(()=>{})}catch(e){}}
+    renderAddrHist();
+    window.toast&&toast('День удалён из истории');
+  }
+  async function clearAddrHist(){
+    const cur=loadHist();
+    if(!Object.keys(cur).length){window.toast&&toast('История уже пуста');return}
+    const ok=typeof askC==='function'?await askC('Очистить всю историю адресов?','Очистить','🗑️'):true;
+    if(!ok)return;
+    saveHist({});
+    const r=getFbRef('');
+    if(r){try{r.remove().catch(()=>{})}catch(e){}}
+    renderAddrHist();
+    window.toast&&toast('История адресов очищена');
+  }
+  window.recordAddrHist=recordAddrHist;
+  window.openAddrHist=openAddrHist;
+  window.addFromHist=addFromHist;
+  window.addDayFromHist=addDayFromHist;
+  window.delHistDay=delHistDay;
+  window.clearAddrHist=clearAddrHist;
+  window._addrHistUtils={histDayKey,histItemKey,pruneAddrHist,upsertAddrHist,mergeAddrHist};
+})();

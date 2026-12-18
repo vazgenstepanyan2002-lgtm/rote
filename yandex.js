@@ -193,6 +193,7 @@ async function addPick(it){
  if(dup&&typeof askC==='function'){const ok=await askC('Адрес уже есть в списке:\n«'+dup.name+'»\n\nДобавить ещё раз?','Добавить','⚠️');if(!ok)return;}
  saveAdrCache({name:name,lat:lat,lon:lon,exact:exact});
  P.push({name:name,lat:lat,lon:lon});
+ if(window.recordAddrHist)recordAddrHist({name:name,lat:lat,lon:lon});
  const ia=document.getElementById('a');if(ia)ia.value='';
  _pick=null;
  showList([]);
