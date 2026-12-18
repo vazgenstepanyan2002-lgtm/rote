@@ -556,7 +556,7 @@ function openAdmSumModal(code,subKey,openDocs,opts){
  const grpKeys=isCur?[]:(mergeMonth&&rec0.m?Object.keys(c.hist).filter(k=>c.hist[k]&&c.hist[k].m===rec0.m):[subKey]);
  const rec=isCur?null:(grpKeys.length>1?mergeHistRecs(grpKeys.map(k=>c.hist[k])):rec0);
  const title=isCur?"Текущий месяц":monthName(rec.m||subKey),sub=isCur?"не сохранён":("сохранено "+ago(rec.t));
- let docQ="",addrQ="",ahOpenState=false;
+ let docQ="",addrQ="",docsOpenState=!!openDocs,ahOpenState=false;
  const build=(op)=>{
   const c=parseCar(code);
   const prevMK=isCur?carPrevMonth(code,c.qty>0||c.sum>0):"";
@@ -810,9 +810,9 @@ function openAdmSumModal(code,subKey,openDocs,opts){
    }catch(err){toast("Ошибка удаления",true)}
    return;
   }
-  const dTog=e.target.closest("[data-doc-day-tog]");if(dTog){const d=dTog.closest(".adm-doc-day");if(d){d.classList.toggle("col");const ch=d.querySelector(".adm-doc-day-chv");if(ch)ch.textContent=d.classList.contains("col")?"▸":"▾"}return}const ed=e.target.closest("[data-doc-edit]");if(ed){openAdmDocEditModal(code,ed.dataset.docEdit);return}const dl=e.target.closest("[data-doc-del]");if(dl){cancelAdmDoc(code,dl.dataset.docDel,dl);return}const fb=e.target.closest("[data-aseg] button");if(fb){flt=fb.dataset.f;root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b===fb));apply();return}const tg=e.target.closest("[data-atog]");if(tg){const card=tg.closest(".sum-cat");if(card){card.classList.toggle("open");if(card.hasAttribute("data-addr-cat"))ahOpenState=card.classList.contains("open");const ch=card.querySelector(".sum-chv");if(ch)ch.textContent=card.classList.contains("open")?"▾":"▸"}}});
+  const dTog=e.target.closest("[data-doc-day-tog]");if(dTog){const d=dTog.closest(".adm-doc-day");if(d){d.classList.toggle("col");const ch=d.querySelector(".adm-doc-day-chv");if(ch)ch.textContent=d.classList.contains("col")?"▸":"▾"}return}const ed=e.target.closest("[data-doc-edit]");if(ed){openAdmDocEditModal(code,ed.dataset.docEdit);return}const dl=e.target.closest("[data-doc-del]");if(dl){cancelAdmDoc(code,dl.dataset.docDel,dl);return}const fb=e.target.closest("[data-aseg] button");if(fb){flt=fb.dataset.f;root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b===fb));apply();return}const tg=e.target.closest("[data-atog]");if(tg){const card=tg.closest(".sum-cat");if(card){card.classList.toggle("open");if(card.hasAttribute("data-docs-cat"))docsOpenState=card.classList.contains("open");if(card.hasAttribute("data-addr-cat"))ahOpenState=card.classList.contains("open");const ch=card.querySelector(".sum-chv");if(ch)ch.textContent=card.classList.contains("open")?"▾":"▸"}}});
  root.addEventListener("input",e=>{if(e.target&&e.target.matches("[data-addrsrch]")){addrQ=e.target.value;applyAddrFilter();return}if(e.target&&e.target.matches("[data-docsrch]")){docQ=e.target.value;applyDocFilter();return}if(e.target&&e.target.matches("[data-asrch]")){q=e.target.value.trim().toLowerCase();apply()}});
- ov._refresh=()=>{const st=root.scrollTop;root.innerHTML=build(true);
+ ov._refresh=()=>{const st=root.scrollTop;root.innerHTML=build(docsOpenState);
   if(saveBtn&&isCur){const cNow=parseCar(code);saveBtn.hidden=!(cNow.qty>0||cNow.sum>0)}
   if(flt!=="all")root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b.dataset.f===flt));
   const si=root.querySelector("[data-asrch]");if(si&&q)si.value=q;
