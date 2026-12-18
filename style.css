@@ -1173,7 +1173,11 @@ ol#l.col,#clrDoneBtn.col{display:none!important}
 
 /* ADDR-HIST */
 .top-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+body:has(#l:empty) .top-acts{grid-template-columns:1fr}
 .top-acts button{margin-top:0!important}
+.pt-empty-ic{display:flex;justify-content:center;margin-bottom:8px;color:#38bdf8}
+.pt-empty b{display:block;color:#f8fafc;font-size:14.5px;margin-bottom:4px}
+.pt-empty span{display:block;line-height:1.4}
 #histBtn{background:linear-gradient(135deg,rgba(30,41,59,.92),rgba(15,23,42,.95))!important;border:1px solid rgba(56,189,248,.3)!important;color:#e0f2fe!important}
 #histBtn:active{transform:scale(.98)}
 .hist-day{background:rgba(15,23,42,.62);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:8px}
