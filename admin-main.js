@@ -806,7 +806,10 @@ function openPermsModal(uid){
       {k:'route_shift',n:'Переключение смены (День/Ночь)'},
       {k:'route_map',n:'Карта маршрута'},
       {k:'route_pts',n:'Точки без адреса (просмотр)'},
-      {k:'route_pts_add',n:'Добавление / удаление точек'}
+      {k:'route_pts_add',n:'Добавление / удаление точек'},
+      {k:'hist_open',n:'История адресов (просмотр)'},
+      {k:'hist_add',n:'Добавление из истории адресов'},
+      {k:'hist_del',n:'Удаление / очистка истории адресов'}
     ]},
     {title:'Бонусы и накладные',items:[
       {k:'bon_open',n:'Открытие раздела «Бонусы»'},
@@ -1320,6 +1323,7 @@ function openSelectModal(){
   else if(a==='subopen'){Adm.openAdmSumModal(S.SEL,b.dataset.sub)}
   else if(a==='subback'){delete S.OPEN['sub|'+S.SEL];draw()}
   else if(a==='open-car-sum'){e.stopPropagation();Adm.openAdmSumModal(b.dataset.id,b.dataset.sub||"cur")}
+  else if(a==='open-car-addr-hist'){e.stopPropagation();if(typeof Adm.openCarAddrHistModal==='function')Adm.openCarAddrHistModal(b.dataset.id)}
   else if(a==='open-car-month'){e.stopPropagation();const cv=Adm.parseCar(b.dataset.id);const hk=Object.keys(cv.hist).find(k=>cv.hist[k]&&cv.hist[k].m===b.dataset.m);if(hk)Adm.openAdmSumModal(b.dataset.id,hk,false,{mergeMonth:true});else{S.SEL=b.dataset.id;draw()}}
   else if(a==='opensel'){e.stopPropagation();openSelectModal()}
   else if(a==='open-tariffs'){e.stopPropagation();Adm.openTariffsModal()}

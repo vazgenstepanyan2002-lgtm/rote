@@ -803,7 +803,9 @@ function askKentron(list){
         name:String(x.name).trim(),
         lat:typeof x.lat==='number'&&Number.isFinite(x.lat)?x.lat:null,
         lon:typeof x.lon==='number'&&Number.isFinite(x.lon)?x.lon:null,
-        ts:typeof x.ts==='number'&&Number.isFinite(x.ts)?x.ts:Date.now()
+        ts:typeof x.ts==='number'&&Number.isFinite(x.ts)?x.ts:Date.now(),
+        by:x.by?String(x.by).trim():'',
+        uid:x.uid?String(x.uid).trim():''
       })).sort((a,b)=>b.ts-a.ts);
       if(clean.length)out[day]=clean;
     });
@@ -818,7 +820,9 @@ function askKentron(list){
       name:String(item.name).trim(),
       lat:typeof item.lat==='number'&&Number.isFinite(item.lat)?item.lat:null,
       lon:typeof item.lon==='number'&&Number.isFinite(item.lon)?item.lon:null,
-      ts:ts
+      ts:ts,
+      by:item.by?String(item.by).trim():'',
+      uid:item.uid?String(item.uid).trim():''
     };
     const list=Array.isArray(cur[dayKey])?cur[dayKey].slice():[];
     const idx=list.findIndex(x=>normN(x.name)===normN(entry.name)||isNear(x,entry));
@@ -839,7 +843,7 @@ function askKentron(list){
         raw.forEach(it=>{
           if(it&&it.name){
             const ts=typeof it.ts==='number'&&Number.isFinite(it.ts)?it.ts:Date.parse(day+'T12:00:00');
-            res=upsertAddrHist(res,{name:it.name,lat:it.lat,lon:it.lon,ts:ts},nowMs).map;
+            res=upsertAddrHist(res,{name:it.name,lat:it.lat,lon:it.lon,ts:ts,by:it.by,uid:it.uid},nowMs).map;
           }
         });
       });
@@ -860,6 +864,12 @@ function askKentron(list){
     }catch(e){}
     return clean;
   }
+  function getUserCar(){
+    try{
+      const c=String(localStorage.getItem('USER_CAR')||'').trim().toUpperCase();
+      return c&&c!=='ADMIN'?c:'';
+    }catch(e){return ''}
+  }
   function getFbRef(sub){
     try{
       const uid=localStorage.getItem('ADM_UID')||'';
@@ -869,13 +879,28 @@ function askKentron(list){
       return firebase.database().ref('users/'+uid+'/addrHistory'+(sub?'/'+sub:''));
     }catch(e){return null}
   }
+  function getCarFbRef(sub){
+    try{
+      const car=getUserCar();
+      if(!car||!window.firebase||!firebase.apps||!firebase.apps.length)return null;
+      const u=firebase.auth&&firebase.auth().currentUser;
+      if(!u||!u.uid)return null;
+      return firebase.database().ref('cars/'+car+'/addrHistory'+(sub?'/'+sub:''));
+    }catch(e){return null}
+  }
   function recordAddrHist(item){
     if(!item||!item.name)return;
-    const u=upsertAddrHist(loadHist(),item);
+    let by='',uid='';
+    try{by=String(localStorage.getItem('USER_NAME')||'').trim();uid=String(localStorage.getItem('ADM_UID')||'').trim()}catch(e){}
+    const u=upsertAddrHist(loadHist(),{name:item.name,lat:item.lat,lon:item.lon,ts:item.ts,by:item.by||by,uid:item.uid||uid});
     saveHist(u.map);
     if(u.dayKey&&u.itemKey&&u.entry){
-      const r=getFbRef(u.dayKey+'/'+u.itemKey);
-      if(r){try{r.set(u.entry).catch(()=>{})}catch(e){}}
+      const rc=getCarFbRef(u.dayKey+'/'+u.itemKey);
+      if(rc){try{rc.set(u.entry).catch(()=>{})}catch(e){}}
+      else{
+        const r=getFbRef(u.dayKey+'/'+u.itemKey);
+        if(r){try{r.set(u.entry).catch(()=>{})}catch(e){}}
+      }
     }
   }
   function fmtDayTitle(day){
@@ -929,16 +954,18 @@ function askKentron(list){
     });
   }
   async function syncAddrHistFromServer(){
-    const r=getFbRef('');
-    if(!r)return;
+    const rc=getCarFbRef(''),ru=getFbRef('');
+    if(!rc&&!ru)return;
     try{
-      const snap=await Promise.race([
-        r.once('value'),
+      const readOne=ref=>ref?Promise.race([
+        ref.once('value'),
         new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),4000))
-      ]);
-      const val=snap&&snap.val?snap.val():null;
-      if(val&&typeof val==='object'){
-        const merged=mergeAddrHist(loadHist(),val);
+      ]).then(s=>s&&s.val?s.val():null).catch(()=>null):Promise.resolve(null);
+      const [cVal,uVal]=await Promise.all([readOne(rc),readOne(ru)]);
+      let merged=loadHist(),changed=false;
+      if(uVal&&typeof uVal==='object'){merged=mergeAddrHist(merged,uVal);changed=true}
+      if(cVal&&typeof cVal==='object'){merged=mergeAddrHist(merged,cVal);changed=true}
+      if(changed){
         saveHist(merged);
         const m=$('histMdl');
         if(m&&m.classList.contains('open'))renderAddrHist();
@@ -946,13 +973,14 @@ function askKentron(list){
     }catch(e){}
   }
   function openAddrHist(){
+    if(window.checkUserPerm&&!checkUserPerm('hist_open'))return;
     const m=$('histMdl');if(!m)return;
     renderAddrHist();
     m.classList.add('open');
     syncAddrHistFromServer();
   }
   async function addFromHist(day,idx){
-    if(window.checkUserPerm&&!checkUserPerm('route_add'))return;
+    if(window.checkUserPerm&&(!checkUserPerm('hist_add')||!checkUserPerm('route_add')))return;
     const list=_histData[day]||[],it=list[idx];
     if(!it)return;
     const dup=P.find(x=>normN(x.name)===normN(it.name)||isNear(x,it));
@@ -967,7 +995,7 @@ function askKentron(list){
     window.toast&&toast('Адрес добавлен');
   }
   function addDayFromHist(day){
-    if(window.checkUserPerm&&!checkUserPerm('route_add'))return;
+    if(window.checkUserPerm&&(!checkUserPerm('hist_add')||!checkUserPerm('route_add')))return;
     const list=_histData[day]||[];
     if(!list.length)return;
     let added=0;
@@ -987,22 +1015,28 @@ function askKentron(list){
     }
   }
   async function delHistDay(day){
+    if(window.checkUserPerm&&!checkUserPerm('hist_del'))return;
     const ok=typeof askC==='function'?await askC('Удалить историю за '+fmtDayTitle(day)+'?','Удалить','🗑️'):true;
     if(!ok)return;
     const cur=loadHist();
     delete cur[day];
     saveHist(cur);
+    const rc=getCarFbRef(day);
+    if(rc){try{rc.remove().catch(()=>{})}catch(e){}}
     const r=getFbRef(day);
     if(r){try{r.remove().catch(()=>{})}catch(e){}}
     renderAddrHist();
     window.toast&&toast('День удалён из истории');
   }
   async function clearAddrHist(){
+    if(window.checkUserPerm&&!checkUserPerm('hist_del'))return;
     const cur=loadHist();
     if(!Object.keys(cur).length){window.toast&&toast('История уже пуста');return}
     const ok=typeof askC==='function'?await askC('Очистить всю историю адресов?','Очистить','🗑️'):true;
     if(!ok)return;
     saveHist({});
+    const rc=getCarFbRef('');
+    if(rc){try{rc.remove().catch(()=>{})}catch(e){}}
     const r=getFbRef('');
     if(r){try{r.remove().catch(()=>{})}catch(e){}}
     renderAddrHist();

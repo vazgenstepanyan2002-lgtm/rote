@@ -764,7 +764,7 @@ function drawTotals(){
    h+="<div style=\"margin-bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(245,158,11,.13);border:1px solid rgba(251,191,36,.38);color:#fde047;font-size:12.5px;line-height:1.45\">⚠️ <b>Несохранённые бонусы с прошлого месяца:</b> "+prevCars.map(x=>"<span data-no-i18n=\"1\" style=\"font-weight:800;text-decoration:underline;cursor:pointer\" data-act=\"open-car-sum\" data-id=\""+esc(x.code)+"\" data-sub=\"cur\">"+esc(x.code)+"</span> ("+esc(monthName(x.pm))+")").join(", ")+"</div>";
   }
   h+="<div class=\"sum-dash\"><div class=\"sum-lbl\">Текущий месяц · по экипажам</div><div class=\"sum-top\"><div class=\"sum-val\">"+fm(sum)+" <span>"+CUR+"</span></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b>"+fm(qty)+"</b><span>штук</span></div><div class=\"sum-kpi\"><b>"+curList.length+"</b><span>экипажей</span></div></div></div>"+(curList.length?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:12px;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csvcur\">"+icDl+"<span>Скачать Excel по экипажам</span></button>":"")+"</div>";
-  if(curList.length){h+="<div class=\"sec\">Экипажи в текущем месяце ("+curList.length+")</div>"+curList.map(x=>{const dc=Object.keys((S.CARS[x.code]&&S.CARS[x.code].docs)||{}).length,pm=carPrevMonth(x.code,x.qty>0||x.sum>0),pmTag=pm?"<span style=\"display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.42);color:#fde047;font-size:10.5px;font-weight:700\">⚠️ "+esc(monthName(pm))+"</span>":"";return"<div class=\"st-row\" data-act=\"open-car-sum\" data-id=\""+esc(x.code)+"\" data-sub=\"cur\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(x.code)+"<div style=\"min-width:0\"><div class=\"st-nm\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(x.code)+"</span>"+pmTag+"</div><div class=\"st-qt\"><span>"+fm(x.qty)+" шт</span>"+(dc?" · "+dc+" док.":"")+(x.crew.length?" · <span data-no-i18n=\"1\">"+esc(x.crew.join(", "))+"</span>":"")+"</div></div></div><div class=\"rv\" style=\"font-size:13.5px\">"+money(x.sum)+"<span class=\"rv-chev\">›</span></div></div>"}).join("")}
+  if(curList.length){h+="<div class=\"sec\">Экипажи в текущем месяце ("+curList.length+")</div>"+curList.map(x=>{const dc=Object.keys((S.CARS[x.code]&&S.CARS[x.code].docs)||{}).length,ahCnt=countCarAddrHist(x.code),pm=carPrevMonth(x.code,x.qty>0||x.sum>0),pmTag=pm?"<span style=\"display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.42);color:#fde047;font-size:10.5px;font-weight:700\">⚠️ "+esc(monthName(pm))+"</span>":"",addrBtn=x.code!=="ADMIN"?"<button type=\"button\" data-act=\"open-car-addr-hist\" data-id=\""+esc(x.code)+"\" style=\"margin-left:6px;padding:3px 8px;border-radius:9px;background:rgba(56,189,248,.13);border:1px solid rgba(56,189,248,.35);color:#7dd3fc;font-size:11px;font-weight:700;cursor:pointer;line-height:1.2;flex-shrink:0\" aria-label=\"История адресов\">📍"+(ahCnt?" "+ahCnt:"")+"</button>":"";return"<div class=\"st-row\" data-act=\"open-car-sum\" data-id=\""+esc(x.code)+"\" data-sub=\"cur\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(x.code)+"<div style=\"min-width:0\"><div class=\"st-nm\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(x.code)+"</span>"+pmTag+"</div><div class=\"st-qt\"><span>"+fm(x.qty)+" шт</span>"+(dc?" · "+dc+" док.":"")+(x.crew.length?" · <span data-no-i18n=\"1\">"+esc(x.crew.join(", "))+"</span>":"")+"</div></div></div><div style=\"display:flex;align-items:center;flex-shrink:0\">"+addrBtn+"<div class=\"rv\" style=\"font-size:13.5px;margin-left:6px\">"+money(x.sum)+"<span class=\"rv-chev\">›</span></div></div></div>"}).join("")}
   const ms=aggCarMonths(CL);h+="<div class=\"sec\">Архив сохранённых месяцев ("+ms.length+")</div>";
   if(!ms.length)h+="<div class=\"empty-box\">"+(S._carsHistLoading?"Загрузка архивов...":"Сохранённых итогов по экипажам пока нет.")+"</div>";
   h+=ms.map(x=>{const key="all|"+x.m,op=!!S.OPEN[key];return"<div class=\"mr col\" data-act=\"month\" data-key=\""+esc(key)+"\"><div class=\"mrt\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span> · <span>машин: "+x.cars.length+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div><span class=\"ar\">"+(op?"▾":"▸")+"</span></div>"+(op?"<div class=\"dt\">"+x.cars.map(cv=>"<div class=\"st-row\" data-act=\"open-car-month\" data-id=\""+esc(cv.code)+"\" data-m=\""+esc(x.m)+"\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(cv.code)+"<div style=\"min-width:0\"><div class=\"st-nm\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(cv.code)+"</span></div><div class=\"st-qt\"><span>"+fm(cv.qty)+" шт</span>"+(cv.crew&&cv.crew.length?" · <span data-no-i18n=\"1\">"+esc(cv.crew.join(", "))+"</span>":"")+"</div></div></div><div class=\"rv\" style=\"font-size:13.5px\">"+money(cv.sum)+"<span class=\"rv-chev\">›</span></div></div>").join("")+"<button type=\"button\" class=\"cp-btn\" style=\"background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csvmonth\" data-m=\""+esc(x.m)+"\">"+icDl+"<span>Скачать Excel за "+esc(monthName(x.m))+"</span></button></div>":"")+"</div>"}).join("");
@@ -775,7 +775,8 @@ function drawTotals(){
   if(singlePrevMK){
    h+="<div style=\"margin-bottom:10px;padding:10px 12px;border-radius:14px;background:rgba(245,158,11,.13);border:1px solid rgba(251,191,36,.38);color:#fde047;font-size:12.5px;line-height:1.45;cursor:pointer\" data-act=\"subopen\" data-sub=\"cur\">⚠️ <b>Бонусы с прошлого месяца (<span data-no-i18n=\"1\">"+esc(monthName(singlePrevMK))+"</span>).</b> Нажмите, чтобы проверить и сохранить итоги.</div>";
   }
-  h+="<div class=\"sum-dash sum-dash-btn\" data-act=\"subopen\" data-sub=\"cur\"><div class=\"sum-lbl\">Текущий месяц · открыть ›</div><div class=\"sum-top\"><div><div class=\"sum-val\">"+fm(c.sum)+" <span>"+CUR+"</span></div><div style=\"font-size:12px;color:#8b9bb4;margin-top:4px\">"+(c.crew.length?"<span>Экипаж</span>: <span data-no-i18n=\"1\">"+esc(c.crew.join(", "))+"</span>":"<span>Экипаж не назначен</span>")+"</div></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b>"+fm(c.qty)+"</b><span>штук</span></div>"+(curDocsCount?"<div class=\"sum-kpi\"><b style=\"color:#fde047\">"+curDocsCount+"</b><span>записей</span></div>":"")+"</div></div>"+(c.qty>0||c.sum>0||curDocsCount>0?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:12px;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csv-single-cur\" data-car=\""+esc(S.SEL)+"\">"+icDl+"<span>Открыть таблицу / Excel</span></button>":"")+"</div><div class=\"sec\">Сохранённые итоги</div>";
+  const singleAddrCnt=S.SEL!=="ADMIN"?countCarAddrHist(S.SEL):0;
+  h+="<div class=\"sum-dash sum-dash-btn\" data-act=\"subopen\" data-sub=\"cur\"><div class=\"sum-lbl\">Текущий месяц · открыть ›</div><div class=\"sum-top\"><div><div class=\"sum-val\">"+fm(c.sum)+" <span>"+CUR+"</span></div><div style=\"font-size:12px;color:#8b9bb4;margin-top:4px\">"+(c.crew.length?"<span>Экипаж</span>: <span data-no-i18n=\"1\">"+esc(c.crew.join(", "))+"</span>":"<span>Экипаж не назначен</span>")+"</div></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b>"+fm(c.qty)+"</b><span>штук</span></div>"+(curDocsCount?"<div class=\"sum-kpi\"><b style=\"color:#fde047\">"+curDocsCount+"</b><span>записей</span></div>":"")+"</div></div>"+(c.qty>0||c.sum>0||curDocsCount>0?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:12px;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csv-single-cur\" data-car=\""+esc(S.SEL)+"\">"+icDl+"<span>Открыть таблицу / Excel</span></button>":"")+(S.SEL!=="ADMIN"?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:8px;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.32);color:#7dd3fc\" data-act=\"open-car-addr-hist\" data-id=\""+esc(S.SEL)+"\"><span>📍</span><span>История адресов"+(singleAddrCnt?" ("+singleAddrCnt+")":"")+"</span></button>":"")+"</div><div class=\"sec\">Сохранённые итоги</div>";
   const ks=Object.keys(c.hist).filter(k=>c.hist[k]).sort((a,b)=>{const x=c.hist[a],y=c.hist[b];return(y.m||"")<(x.m||"")?-1:(y.m||"")>(x.m||"")?1:(y.t||0)-(x.t||0)});
   if(!ks.length)h+="<div class=\"empty-box\">"+(S._carsHistLoading?"Загрузка архивов...":("У экипажа "+esc(S.SEL)+" нет сохранённых итогов."))+"</div>";
   h+=ks.map(k=>{const x=c.hist[k];const dBtn=!isSubAdm()?"<button type=\"button\" class=\"xb\" data-act=\"del-car-hist\" data-car=\""+esc(S.SEL)+"\" data-hk=\""+esc(k)+"\" aria-label=\"Удалить\">✕</button>":"";return"<div class=\"mr\" style=\"cursor:pointer\" data-act=\"subopen\" data-sub=\""+esc(k)+"\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span> · <span>сохранено</span> <span>"+esc(ago(x.t))+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div>"+dBtn+"<span class=\"ar\">›</span></div>"}).join("");
@@ -1067,10 +1068,168 @@ function drawTotals(){
   if(Adm.draw)Adm.draw();
  }
 
+ function _ahPad2(n){return n<10?"0"+n:String(n)}
+ function _ahDayKey(ts){const d=new Date(typeof ts==="number"&&Number.isFinite(ts)?ts:Date.now());return d.getFullYear()+"-"+_ahPad2(d.getMonth()+1)+"-"+_ahPad2(d.getDate())}
+ function _ahNormN(t){return String(t||"").toLowerCase().replace(/\s+/g," ").trim()}
+ function _ahNear(a,b){return typeof a.lat==="number"&&Number.isFinite(a.lat)&&typeof a.lon==="number"&&Number.isFinite(a.lon)&&typeof b.lat==="number"&&Number.isFinite(b.lat)&&typeof b.lon==="number"&&Number.isFinite(b.lon)&&Math.hypot((a.lat-b.lat)*111000,(a.lon-b.lon)*85000)<35}
+ function _ahFmtDay(day){
+  const now=Date.now(),t=_ahDayKey(now),y=_ahDayKey(now-86400000);
+  if(day===t)return "Сегодня";
+  if(day===y)return "Вчера";
+  const p=String(day||"").split("-");
+  return p.length===3?p[2]+"."+p[1]+"."+p[0]:day;
+ }
+ function _ahFmtTime(ts){const d=new Date(ts);return _ahPad2(d.getHours())+":"+_ahPad2(d.getMinutes())}
+ function _ahMergeSource(out,src,fallbackBy,fallbackUid){
+  if(!src||typeof src!=="object")return;
+  Object.keys(src).forEach(day=>{
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
+   const raw=Array.isArray(src[day])?src[day]:(src[day]&&typeof src[day]==="object"?Object.values(src[day]):[]);
+   if(!out[day])out[day]=[];
+   const list=out[day];
+   raw.forEach(it=>{
+    if(!it||typeof it.name!=="string"||!it.name.trim())return;
+    const ts=typeof it.ts==="number"&&Number.isFinite(it.ts)?it.ts:(Date.parse(day+"T12:00:00")||Date.now());
+    const entry={
+     name:String(it.name).trim(),
+     lat:typeof it.lat==="number"&&Number.isFinite(it.lat)?it.lat:null,
+     lon:typeof it.lon==="number"&&Number.isFinite(it.lon)?it.lon:null,
+     ts:ts,
+     by:String(it.by||fallbackBy||"").trim(),
+     uid:String(it.uid||fallbackUid||"").trim()
+    };
+    const idx=list.findIndex(x=>_ahNormN(x.name)===_ahNormN(entry.name)||_ahNear(x,entry));
+    if(idx>=0){
+     if(entry.ts>=list[idx].ts)list[idx]=Object.assign({},list[idx],entry,{by:entry.by||list[idx].by,uid:entry.uid||list[idx].uid});
+    }else list.push(entry);
+   });
+   list.sort((a,b)=>b.ts-a.ts);
+   if(!list.length)delete out[day];
+  });
+ }
+ function collectCarAddrHist(code,carsMap,usersMap){
+  const out={},cm=carsMap||S.CARS||{},um=usersMap||S.USERS||{};
+  const car=String(code||"").trim().toUpperCase();
+  if(!car)return out;
+  if(cm[car]&&cm[car].addrHistory)_ahMergeSource(out,cm[car].addrHistory,"","");
+  Object.keys(um).forEach(uid=>{
+   const u=um[uid];if(!u)return;
+   if(String(u.car||"").trim().toUpperCase()!==car)return;
+   if(u.addrHistory){
+    let nm="";
+    try{nm=typeof Adm.dispName==="function"?Adm.dispName(Adm.parseDev(uid,u)):(u.uname||"")}catch(e){nm=u.uname||""}
+    _ahMergeSource(out,u.addrHistory,nm,uid);
+   }
+  });
+  return out;
+ }
+ function countCarAddrHist(code){
+  const m=collectCarAddrHist(code);
+  let n=0;Object.keys(m).forEach(d=>{n+=(m[d]||[]).length});
+  return n;
+ }
+ function openCarAddrHistModal(code){
+  const car=String(code||"").trim().toUpperCase();
+  if(!car||car==="ADMIN")return;
+  const sub=isSubAdm();
+  const ov=document.createElement("div");ov.className="ov";
+  let flt="all",q="",hist=collectCarAddrHist(car);
+  const icPin="<svg width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg>";
+  const icTrash="<svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"3 6 5 6 21 6\"/><path d=\"M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6\"/><path d=\"M10 11v6M14 11v6\"/></svg>";
+  const close=()=>{ov.classList.remove("show");setTimeout(()=>ov.remove(),180)};
+  const crewUids=()=>Object.keys(S.USERS||{}).filter(uid=>String((S.USERS[uid]&&S.USERS[uid].car)||"").trim().toUpperCase()===car);
+  const renderBody=()=>{
+   const body=ov.querySelector("#ahBody"),stat=ov.querySelector("#ahStat"),clrBtn=ov.querySelector("#ahClrAll");
+   if(!body)return;
+   const now=Date.now(),tKey=_ahDayKey(now),yKey=_ahDayKey(now-86400000);
+   const ql=q.toLowerCase().trim();
+   let days=Object.keys(hist).sort().reverse();
+   if(flt==="today")days=days.filter(d=>d===tKey);
+   else if(flt==="yest")days=days.filter(d=>d===yKey);
+   let totalPts=0;
+   const blocks=[];
+   days.forEach(day=>{
+    const items=(hist[day]||[]).filter(it=>!ql||it.name.toLowerCase().includes(ql)||(it.by&&it.by.toLowerCase().includes(ql)));
+    if(!items.length)return;
+    totalPts+=items.length;
+    const rows=items.map(it=>"<div style=\"display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-top:1px solid rgba(255,255,255,.06)\"><div style=\"min-width:0;flex:1\"><div data-no-i18n=\"1\" style=\"font-size:13px;color:#e2e8f0;line-height:1.35;word-break:break-word\">"+esc(it.name)+"</div>"+(it.by?"<div data-no-i18n=\"1\" style=\"font-size:11px;color:#94a3b8;margin-top:2px\">"+esc(it.by)+"</div>":"")+"</div><div style=\"font-size:11.5px;color:#7dd3fc;font-weight:700;flex-shrink:0;padding-top:1px\">"+esc(_ahFmtTime(it.ts))+"</div></div>").join("");
+    const delDayBtn=sub?"":"<button type=\"button\" data-ah-del=\""+esc(day)+"\" style=\"background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.35);color:#fca5a5;border-radius:8px;padding:3px 7px;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px\" aria-label=\"Удалить день\">"+icTrash+"</button>";
+    blocks.push("<div style=\"margin-bottom:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);overflow:hidden\"><div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:rgba(255,255,255,.04)\"><div style=\"display:flex;align-items:center;gap:6px;min-width:0\"><b style=\"font-size:12.5px;color:#f8fafc\">"+esc(_ahFmtDay(day))+"</b><span style=\"font-size:11px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,.16);color:#7dd3fc;font-weight:700\">"+items.length+"</span></div>"+delDayBtn+"</div>"+rows+"</div>");
+   });
+   if(stat)stat.textContent=totalPts?("Адресов: "+totalPts+" · Дней: "+blocks.length):"Адресов пока нет";
+   if(clrBtn)clrBtn.style.display=(!sub&&Object.keys(hist).length)?"":"none";
+   body.innerHTML=blocks.length?blocks.join(""):"<div class=\"empty-box\">История адресов экипажа пуста.</div>";
+   if(!sub){
+    body.querySelectorAll("[data-ah-del]").forEach(btn=>{
+     btn.onclick=async()=>{
+      const day=btn.getAttribute("data-ah-del");if(!day)return;
+      const ok=await ask("Удалить историю адресов экипажа "+car+" за "+_ahFmtDay(day)+"?",{title:"Удаление дня",okText:"Удалить",danger:true});
+      if(!ok)return;
+      try{
+       const ops=[db.ref("cars/"+car+"/addrHistory/"+day).remove()];
+       crewUids().forEach(uid=>{if(S.USERS[uid]&&S.USERS[uid].addrHistory&&S.USERS[uid].addrHistory[day])ops.push(db.ref("users/"+uid+"/addrHistory/"+day).remove())});
+       await Promise.all(ops);
+       if(S.CARS[car]&&S.CARS[car].addrHistory)delete S.CARS[car].addrHistory[day];
+       crewUids().forEach(uid=>{if(S.USERS[uid]&&S.USERS[uid].addrHistory)delete S.USERS[uid].addrHistory[day]});
+       hist=collectCarAddrHist(car);
+       renderBody();
+       if(Adm.draw)Adm.draw();
+       toast("День удалён из истории");
+      }catch(e){toast("Ошибка удаления",true)}
+     };
+    });
+   }
+  };
+  ov.innerHTML="<div class=\"dlg perm-dlg\"><div class=\"perm-hd\"><div class=\"perm-hd-l\"><div class=\"perm-hd-ic\" style=\"background:rgba(56,189,248,.16);color:#7dd3fc\">"+icPin+"</div><div style=\"min-width:0\"><div class=\"perm-hd-t\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(car)+"</span></div><div class=\"perm-hd-s\" id=\"ahStat\"></div></div></div><button type=\"button\" class=\"perm-hd-x\" aria-label=\"Закрыть\">✕</button></div><div style=\"padding:10px 14px 4px\"><input type=\"search\" id=\"ahSrch\" placeholder=\"Поиск по адресу или водителю...\" style=\"width:100%;padding:8px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(15,23,42,.55);color:#f8fafc;font-size:13px;outline:none\"><div style=\"display:flex;gap:6px;margin-top:8px\"><button type=\"button\" class=\"perm-qbtn allow\" data-ah-f=\"all\" style=\"flex:1;justify-content:center\">Все</button><button type=\"button\" class=\"perm-qbtn\" data-ah-f=\"today\" style=\"flex:1;justify-content:center\">Сегодня</button><button type=\"button\" class=\"perm-qbtn\" data-ah-f=\"yest\" style=\"flex:1;justify-content:center\">Вчера</button></div></div><div class=\"perm-body\" id=\"ahBody\"></div><div class=\"perm-ft\">"+(sub?"":"<button type=\"button\" class=\"perm-cnl\" id=\"ahClrAll\" style=\"color:#fca5a5;border-color:rgba(248,113,113,.35)\">Очистить</button>")+"<button type=\"button\" class=\"perm-save\" id=\"ahClose\">Закрыть</button></div></div>";
+  document.body.appendChild(ov);
+  requestAnimationFrame(()=>ov.classList.add("show"));
+  ov.querySelector(".perm-hd-x").onclick=close;
+  ov.querySelector("#ahClose").onclick=close;
+  ov.onclick=e=>{if(e.target===ov)close()};
+  const si=ov.querySelector("#ahSrch");
+  if(si)si.oninput=e=>{q=e.target.value||"";renderBody()};
+  ov.querySelectorAll("[data-ah-f]").forEach(btn=>{
+   btn.onclick=()=>{
+    flt=btn.getAttribute("data-ah-f")||"all";
+    ov.querySelectorAll("[data-ah-f]").forEach(b=>b.classList.toggle("allow",b===btn));
+    renderBody();
+   };
+  });
+  const clrAll=ov.querySelector("#ahClrAll");
+  if(clrAll&&!sub){
+   clrAll.onclick=async()=>{
+    const ok=await ask("Очистить всю историю адресов экипажа "+car+"?",{title:"Очистка истории",okText:"Очистить",danger:true});
+    if(!ok)return;
+    try{
+     const ops=[db.ref("cars/"+car+"/addrHistory").remove()];
+     crewUids().forEach(uid=>{if(S.USERS[uid]&&S.USERS[uid].addrHistory)ops.push(db.ref("users/"+uid+"/addrHistory").remove())});
+     await Promise.all(ops);
+     if(S.CARS[car])delete S.CARS[car].addrHistory;
+     crewUids().forEach(uid=>{if(S.USERS[uid])delete S.USERS[uid].addrHistory});
+     hist={};
+     renderBody();
+     if(Adm.draw)Adm.draw();
+     toast("История адресов очищена");
+    }catch(e){toast("Ошибка удаления",true)}
+   };
+  }
+  renderBody();
+  try{
+   db.ref("cars/"+car+"/addrHistory").once("value").then(snap=>{
+    const val=snap&&snap.val?snap.val():null;
+    if(!S.CARS[car])S.CARS[car]={qty:{},t:0,docs:{},hist:{}};
+    if(val&&typeof val==="object")S.CARS[car].addrHistory=val;
+    else delete S.CARS[car].addrHistory;
+    if(ov.isConnected){hist=collectCarAddrHist(car);renderBody()}
+   }).catch(()=>{});
+  }catch(e){}
+ }
+
  Object.assign(Adm, {
   CAR_CATALOG, parseCar, allCars, aggCarMonths, admFbKey, admDocZone, mergeHistRecs,
   findAffectedDocsByRule, findAffectedDocsByAllRules, applyBatchRecalc, cancelAdmDoc,
-  openRecalcModal, openAdmSumModal, openTariffsModal, drawTariffs, hasUnsavedTariffs, resetTariffsDraft, drawTotals, migrateDevToCar
+  openRecalcModal, openAdmSumModal, openTariffsModal, drawTariffs, hasUnsavedTariffs, resetTariffsDraft, drawTotals, migrateDevToCar,
+  collectCarAddrHist, countCarAddrHist, openCarAddrHistModal
  });
 })(window.Adm);
 
