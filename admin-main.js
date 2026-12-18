@@ -818,7 +818,7 @@ function openPermsModal(uid){
       {k:'bon_reset',n:'Обнуление количеств'},
       {k:'bon_sum',n:'Просмотр итогов и сумм'},
       {k:'bon_excel',n:'Выгрузка таблицы Excel'},
-      {k:'bon_docs',n:'История изменений и накладных'}
+      {k:'bon_docs',n:'История накладных'}
     ]},
     {title:'Сканер и связь',items:[
       {k:'ocr_cam',n:'Сканер накладных (OCR)'},
