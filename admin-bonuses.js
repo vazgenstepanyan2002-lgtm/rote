@@ -617,16 +617,16 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const list=ahMap[day]||[];
   const rows=list.map(it=>{
    const hay=esc((it.name+" "+(it.by||"")).toLowerCase());
-   return '<div class="sum-it sum-doc-card" data-addr-card="1" data-addr-hay="'+hay+'" style="cursor:default"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0;word-break:break-word" data-no-i18n="1">'+esc(it.name)+'</div><span style="font-size:11.5px;color:#7dd3fc;font-weight:700;flex-shrink:0">'+esc(_ahFmtTime(it.ts))+'</span></div>'+(it.by?'<div class="sum-doc-ft"><span class="sum-f" data-no-i18n="1">'+esc(it.by)+'</span></div>':'')+'</div>';
+   return '<div class="sum-it sum-doc-card" data-addr-card="1" data-addr-hay="'+hay+'" style="cursor:default"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0;word-break:break-word" data-no-i18n="1">'+esc(it.name)+'</div><span class="ah-time">'+esc(_ahFmtTime(it.ts))+'</span></div>'+(it.by?'<div class="sum-doc-ft"><span class="sum-f" data-no-i18n="1">'+esc(it.by)+'</span></div>':'')+'</div>';
   }).join('');
-  const delDayBtn=ahSub?'<button type="button" data-ah-day-del="'+esc(day)+'" style="background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.35);color:#fca5a5;border-radius:8px;padding:2px 7px;font-size:11px;cursor:pointer;line-height:1.3" aria-label="Удалить день">🗑️</button>':'';
+  const delDayBtn=ahSub?'<button type="button" class="ah-day-del" data-ah-day-del="'+esc(day)+'" aria-label="Удалить день">🗑️</button>':'';
   return '<div class="adm-doc-day col" data-addr-day="1"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">▸</span><span>'+esc(_ahFmtDay(day))+'</span><span class="adm-doc-day-cnt">'+list.length+'</span></span>'+delDayBtn+'</div><div class="adm-doc-day-b">'+rows+'</div></div>';
  }).join('');
  const addrHtml=(isCur&&code!=="ADMIN")?'<div class="sum-cat'+(ahOpenState?' open':'')+'" data-addr-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(ahOpenState?'▾':'\u25b8')+'</span><div><div class="sum-cat-n">📍 История адресов</div><div class="sum-cat-s">'+(ahTotPts?('Адресов: '+ahTotPts+' · Дней: '+ahDays.length):'Адресов пока нет')+'</div></div></div><div class="sum-cat-r">'+ahTotPts+' шт</div></div><div class="sum-cat-b">'
   +(ahTotPts>2?'<input class="sum-srch" data-addrsrch="1" type="search" value="'+esc(addrQ)+'" placeholder="🔍 Поиск по адресу или водителю..." style="margin:6px 0 8px!important">':'')
-  +(ahDays.length?ahDaysHtml:'<div class="mut" style="text-align:center;padding:12px">История адресов экипажа пуста.</div>')
-  +(ahSub&&ahDays.length?'<button type="button" class="cp-btn" data-ah-clr="1" style="margin-top:8px;background:rgba(239,68,68,.12);border-color:rgba(248,113,113,.35);color:#fca5a5">🗑️ Очистить историю</button>':'')
-  +'<div class="mut" data-addr-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>':'';
+  +(ahDays.length?ahDaysHtml:'<div class="mut ah-empty">История адресов экипажа пуста.</div>')
+  +(ahSub&&ahDays.length?'<button type="button" class="cp-btn ah-clr-btn" data-ah-clr="1">🗑️ Очистить историю</button>':'')
+  +'<div class="mut ah-empty" data-addr-empty="1" style="display:none">Ничего не найдено</div></div></div>':'';
  const headLbl=isCur?'<span>Текущий месяц</span> · <span>не сохранён</span>':('<span>'+esc(title)+'</span> · <span>сохранено</span> <span>'+esc(ago(rec.t))+'</span>');
  const prevBanner=(isCur&&prevMK)?'<div style="margin:0 0 10px;padding:9px 12px;border-radius:12px;background:rgba(245,158,11,.13);border:1px solid rgba(251,191,36,.38);color:#fde047;font-size:12.5px;line-height:1.4">⚠️ <b>Бонусы с прошлого месяца (<span data-no-i18n="1">'+esc(monthName(prevMK))+'</span>).</b> Проверьте накладные и сохраните итоги.</div>':'';
  const head="<div class=\"sum-dash\"><div class=\"sum-top\"><div><div class=\"sum-lbl\">"+headLbl+"</div><div class=\"sum-val\" id=\"admTotVal\">"+fm(totS)+" <span>"+CUR+"</span></div></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b id=\"admTotQty\">"+fm(totQ)+"</b><span>штук</span></div><div class=\"sum-kpi\"><b id=\"admTotCat\">"+rows.length+"</b><span>катег.</span></div></div></div></div>";
@@ -828,6 +828,7 @@ function openAdmSumModal(code,subKey,openDocs,opts){
     if(val&&typeof val==="object")S.CARS[code].addrHistory=val;
     else delete S.CARS[code].addrHistory;
     if(ov.isConnected&&ov._refresh)ov._refresh();
+    if(!isSubAdm())migrateCarAddrHist(code);
    }).catch(()=>{});
   }catch(e){}
  }
@@ -1206,6 +1207,76 @@ function drawTotals(){
   });
   return out;
  }
+ function _ahItemKey(it){
+  if(typeof it.lat==="number"&&Number.isFinite(it.lat)&&typeof it.lon==="number"&&Number.isFinite(it.lon)){
+   return "c_"+Math.round(it.lat*10000)+"_"+Math.round(it.lon*10000);
+  }
+  const s=_ahNormN(it.name);let h=0;
+  for(let i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;
+  return "n_"+(h>>>0).toString(36);
+ }
+ const _migratedAddrCars=new Set();
+ async function migrateCarAddrHist(code){
+  if(isSubAdm())return 0;
+  const car=String(code||"").trim().toUpperCase();
+  if(!car||car==="ADMIN"||_migratedAddrCars.has(car))return 0;
+  const um=S.USERS||{};
+  const srcUids=Object.keys(um).filter(uid=>{
+   const u=um[uid];
+   return u&&String(u.car||"").trim().toUpperCase()===car&&u.addrHistory&&typeof u.addrHistory==="object"&&Object.keys(u.addrHistory).length>0;
+  });
+  if(!srcUids.length){_migratedAddrCars.add(car);return 0}
+  _migratedAddrCars.add(car);
+  try{
+   const curCarHist=(S.CARS[car]&&S.CARS[car].addrHistory&&typeof S.CARS[car].addrHistory==="object")?S.CARS[car].addrHistory:{};
+   const updates={};
+   let moved=0;
+   srcUids.forEach(uid=>{
+    const u=um[uid];
+    let nm="";
+    try{nm=typeof Adm.dispName==="function"?Adm.dispName(Adm.parseDev(uid,u)):(u.uname||"")}catch(e){nm=u.uname||""}
+    Object.keys(u.addrHistory).forEach(day=>{
+     if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return;
+     const raw=Array.isArray(u.addrHistory[day])?u.addrHistory[day]:(u.addrHistory[day]&&typeof u.addrHistory[day]==="object"?Object.values(u.addrHistory[day]):[]);
+     raw.forEach(it=>{
+      if(!it||typeof it.name!=="string"||!it.name.trim())return;
+      const ts=typeof it.ts==="number"&&Number.isFinite(it.ts)?it.ts:(Date.parse(day+"T12:00:00")||Date.now());
+      const entry={
+       name:String(it.name).trim(),
+       lat:typeof it.lat==="number"&&Number.isFinite(it.lat)?it.lat:null,
+       lon:typeof it.lon==="number"&&Number.isFinite(it.lon)?it.lon:null,
+       ts:ts,
+       by:String(it.by||nm||"").trim(),
+       uid:String(it.uid||uid||"").trim()
+      };
+      const ik=_ahItemKey(entry);
+      const exDay=curCarHist[day];
+      const ex=exDay&&typeof exDay==="object"?exDay[ik]:null;
+      if(!ex||ts>=(+ex.ts||0)){
+       updates[day+"/"+ik]=entry;
+       moved++;
+      }
+     });
+    });
+   });
+   if(Object.keys(updates).length){
+    await db.ref("cars/"+car+"/addrHistory").update(updates);
+    if(!S.CARS[car])S.CARS[car]={qty:{},t:0,docs:{},hist:{}};
+    if(!S.CARS[car].addrHistory)S.CARS[car].addrHistory={};
+    Object.keys(updates).forEach(k=>{
+     const [d,ik]=k.split("/");
+     if(!S.CARS[car].addrHistory[d])S.CARS[car].addrHistory[d]={};
+     S.CARS[car].addrHistory[d][ik]=updates[k];
+    });
+   }
+   await Promise.all(srcUids.map(uid=>db.ref("users/"+uid+"/addrHistory").remove()));
+   srcUids.forEach(uid=>{if(S.USERS[uid])delete S.USERS[uid].addrHistory});
+   return moved;
+  }catch(e){
+   _migratedAddrCars.delete(car);
+   return 0;
+  }
+ }
  function countCarAddrHist(code){
   const m=collectCarAddrHist(code);
   let n=0;Object.keys(m).forEach(d=>{n+=(m[d]||[]).length});
@@ -1312,7 +1383,7 @@ function drawTotals(){
   CAR_CATALOG, parseCar, allCars, aggCarMonths, admFbKey, admDocZone, mergeHistRecs,
   findAffectedDocsByRule, findAffectedDocsByAllRules, applyBatchRecalc, cancelAdmDoc,
   openRecalcModal, openAdmSumModal, openTariffsModal, drawTariffs, hasUnsavedTariffs, resetTariffsDraft, drawTotals, migrateDevToCar,
-  collectCarAddrHist, countCarAddrHist, openCarAddrHistModal
+  collectCarAddrHist, countCarAddrHist, migrateCarAddrHist, openCarAddrHistModal
  });
 })(window.Adm);
 

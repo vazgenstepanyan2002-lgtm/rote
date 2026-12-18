@@ -776,7 +776,7 @@ function askKentron(list){
 }
 
 (function(){
-  const HIST_KEY='ADDR_HIST',HIST_DAYS=30;
+  const HIST_KEY='ADDR_HIST',HIST_PEND_KEY='ADDR_HIST_PEND',HIST_DAYS=30;
   const normN=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
   const isNear=(a,b)=>typeof a.lat==='number'&&Number.isFinite(a.lat)&&typeof a.lon==='number'&&Number.isFinite(a.lon)&&typeof b.lat==='number'&&Number.isFinite(b.lat)&&typeof b.lon==='number'&&Number.isFinite(b.lon)&&Math.hypot((a.lat-b.lat)*111000,(a.lon-b.lon)*85000)<35;
   function pad2(n){return n<10?'0'+n:String(n)}
@@ -888,6 +888,63 @@ function askKentron(list){
       return firebase.database().ref('cars/'+car+'/addrHistory'+(sub?'/'+sub:''));
     }catch(e){return null}
   }
+  function loadPend(){
+    try{
+      const raw=window.StorageService?window.StorageService.getJSON(HIST_PEND_KEY,{}):JSON.parse(localStorage.getItem(HIST_PEND_KEY)||'{}');
+      return raw&&typeof raw==='object'?raw:{};
+    }catch(e){return{}}
+  }
+  function savePend(map){
+    try{
+      if(window.StorageService)window.StorageService.setJSON(HIST_PEND_KEY,map||{});
+      else localStorage.setItem(HIST_PEND_KEY,JSON.stringify(map||{}));
+    }catch(e){}
+  }
+  function queuePend(sub,entry){
+    if(!sub||!entry)return;
+    const p=loadPend();p[sub]=entry;savePend(p);
+  }
+  function dropPend(sub){
+    const p=loadPend();if(!sub){savePend({});return}
+    if(sub in p){delete p[sub];savePend(p)}
+  }
+  function dropPendDay(day){
+    if(!day)return;
+    const p=loadPend();let ch=false;
+    Object.keys(p).forEach(k=>{if(k.indexOf(day+'/')===0){delete p[k];ch=true}});
+    if(ch)savePend(p);
+  }
+  let _flushingPend=false;
+  async function flushAddrHistPending(){
+    if(_flushingPend)return;
+    if(typeof navigator!=='undefined'&&navigator.onLine===false)return;
+    const pend=loadPend(),keys=Object.keys(pend);
+    if(!keys.length)return;
+    const baseRef=getCarFbRef('')||getFbRef('');
+    if(!baseRef)return;
+    _flushingPend=true;
+    try{
+      const done=[];
+      for(const k of keys){
+        const entry=pend[k];
+        if(!entry||!entry.name){done.push(k);continue}
+        const ref=getCarFbRef(k)||getFbRef(k);
+        if(!ref)break;
+        try{
+          await Promise.race([
+            ref.set(entry),
+            new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),4000))
+          ]);
+          done.push(k);
+        }catch(e){}
+      }
+      if(done.length){
+        const cur=loadPend();
+        done.forEach(k=>delete cur[k]);
+        savePend(cur);
+      }
+    }finally{_flushingPend=false}
+  }
   function recordAddrHist(item){
     if(!item||!item.name)return;
     let by='',uid='';
@@ -895,12 +952,17 @@ function askKentron(list){
     const u=upsertAddrHist(loadHist(),{name:item.name,lat:item.lat,lon:item.lon,ts:item.ts,by:item.by||by,uid:item.uid||uid});
     saveHist(u.map);
     if(u.dayKey&&u.itemKey&&u.entry){
-      const rc=getCarFbRef(u.dayKey+'/'+u.itemKey);
-      if(rc){try{rc.set(u.entry).catch(()=>{})}catch(e){}}
-      else{
-        const r=getFbRef(u.dayKey+'/'+u.itemKey);
-        if(r){try{r.set(u.entry).catch(()=>{})}catch(e){}}
-      }
+      const sub=u.dayKey+'/'+u.itemKey;
+      const rc=getCarFbRef(sub);
+      const target=rc||getFbRef(sub);
+      const off=typeof navigator!=='undefined'&&navigator.onLine===false;
+      if(!target||off){queuePend(sub,u.entry);return}
+      try{
+        const pr=target.set(u.entry);
+        if(pr&&typeof pr.then==='function'){
+          pr.then(()=>dropPend(sub)).catch(()=>queuePend(sub,u.entry));
+        }
+      }catch(e){queuePend(sub,u.entry)}
     }
   }
   function fmtDayTitle(day){
@@ -954,6 +1016,7 @@ function askKentron(list){
     });
   }
   async function syncAddrHistFromServer(){
+    await flushAddrHistPending();
     const rc=getCarFbRef(''),ru=getFbRef('');
     if(!rc&&!ru)return;
     try{
@@ -1021,6 +1084,7 @@ function askKentron(list){
     const cur=loadHist();
     delete cur[day];
     saveHist(cur);
+    dropPendDay(day);
     const rc=getCarFbRef(day);
     if(rc){try{rc.remove().catch(()=>{})}catch(e){}}
     const r=getFbRef(day);
@@ -1035,6 +1099,7 @@ function askKentron(list){
     const ok=typeof askC==='function'?await askC('Очистить всю историю адресов?','Очистить','🗑️'):true;
     if(!ok)return;
     saveHist({});
+    dropPend('');
     const rc=getCarFbRef('');
     if(rc){try{rc.remove().catch(()=>{})}catch(e){}}
     const r=getFbRef('');
@@ -1048,5 +1113,10 @@ function askKentron(list){
   window.addDayFromHist=addDayFromHist;
   window.delHistDay=delHistDay;
   window.clearAddrHist=clearAddrHist;
+  window.flushAddrHistPending=flushAddrHistPending;
   window._addrHistUtils={histDayKey,histItemKey,pruneAddrHist,upsertAddrHist,mergeAddrHist};
+  try{
+    if(typeof window.addEventListener==='function')window.addEventListener('online',()=>{flushAddrHistPending()});
+    if(typeof setTimeout==='function')setTimeout(()=>{flushAddrHistPending()},3500);
+  }catch(e){}
 })();
