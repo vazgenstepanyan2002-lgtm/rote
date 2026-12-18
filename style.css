@@ -1196,3 +1196,12 @@ body:has(#l:empty) .top-acts{grid-template-columns:1fr}
 .hist-tm{font-size:11px;color:#64748b;font-variant-numeric:tabular-nums;flex-shrink:0}
 .hist-add{width:24px;height:24px;border-radius:8px;background:rgba(56,189,248,.15);border:1px solid rgba(56,189,248,.35);color:#7dd3fc;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;flex-shrink:0}
 .hist-clr-all{width:100%!important;margin:0!important;padding:10px!important;border-radius:12px!important;background:rgba(239,68,68,.14)!important;border:1px solid rgba(248,113,113,.32)!important;color:#fca5a5!important;font-size:13.5px!important;font-weight:700!important;box-shadow:none!important}
+.bd-day{margin-bottom:10px;border-radius:14px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.08);padding:8px}
+.bd-day-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 6px;cursor:pointer;user-select:none}
+.bd-day-l{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#f8fafc}
+.bd-day-chv{color:#7dd3fc;font-size:12px;width:12px;display:inline-block;text-align:center}
+.bd-day-cnt{font-size:11px;font-weight:700;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.28);padding:1px 7px;border-radius:99px}
+.bd-day-r{font-size:11.5px;color:#cbd5e1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bd-day-body{display:flex;flex-direction:column;gap:6px}
+.bd-day.col .bd-day-hd{padding-bottom:4px}
+.bd-day.col .bd-day-body{display:none}

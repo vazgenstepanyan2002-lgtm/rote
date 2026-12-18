@@ -728,13 +728,34 @@
     const c=PRE.find(y=>y.pk===pk),s=c&&c.subs.find(y=>y.sk===sk);
     return (s&&!s.one&&z===2)?cd+'_2':cd;
    };
+   const docDayKey=ts=>{
+    if(!ts)return 'unknown';
+    const d=new Date(ts),p=n=>n<10?'0'+n:String(n);
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+   };
+   const fmtDocDay=dk=>{
+    if(dk==='unknown')return 'Без даты';
+    const now=Date.now(),t=docDayKey(now),y=docDayKey(now-86400000);
+    if(dk===t)return 'Сегодня';
+    if(dk===y)return 'Вчера';
+    const ps=dk.split('-');
+    return ps.length===3?ps[2]+'.'+ps[1]+'.'+ps[0]:dk;
+   };
    const renderDocs=list=>{
     if(!list.length){box.innerHTML='<div class="pt-empty">Ничего не найдено</div>';return}
     let totS=0,totQ=0;list.forEach(x=>{totS+=(+x.sum||0);totQ+=(+x.qty||0)});
     const headHtml='<div class="bd-sum"><span>Записей: <b>'+list.length+'</b></span>'+((totQ||totS)?'<span><b>'+fm(totQ)+' шт</b> · <b style="color:#fde047">'+fm(totS)+' '+CUR+'</b></span>':'')+'</div>';
-    box.innerHTML=headHtml+list.map(x=>{
+    const groups=[],gMap={};
+    list.forEach(x=>{
+     const dk=docDayKey(x.t);
+     if(!gMap[dk]){gMap[dk]={dk,items:[],sum:0,qty:0};groups.push(gMap[dk])}
+     gMap[dk].items.push(x);
+     gMap[dk].sum+=(+x.sum||0);
+     gMap[dk].qty+=(+x.qty||0);
+    });
+    const renderCard=x=>{
      const isMan=x.type==='manual';
-     const d=x.t?new Date(x.t):null,tm=d?d.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
+     const d=x.t?new Date(x.t):null,tm=d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
      const zn=!isMan?(x.z===1?'Город':(x.z===2?'Район':'')):'';
      const rp=(!isMan&&x.rep>1)?'<span class="bd-rep">\u{1f501} <span>Повтор</span>'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
      const edBdg=(!isMan&&x.ed)?'<span class="bd-rep" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.42);color:#7dd3fc">✏️ <span>Испр.</span></span>':'';
@@ -759,7 +780,20 @@
       }).join('')+'</div>';
      }
      return '<div class="bd-card"><div class="bd-top"><div class="bd-l"><span class="bd-ic">'+(isMan?'✏️':'🧾')+'</span><div><div class="bd-num">'+titleHtml+(zn?'<span class="bd-z">'+zn+'</span>':'')+rp+edBdg+'</div><div class="bd-meta"><span data-no-i18n="1">'+esc(x.by||'Водитель')+'</span>'+(tm?' · '+tm:'')+'</div></div></div>'+right+'</div>'+itemsHtml+'</div>';
+    };
+    box.innerHTML=headHtml+groups.map(gr=>{
+     const dSumCol=gr.sum<0?'#fca5a5':'#fde047';
+     const dRight=(gr.qty||gr.sum)?'<span class="bd-day-r"><span>'+fm(gr.qty)+' шт</span> · <b style="color:'+dSumCol+'">'+fm(gr.sum)+' '+CUR+'</b></span>':'';
+     return '<div class="bd-day"><div class="bd-day-hd" data-bd-day="1"><span class="bd-day-l"><span class="bd-day-chv">▾</span><span>'+esc(fmtDocDay(gr.dk))+'</span><span class="bd-day-cnt">'+gr.items.length+'</span></span>'+dRight+'</div><div class="bd-day-body">'+gr.items.map(renderCard).join('')+'</div></div>';
     }).join('');
+    box.querySelectorAll('[data-bd-day]').forEach(hd=>{
+     hd.onclick=()=>{
+      const d=hd.closest('.bd-day');if(!d)return;
+      d.classList.toggle('col');
+      const ch=hd.querySelector('.bd-day-chv');
+      if(ch)ch.textContent=d.classList.contains('col')?'▸':'▾';
+     };
+    });
    };
    renderDocs(allList);
 
