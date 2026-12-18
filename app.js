@@ -908,16 +908,25 @@ function askKentron(list){
         +'<span class="hist-add">＋</span>'
         +'</div>'
       ).join('');
-      return '<div class="hist-day">'
-        +'<div class="hist-day-hd">'
-        +'<span class="hist-day-t"><span>'+esc(fmtDayTitle(day))+'</span><span class="hist-cnt">'+list.length+'</span></span>'
+      return '<div class="hist-day col">'
+        +'<div class="hist-day-hd" data-hist-day="1">'
+        +'<span class="hist-day-t"><span class="hist-day-chv">▸</span><span>'+esc(fmtDayTitle(day))+'</span><span class="hist-cnt">'+list.length+'</span></span>'
         +'<span class="hist-day-acts">'
-        +'<button type="button" class="hist-all" onclick="addDayFromHist(\''+esc(day)+'\')">＋ Весь день</button>'
-        +'<button type="button" class="hist-del" onclick="delHistDay(\''+esc(day)+'\')" aria-label="Удалить день">🗑️</button>'
+        +'<button type="button" class="hist-all" onclick="event.stopPropagation();addDayFromHist(\''+esc(day)+'\')">＋ Весь день</button>'
+        +'<button type="button" class="hist-del" onclick="event.stopPropagation();delHistDay(\''+esc(day)+'\')" aria-label="Удалить день">🗑️</button>'
         +'</span></div>'
         +'<div class="hist-items">'+rows+'</div>'
         +'</div>';
     }).join('');
+    box.querySelectorAll('[data-hist-day]').forEach(hd=>{
+      hd.onclick=e=>{
+        if(e.target&&e.target.closest&&e.target.closest('button'))return;
+        const d=hd.closest('.hist-day');if(!d)return;
+        d.classList.toggle('col');
+        const ch=hd.querySelector('.hist-day-chv');
+        if(ch)ch.textContent=d.classList.contains('col')?'▸':'▾';
+      };
+    });
   }
   async function syncAddrHistFromServer(){
     const r=getFbRef('');

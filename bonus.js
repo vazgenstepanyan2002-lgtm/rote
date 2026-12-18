@@ -781,10 +781,11 @@
      }
      return '<div class="bd-card"><div class="bd-top"><div class="bd-l"><span class="bd-ic">'+(isMan?'✏️':'🧾')+'</span><div><div class="bd-num">'+titleHtml+(zn?'<span class="bd-z">'+zn+'</span>':'')+rp+edBdg+'</div><div class="bd-meta"><span data-no-i18n="1">'+esc(x.by||'Водитель')+'</span>'+(tm?' · '+tm:'')+'</div></div></div>'+right+'</div>'+itemsHtml+'</div>';
     };
+    const srchEl=g('bdSearch'),isSrch=!!(srchEl&&srchEl.value.trim());
     box.innerHTML=headHtml+groups.map(gr=>{
      const dSumCol=gr.sum<0?'#fca5a5':'#fde047';
      const dRight=(gr.qty||gr.sum)?'<span class="bd-day-r"><span>'+fm(gr.qty)+' шт</span> · <b style="color:'+dSumCol+'">'+fm(gr.sum)+' '+CUR+'</b></span>':'';
-     return '<div class="bd-day"><div class="bd-day-hd" data-bd-day="1"><span class="bd-day-l"><span class="bd-day-chv">▾</span><span>'+esc(fmtDocDay(gr.dk))+'</span><span class="bd-day-cnt">'+gr.items.length+'</span></span>'+dRight+'</div><div class="bd-day-body">'+gr.items.map(renderCard).join('')+'</div></div>';
+     return '<div class="bd-day'+(isSrch?'':' col')+'"><div class="bd-day-hd" data-bd-day="1"><span class="bd-day-l"><span class="bd-day-chv">'+(isSrch?'▾':'▸')+'</span><span>'+esc(fmtDocDay(gr.dk))+'</span><span class="bd-day-cnt">'+gr.items.length+'</span></span>'+dRight+'</div><div class="bd-day-body">'+gr.items.map(renderCard).join('')+'</div></div>';
     }).join('');
     box.querySelectorAll('[data-bd-day]').forEach(hd=>{
      hd.onclick=()=>{
