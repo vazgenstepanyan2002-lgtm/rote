@@ -34,7 +34,7 @@ function loadOnline(opts = {}) {
     database: Object.assign(
       () => ({
         ref: (p) => ({
-          once: async () => ({
+          once: async () => opts.fbOnce ? opts.fbOnce(p) : ({
             val: () => (fbRefs.has(p) ? fbRefs.get(p) : null)
           }),
           on: (ev, cb, errCb) => {
@@ -48,8 +48,8 @@ function loadOnline(opts = {}) {
             const cur = listeners.get(p);
             if (cur && cur.cb === cb) listeners.delete(p);
           },
-          child: () => ({
-            set: async () => {},
+          child: (c) => ({
+            set: async (v) => (opts.fbChildSet ? opts.fbChildSet(p + '/' + c, v) : undefined),
             onDisconnect: () => ({ cancel: async () => {}, set: async () => {} })
           }),
           update: async () => {},
@@ -213,4 +213,51 @@ test('online.js: B-17 отписка watchCar/watchName при очистке AD
   // _callWorkerAuth передаёт signal от AbortController
   await env.win._callWorkerAuth('/auth/login', {});
   assert.ok(env.fetchCalls[0].cfg.signal, '_callWorkerAuth должен передавать AbortSignal');
+});
+
+test('online.js: таймаут/ошибка verifyFbSession при permission_denied не открывает openAuth', async () => {
+  let openAuthCalls = 0;
+  const origSetTimeout = global.setTimeout;
+  const intervals1 = [];
+  let failSessions = false;
+  // Тест 1: ошибка чтения sessions -> openAuth не вызывается
+  const netErr = loadOnline({
+    storage: { ADM_UID: 'u10', USER_NAME: 'Admin', USER_KEY: 'admin' },
+    onInterval: (fn, ms) => { intervals1.push({ fn, ms }); },
+    fbOnce: (p) => {
+      if (p === 'sessions/fb-u1/uid' && failSessions) return Promise.reject(new Error('network-timeout'));
+      return Promise.resolve({ val: () => (netErr.fbRefs.has(p) ? netErr.fbRefs.get(p) : null) });
+    },
+    fbChildSet: (p) => {
+      if (p === 'online/u10') return Promise.reject({ code: 'PERMISSION_DENIED' });
+      return Promise.resolve();
+    }
+  });
+  netErr.win.openAuth = () => { openAuthCalls++; };
+  netErr.fbRefs.set('sessions/fb-u1/uid', 'u10');
+  await netErr.win._fbAuthReady;
+  failSessions = true;
+  for (const it of intervals1) { if (it.ms === 500) it.fn(); }
+  await new Promise(r => origSetTimeout(r, 30));
+  assert.equal(openAuthCalls, 0, 'при сетевой ошибке verifyFbSession не должен вызывать openAuth');
+  assert.equal(netErr.win._fbSessionMissing, false);
+
+  // Тест 2: реальное несовпадение sessions -> openAuth вызывается
+  let mismatchCalls = 0;
+  const intervals2 = [];
+  const mismatch = loadOnline({
+    storage: { ADM_UID: 'u10', USER_NAME: 'Admin', USER_KEY: 'admin' },
+    onInterval: (fn, ms) => { intervals2.push({ fn, ms }); },
+    fbChildSet: (p) => {
+      if (p === 'online/u10') return Promise.reject({ code: 'PERMISSION_DENIED' });
+      return Promise.resolve();
+    }
+  });
+  mismatch.win.openAuth = () => { mismatchCalls++; };
+  mismatch.fbRefs.set('sessions/fb-u1/uid', 'other-uid');
+  await mismatch.win._fbAuthReady;
+  for (const it of intervals2) { if (it.ms === 500) it.fn(); }
+  await new Promise(r => origSetTimeout(r, 30));
+  assert.equal(mismatchCalls, 1, 'при подтверждённом несовпадении сессии openAuth должен вызываться');
+  assert.equal(mismatch.win._fbSessionMissing, true);
 });

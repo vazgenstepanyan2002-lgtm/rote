@@ -64,19 +64,19 @@
 
   function verifyFbSession(uid){
     try {
-      if (!window.firebase || !firebase.apps || !firebase.apps.length) return Promise.resolve(false);
+      if (!window.firebase || !firebase.apps || !firebase.apps.length) return Promise.resolve(null);
       const u = firebase.auth().currentUser;
       const cleanUid = String(uid || '').trim();
-      if (!u || !u.uid || !cleanUid) return Promise.resolve(false);
+      if (!u || !u.uid || !cleanUid) return Promise.resolve(null);
       return Promise.race([
         firebase.database().ref('sessions/' + u.uid + '/uid').once('value').then(s => {
           const ok = String(s.val() || '') === cleanUid;
           window._fbSessionMissing = !ok;
           return ok;
-        }).catch(() => false),
-        new Promise(res => setTimeout(() => res(false), 2500))
+        }).catch(() => null),
+        new Promise(res => setTimeout(() => res(null), 4500))
       ]);
-    } catch(e){ return Promise.resolve(false); }
+    } catch(e){ return Promise.resolve(null); }
   }
   function clearFbSession(){
     try {
@@ -246,7 +246,7 @@
         if (/permission/i.test(msg) && Date.now() - lastSessFix > 15000) {
           lastSessFix = Date.now();
           verifyFbSession(aid).then(ok => {
-            if (!ok && !window._sessReauthShown && !document.getElementById('authMdl') && window.openAuth) {
+            if (ok === false && !window._sessReauthShown && !document.getElementById('authMdl') && window.openAuth) {
               window._sessReauthShown = true;
               window.openAuth();
             }
