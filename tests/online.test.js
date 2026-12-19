@@ -311,4 +311,19 @@ test('online.js + auth.js + worker: тихое восстановление се
   await badRefresh.win._fbAuthReady;
   assert.equal(badRefresh.win._fbSessionMissing, true, 'при 401 TOKEN_INVALID _fbSessionMissing должен быть true');
   assert.equal('DEV_TOKEN' in badRefresh.store, false, 'невалидный DEV_TOKEN должен удаляться');
+
+  // 5. При 401 без TOKEN_INVALID (например, сбой Firebase ID-токена) DEV_TOKEN не должен удаляться
+  const auth401 = loadOnline({
+    storage: { ADM_UID: 'u10', USER_NAME: 'Driver', USER_KEY: 'driver', DEV_ID: 'd123456', DEV_TOKEN: 'tok_' + 'z'.repeat(28) },
+    fetchImpl: async (url) => {
+      if (String(url).includes('/auth/refresh')) {
+        return { ok: false, status: 401, json: async () => ({ ok: false, error: 'Invalid token' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+  });
+  auth401.fbRefs.set('sessions/fb-u1/uid', null);
+  await auth401.win._fbAuthReady;
+  assert.notEqual(auth401.win._fbSessionMissing, true, 'при 401 без TOKEN_INVALID _fbSessionMissing не должен выставляться');
+  assert.ok('DEV_TOKEN' in auth401.store, 'при 401 без TOKEN_INVALID DEV_TOKEN не должен удаляться');
 });

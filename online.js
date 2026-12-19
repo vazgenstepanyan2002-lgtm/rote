@@ -84,9 +84,12 @@
           window._sessReauthShown = false;
           return true;
         }
-        if (res.status === 401 || data.code === 'TOKEN_INVALID') {
+        if (data.code === 'TOKEN_INVALID') {
           try { localStorage.removeItem('DEV_TOKEN'); } catch(e){}
           return false;
+        }
+        if (res.status === 401) {
+          return null;
         }
         if (res.status === 403 && (data.code === 'DEV_BLOCKED' || data.code === 'ACC_BLOCKED')) {
           try { localStorage.removeItem('DEV_TOKEN'); } catch(e){}
