@@ -268,11 +268,14 @@ test('online.js + auth.js + worker: тихое восстановление се
   const path = require('node:path');
   const root = path.resolve(__dirname, '..');
 
-  // 1. Воркер реализует /auth/refresh с SHA-256 хешем и проверкой блокировок
-  const workerSrc = fs.readFileSync(path.join(root, 'EuroBaza для ИИ/Cloudflare_Push_Worker.js'), 'utf8');
-  assert.ok(workerSrc.includes("'/auth/refresh'"), 'Воркер должен поддерживать /auth/refresh');
-  assert.ok(workerSrc.includes('function hashDeviceToken('), 'Воркер должен хешировать токен устройства');
-  assert.ok(workerSrc.includes('function safeEqHex('), 'Воркер должен сравнивать хеши безопасно');
+  // 1. Воркер реализует /auth/refresh с SHA-256 хешем и проверкой блокировок (локальная проверка; файл в .gitignore)
+  const workerPath = path.join(root, 'EuroBaza для ИИ/Cloudflare_Push_Worker.js');
+  if (fs.existsSync(workerPath)) {
+    const workerSrc = fs.readFileSync(workerPath, 'utf8');
+    assert.ok(workerSrc.includes("'/auth/refresh'"), 'Воркер должен поддерживать /auth/refresh');
+    assert.ok(workerSrc.includes('function hashDeviceToken('), 'Воркер должен хешировать токен устройства');
+    assert.ok(workerSrc.includes('function safeEqHex('), 'Воркер должен сравнивать хеши безопасно');
+  }
 
   // 2. auth.js сохраняет и удаляет DEV_TOKEN
   const authSrc = fs.readFileSync(path.join(root, 'auth.js'), 'utf8');
