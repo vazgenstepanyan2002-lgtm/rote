@@ -62,19 +62,68 @@
   }
   window._callWorkerAuth = callWorkerAuth;
 
+  let _refreshInFlight = null;
+  function trySilentRefresh(expectedUid){
+    if (_refreshInFlight) return _refreshInFlight;
+    let key = '', devId = '', devToken = '';
+    try {
+      key = localStorage.getItem('USER_KEY') || '';
+      devId = localStorage.getItem('DEV_ID') || '';
+      devToken = localStorage.getItem('DEV_TOKEN') || '';
+    } catch(e){}
+    if (!key || !devId || !devToken) return Promise.resolve(false);
+    if (navigator.onLine === false) return Promise.resolve(null);
+    _refreshInFlight = Promise.race([
+      callWorkerAuth('/auth/refresh', { key, devId, devToken }).then(res => {
+        if (!res) return null;
+        const data = res.data || {};
+        if (res.ok && data.ok) {
+          const gotUid = String(data.uid || '').trim();
+          if (expectedUid && gotUid && gotUid !== String(expectedUid).trim()) return false;
+          window._fbSessionMissing = false;
+          window._sessReauthShown = false;
+          return true;
+        }
+        if (res.status === 401 || data.code === 'TOKEN_INVALID') {
+          try { localStorage.removeItem('DEV_TOKEN'); } catch(e){}
+          return false;
+        }
+        if (res.status === 403 && (data.code === 'DEV_BLOCKED' || data.code === 'ACC_BLOCKED')) {
+          try { localStorage.removeItem('DEV_TOKEN'); } catch(e){}
+          return false;
+        }
+        return null;
+      }).catch(() => null),
+      new Promise(res => setTimeout(() => res(null), 6000))
+    ]).finally(() => { _refreshInFlight = null; });
+    return _refreshInFlight;
+  }
+
   function verifyFbSession(uid){
     try {
       if (!window.firebase || !firebase.apps || !firebase.apps.length) return Promise.resolve(null);
+      if (navigator.onLine === false) return Promise.resolve(null);
       const u = firebase.auth().currentUser;
       const cleanUid = String(uid || '').trim();
       if (!u || !u.uid || !cleanUid) return Promise.resolve(null);
+      try { localStorage.setItem('FB_ANON_UID', String(u.uid)); } catch(e){}
+      const readOnce = () => firebase.database().ref('sessions/' + u.uid + '/uid').once('value').then(s => String(s.val() || '') === cleanUid).catch(() => null);
       return Promise.race([
-        firebase.database().ref('sessions/' + u.uid + '/uid').once('value').then(s => {
-          const ok = String(s.val() || '') === cleanUid;
-          window._fbSessionMissing = !ok;
-          return ok;
-        }).catch(() => null),
-        new Promise(res => setTimeout(() => res(null), 4500))
+        readOnce().then(ok => {
+          if (ok === true) { window._fbSessionMissing = false; return true; }
+          if (ok === null) return null;
+          return new Promise(r => setTimeout(r, 800)).then(readOnce).then(ok2 => {
+            if (ok2 === true) { window._fbSessionMissing = false; return true; }
+            if (ok2 === null) return null;
+            return trySilentRefresh(cleanUid).then(refOk => {
+              if (refOk === true) { window._fbSessionMissing = false; return true; }
+              if (refOk === null) return null;
+              window._fbSessionMissing = true;
+              return false;
+            });
+          });
+        }),
+        new Promise(res => setTimeout(() => res(null), 11000))
       ]);
     } catch(e){ return Promise.resolve(null); }
   }
@@ -83,8 +132,10 @@
       if (!window.firebase || !firebase.apps || !firebase.apps.length) return Promise.resolve(false);
       const u = firebase.auth().currentUser;
       if (!u || !u.uid) return Promise.resolve(false);
+      let key = '', devId = '';
+      try { key = localStorage.getItem('USER_KEY') || ''; devId = localStorage.getItem('DEV_ID') || ''; } catch(e){}
       return Promise.race([
-        callWorkerAuth('/auth/logout', {}).then(r => r.ok).catch(() => false),
+        callWorkerAuth('/auth/logout', { key, devId }).then(r => r.ok).catch(() => false),
         new Promise(res => setTimeout(() => res(false), 1500))
       ]);
     } catch(e){ return Promise.resolve(false); }
@@ -94,7 +145,15 @@
   function ensureClientAuth(){
     try { firebase.initializeApp(FIREBASE_CONFIG); } catch(e){}
     const auth = firebase.auth();
-    return new Promise((resolve, reject) => {
+    const setPersist = () => {
+      try {
+        if (auth.setPersistence && firebase.auth && firebase.auth.Auth && firebase.auth.Auth.Persistence && firebase.auth.Auth.Persistence.LOCAL) {
+          return auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
+        }
+      } catch(e){}
+      return Promise.resolve();
+    };
+    return setPersist().then(() => new Promise((resolve, reject) => {
       let settled = false;
       let unsub = null;
       const tm = setTimeout(() => {
@@ -137,7 +196,7 @@
           });
         }
       });
-    });
+    }));
   }
 
   function ensureBadge(){

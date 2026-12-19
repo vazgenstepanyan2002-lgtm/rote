@@ -169,6 +169,7 @@
           const uData = uSnap.val();
           if (uData && uData.blocked){
             window._fbSessionMissing = true;
+            lsDel("DEV_TOKEN");
             if (window.EuroPush) EuroPush.disable(false).catch(() => {});
             if (window._clearFbSession) window._clearFbSession();
             err.textContent = "Ваш профиль заблокирован администратором";
@@ -182,6 +183,7 @@
           lsSet("USER_NAME", finalName);
           lsSet("USER_KEY", finalKey);
           lsSet("LAST_UID", uid);
+          if (data.devToken) lsSet("DEV_TOKEN", String(data.devToken));
           if (uData){
             if (typeof uData.hist === "string" && uData.hist.length > 2) lsSet("BON_HIST", uData.hist);
             if (typeof uData.bonRaw === "string" && uData.bonRaw.length > 2) lsSet("BON", uData.bonRaw);
@@ -225,6 +227,7 @@
           lsSet("USER_NAME", finalName);
           lsSet("USER_KEY", finalKey);
           lsSet("LAST_UID", uid);
+          if (data.devToken) lsSet("DEV_TOKEN", String(data.devToken));
           submitting = false;
           m.remove();
           renderUserBtn();
@@ -754,7 +757,7 @@
       if (!window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone) { window.toast && toast("Нет соединения с сервером", "err"); return; }
       try {
         if (!window._callWorkerAuth) throw new Error("no-worker");
-        const res = await window._callWorkerAuth("/auth/change-pin", { oldPin: oldV, newPin: newV });
+        const res = await window._callWorkerAuth("/auth/change-pin", { oldPin: oldV, newPin: newV, devId: getDevId() });
         const data = res && res.data ? res.data : {};
         if (!res || !res.ok || !data.ok) {
           if (data.code === "BAD_PIN") { window.toast && toast("Неверный старый ПИН-код", "err"); p1.focus(); return; }
@@ -762,6 +765,7 @@
           throw new Error(data.error || "change-pin-failed");
         }
         if (data.key) lsSet("USER_KEY", String(data.key));
+        if (data.devToken) lsSet("DEV_TOKEN", String(data.devToken));
         p1.value = ""; p2.value = "";
         window.toast && toast("ПИН-код успешно изменён");
       } catch(err) { window.toast && toast("Ошибка сохранения", "err"); }
@@ -817,7 +821,7 @@ function openProfileMenu(){
   g("pmSet").onclick=()=>{close();openUserSettings()};
   g("pmAdm").onclick=()=>{close();location.href="admin.html"};
   if(window.getVerText)window.getVerText(v=>{const ve=g("pmVer");if(!ve)return;ve.innerHTML='<span>'+esc(v)+'</span> <span style="opacity:.65">›</span>';ve.style.cursor='pointer';ve.onclick=()=>{if(window.openChangelogModal)window.openChangelogModal(ls('APP_V')||'')}});
-  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");lsDel("USER_PERMS");window._userPerms={};location.replace(location.pathname)};
+  g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");lsDel("USER_PERMS");lsDel("DEV_TOKEN");window._userPerms={};location.replace(location.pathname)};
   updBadges();
 }
 let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
@@ -851,7 +855,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
       _chatList = []; _dmList = []; _dmDlvList = []; _chatOpen = false; _dmOpen = false;
       ["chatMdl", "dmMdl"].forEach(id => { const el = g(id); if (el) el.classList.remove("open"); });
       ["profMdl", "setMdl"].forEach(id => { const el = g(id); if (el) el.remove(); });
-      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR"); lsDel("USER_PERMS"); lsDel("DM_NOTIF_ADM_T"); lsDel("DM_NOTIF_DLV_T"); window._userPerms = {};
+      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR"); lsDel("USER_PERMS"); lsDel("DEV_TOKEN"); lsDel("DM_NOTIF_ADM_T"); lsDel("DM_NOTIF_DLV_T"); window._userPerms = {};
       if (window._setDriverCar) window._setDriverCar("");
       if (window._syncOnlineWatchers) window._syncOnlineWatchers();
       ensureModal();

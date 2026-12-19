@@ -100,6 +100,7 @@ function loadOnline(opts = {}) {
     clearInterval: noop,
     setTimeout: (fn, ms) => {
       if (ms && ms <= 50) return setTimeout(fn, ms);
+      if (ms === 800) return setTimeout(fn, 0);
       return 1;
     },
     clearTimeout: noop,
@@ -260,4 +261,51 @@ test('online.js: таймаут/ошибка verifyFbSession при permission_d
   await new Promise(r => origSetTimeout(r, 30));
   assert.equal(mismatchCalls, 1, 'при подтверждённом несовпадении сессии openAuth должен вызываться');
   assert.equal(mismatch.win._fbSessionMissing, true);
+});
+
+test('online.js + auth.js + worker: тихое восстановление сессии через /auth/refresh (DEV_TOKEN)', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.resolve(__dirname, '..');
+
+  // 1. Воркер реализует /auth/refresh с SHA-256 хешем и проверкой блокировок
+  const workerSrc = fs.readFileSync(path.join(root, 'EuroBaza для ИИ/Cloudflare_Push_Worker.js'), 'utf8');
+  assert.ok(workerSrc.includes("'/auth/refresh'"), 'Воркер должен поддерживать /auth/refresh');
+  assert.ok(workerSrc.includes('function hashDeviceToken('), 'Воркер должен хешировать токен устройства');
+  assert.ok(workerSrc.includes('function safeEqHex('), 'Воркер должен сравнивать хеши безопасно');
+
+  // 2. auth.js сохраняет и удаляет DEV_TOKEN
+  const authSrc = fs.readFileSync(path.join(root, 'auth.js'), 'utf8');
+  assert.ok(authSrc.includes('lsSet("DEV_TOKEN"'), 'auth.js должен сохранять DEV_TOKEN при входе/смене ПИНа');
+  assert.ok(authSrc.includes('lsDel("DEV_TOKEN"'), 'auth.js должен удалять DEV_TOKEN при выходе/блокировке');
+
+  // 3. online.js восстанавливает сессию при наличии DEV_TOKEN без запроса ПИН-кода
+  const okRefresh = loadOnline({
+    storage: { ADM_UID: 'u10', USER_NAME: 'Driver', USER_KEY: 'driver', DEV_ID: 'd123456', DEV_TOKEN: 'tok_' + 'x'.repeat(28) },
+    fetchImpl: async (url) => {
+      if (String(url).includes('/auth/refresh')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, uid: 'u10', key: 'driver', name: 'Driver' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+  });
+  okRefresh.fbRefs.set('sessions/fb-u1/uid', null);
+  await okRefresh.win._fbAuthReady;
+  assert.equal(okRefresh.win._fbSessionMissing, false, 'при успешном /auth/refresh _fbSessionMissing должен быть false');
+  assert.ok('DEV_TOKEN' in okRefresh.store, 'валидный DEV_TOKEN должен сохраняться');
+
+  // 4. При 401 TOKEN_INVALID токен очищается и сессия помечается отсутствующей
+  const badRefresh = loadOnline({
+    storage: { ADM_UID: 'u10', USER_NAME: 'Driver', USER_KEY: 'driver', DEV_ID: 'd123456', DEV_TOKEN: 'tok_' + 'y'.repeat(28) },
+    fetchImpl: async (url) => {
+      if (String(url).includes('/auth/refresh')) {
+        return { ok: false, status: 401, json: async () => ({ ok: false, code: 'TOKEN_INVALID' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+  });
+  badRefresh.fbRefs.set('sessions/fb-u1/uid', null);
+  await badRefresh.win._fbAuthReady;
+  assert.equal(badRefresh.win._fbSessionMissing, true, 'при 401 TOKEN_INVALID _fbSessionMissing должен быть true');
+  assert.equal('DEV_TOKEN' in badRefresh.store, false, 'невалидный DEV_TOKEN должен удаляться');
 });
