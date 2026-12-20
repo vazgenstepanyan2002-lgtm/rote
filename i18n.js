@@ -1442,13 +1442,13 @@
  function dlg(){
   let m=document.getElementById('lgM');if(m)return m;
   m=document.createElement('div');m.id='lgM';m.className='cm';
-  m.innerHTML='<div class="cm-b"><div class="cm-i">🌐</div><div class="cm-t">Язык / Լեզու / Language</div><div class="lg-r">'
+  m.innerHTML='<div class="cm-b"><button type="button" class="cm-x" aria-label="Close">✕</button><div class="cm-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div><div class="cm-t">Язык / Լեզու / Language</div><div class="lg-r">'
    +Object.keys(LANGS).map(k=>'<button data-l="'+k+'">'+LANGS[k]+'</button>').join('')+'</div></div>';
   document.body.appendChild(m);
   m.onclick=e=>{
    const b=e.target.closest('button[data-l]');
    if(b){setLang(b.dataset.l);m.classList.remove('open');return}
-   if(e.target===m)m.classList.remove('open');
+   if(e.target.closest('.cm-x')||e.target===m)m.classList.remove('open');
   };
   return m;
  }

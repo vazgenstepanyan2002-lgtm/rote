@@ -1870,3 +1870,230 @@ html[data-bg="cosmos"] body::before{
     radial-gradient(46% 36% at 18% 82%, rgba(217,70,239,.20) 0%, transparent 74%),
     linear-gradient(170deg, #06040e 0%, #0a071a 52%, #04030a 100%)!important;
 }
+
+/* ===== Liquid Glass модалки (#cm подтверждение и #lgM выбор языка) ===== */
+@keyframes ebGlassPop{
+  from{opacity:0;transform:scale(.92) translateY(10px)}
+  to{opacity:1;transform:scale(1) translateY(0)}
+}
+#cm,#lgM{
+  background:rgba(4,7,15,.58)!important;
+  backdrop-filter:blur(10px) saturate(140%)!important;
+  -webkit-backdrop-filter:blur(10px) saturate(140%)!important;
+}
+#cm .cm-b,#lgM .cm-b{
+  position:relative!important;
+  overflow:hidden!important;
+  max-width:348px!important;
+  border-radius:28px!important;
+  padding:26px 20px 20px!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,rgba(16,22,36,.58) 42%,rgba(8,12,22,.76) 100%)!important;
+  border:0.75px solid rgba(255,255,255,.26)!important;
+  border-top-color:rgba(255,255,255,.54)!important;
+  border-bottom-color:rgba(255,255,255,.16)!important;
+  backdrop-filter:blur(26px) saturate(190%) brightness(1.06)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(190%) brightness(1.06)!important;
+  box-shadow:
+    0 24px 60px rgba(0,0,0,.62),
+    0 4px 16px rgba(0,0,0,.35),
+    inset 0 1.4px 0.6px rgba(255,255,255,.68),
+    inset 0 -1px 0.8px rgba(255,255,255,.16)!important;
+  animation:ebGlassPop .22s cubic-bezier(.22,1.28,.36,1)!important;
+}
+#cm .cm-b::before,#lgM .cm-b::before{
+  content:"";
+  position:absolute;
+  inset:1px 8% auto 8%;
+  height:42%;
+  border-radius:26px 26px 50% 50% / 26px 26px 100% 100%;
+  background:linear-gradient(180deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 100%);
+  pointer-events:none;
+  z-index:0;
+}
+#cm .cm-b>*,#lgM .cm-b>*{position:relative;z-index:1}
+
+#lgM .cm-x{
+  position:absolute!important;
+  top:14px!important;
+  right:14px!important;
+  z-index:2!important;
+  width:32px!important;
+  height:32px!important;
+  margin:0!important;
+  padding:0!important;
+  border-radius:999px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  font-size:14px!important;
+  font-weight:700!important;
+  color:rgba(241,245,249,.86)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(10,14,22,.36) 100%)!important;
+  border:0.75px solid rgba(255,255,255,.28)!important;
+  box-shadow:0 4px 12px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.46)!important;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .16s ease,filter .16s ease!important;
+}
+#lgM .cm-x:active{transform:scale(.92)!important;filter:brightness(1.15)}
+
+/* Стеклянный медальон иконки */
+#cm .cm-i,#lgM .cm-i{
+  width:56px!important;
+  height:56px!important;
+  margin:0 auto 14px!important;
+  border-radius:999px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  font-size:26px!important;
+  border:0.75px solid rgba(255,255,255,.32)!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.32),inset 0 1.2px 0.6px rgba(255,255,255,.55)!important;
+}
+#cm .cm-i svg,#lgM .cm-i svg{filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+#cm .cm-i,#cm[data-tone="danger"] .cm-i{
+  color:#fca5a5!important;
+  background:linear-gradient(180deg,rgba(239,68,68,.30) 0%,rgba(127,29,29,.42) 100%)!important;
+  border-color:rgba(248,113,113,.56)!important;
+  box-shadow:0 8px 22px rgba(239,68,68,.24),inset 0 1.2px 0.6px rgba(254,226,226,.6)!important;
+}
+#cm[data-tone="warn"] .cm-i{
+  color:#fde047!important;
+  background:linear-gradient(180deg,rgba(250,204,21,.28) 0%,rgba(120,53,15,.40) 100%)!important;
+  border-color:rgba(250,204,21,.56)!important;
+  box-shadow:0 8px 22px rgba(234,179,8,.22),inset 0 1.2px 0.6px rgba(254,249,195,.6)!important;
+}
+#cm[data-tone="info"] .cm-i,#lgM .cm-i{
+  color:#7dd3fc!important;
+  background:linear-gradient(180deg,rgba(56,189,248,.26) 0%,rgba(12,74,110,.42) 100%)!important;
+  border-color:rgba(56,189,248,.52)!important;
+  box-shadow:0 8px 22px rgba(56,189,248,.22),inset 0 1.2px 0.6px rgba(224,242,254,.6)!important;
+}
+#cm[data-tone="ok"] .cm-i{
+  color:#6ee7b7!important;
+  background:linear-gradient(180deg,rgba(16,185,129,.28) 0%,rgba(6,78,59,.42) 100%)!important;
+  border-color:rgba(52,211,153,.56)!important;
+  box-shadow:0 8px 22px rgba(16,185,129,.24),inset 0 1.2px 0.6px rgba(209,250,229,.6)!important;
+}
+
+#cm .cm-t,#lgM .cm-t{
+  font-size:17px!important;
+  font-weight:700!important;
+  letter-spacing:-.15px!important;
+  line-height:1.35!important;
+  margin-bottom:20px!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 8px rgba(0,0,0,.45)!important;
+}
+
+/* Кнопки-капсулы */
+#cm .cm-r{gap:10px!important}
+#cm .cm-r button,#lgM .lg-r button{
+  position:relative!important;
+  overflow:hidden!important;
+  margin:0!important;
+  border-radius:999px!important;
+  font-weight:700!important;
+  letter-spacing:-.1px!important;
+  color:#f8fafc!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.06) 52%,rgba(10,14,22,.36) 100%)!important;
+  border:0.75px solid rgba(255,255,255,.28)!important;
+  border-top-color:rgba(255,255,255,.52)!important;
+  border-bottom-color:rgba(255,255,255,.16)!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.28),inset 0 1.2px 0.5px rgba(255,255,255,.46)!important;
+  -webkit-tap-highlight-color:transparent;
+  transition:transform .18s cubic-bezier(.22,1.35,.36,1),filter .18s ease,box-shadow .18s ease!important;
+}
+#cm .cm-r button{height:46px!important;padding:0 14px!important;font-size:15px!important}
+#lgM .lg-r{gap:10px!important}
+#lgM .lg-r button{
+  height:48px!important;
+  padding:0 20px!important;
+  font-size:15.5px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+}
+#cm .cm-r button::before,#lgM .lg-r button::before{
+  content:"";
+  position:absolute;
+  inset:1px 5% auto 5%;
+  height:48%;
+  border-radius:999px 999px 44% 44% / 999px 999px 100% 100%;
+  background:linear-gradient(180deg,rgba(255,255,255,.36) 0%,rgba(255,255,255,0) 100%);
+  pointer-events:none;
+}
+#cm .cm-r button:active,#lgM .lg-r button:active{
+  transform:scale(.96)!important;
+  filter:brightness(1.12)!important;
+}
+
+/* Акцентная кнопка подтверждения #cmOk по тону окна */
+#cm .cm-r button.cm-ok,#cm[data-tone="danger"] .cm-r button.cm-ok{
+  border-color:rgba(248,113,113,.76)!important;
+  border-top-color:rgba(254,226,226,.78)!important;
+  background:linear-gradient(180deg,rgba(239,68,68,.52) 0%,rgba(220,38,38,.36) 54%,rgba(127,29,29,.54) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 8px rgba(153,27,27,.7)!important;
+  box-shadow:0 10px 24px rgba(0,0,0,.32),0 4px 16px rgba(239,68,68,.34),inset 0 1.2px 0.5px rgba(254,226,226,.72)!important;
+}
+#cm[data-tone="ok"] .cm-r button.cm-ok{
+  border-color:rgba(52,211,153,.80)!important;
+  border-top-color:rgba(209,250,229,.80)!important;
+  background:linear-gradient(180deg,rgba(16,185,129,.52) 0%,rgba(5,150,105,.36) 54%,rgba(6,78,59,.54) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 8px rgba(4,120,87,.7)!important;
+  box-shadow:0 10px 24px rgba(0,0,0,.32),0 4px 16px rgba(16,185,129,.34),inset 0 1.2px 0.5px rgba(209,250,229,.74)!important;
+}
+#cm[data-tone="info"] .cm-r button.cm-ok{
+  border-color:rgba(56,189,248,.76)!important;
+  border-top-color:rgba(224,242,254,.78)!important;
+  background:linear-gradient(180deg,rgba(56,189,248,.46) 0%,rgba(2,132,199,.34) 54%,rgba(12,74,110,.54) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 8px rgba(3,105,161,.7)!important;
+  box-shadow:0 10px 24px rgba(0,0,0,.32),0 4px 16px rgba(56,189,248,.32),inset 0 1.2px 0.5px rgba(224,242,254,.72)!important;
+}
+#cm[data-tone="warn"] .cm-r button.cm-ok{
+  border-color:rgba(250,204,21,.76)!important;
+  border-top-color:rgba(254,249,195,.82)!important;
+  background:linear-gradient(180deg,rgba(250,204,21,.40) 0%,rgba(217,119,6,.30) 54%,rgba(120,53,15,.50) 100%)!important;
+  color:#fef9c3!important;
+  text-shadow:0 1px 8px rgba(120,53,15,.7)!important;
+  box-shadow:0 10px 24px rgba(0,0,0,.32),0 4px 16px rgba(234,179,8,.28),inset 0 1.2px 0.5px rgba(254,249,195,.72)!important;
+}
+
+/* Активный язык */
+#lgM .lg-r button.on{
+  border-color:rgba(52,211,153,.82)!important;
+  border-top-color:rgba(209,250,229,.84)!important;
+  background:linear-gradient(180deg,rgba(16,185,129,.52) 0%,rgba(5,150,105,.36) 54%,rgba(6,78,59,.54) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 8px rgba(4,120,87,.7)!important;
+  box-shadow:0 10px 24px rgba(0,0,0,.32),0 4px 18px rgba(16,185,129,.36),inset 0 1.2px 0.5px rgba(209,250,229,.78)!important;
+}
+#lgM .lg-r button.on::after{
+  content:"✓";
+  position:absolute;
+  right:18px;
+  font-size:15px;
+  font-weight:800;
+  color:#d1fae5;
+  text-shadow:0 1px 6px rgba(4,120,87,.7);
+}
+
+/* Производительность на слабых телефонах и iOS */
+html.eb-low-end #cm,html.eb-low-end #lgM,
+html.eb-ios #cm,html.eb-ios #lgM{
+  backdrop-filter:blur(4px)!important;
+  -webkit-backdrop-filter:blur(4px)!important;
+}
+html.eb-low-end #cm .cm-b,html.eb-low-end #lgM .cm-b,
+html.eb-ios #cm .cm-b,html.eb-ios #lgM .cm-b{
+  backdrop-filter:blur(10px) saturate(150%)!important;
+  -webkit-backdrop-filter:blur(10px) saturate(150%)!important;
+}
+body:has(.cm.open) button[onclick="add()"]::after,
+body:has(.cm.open) button[onclick="go()"]::after,
+body:has(.cm.open) a.nav::after{
+  animation:none!important;
+  opacity:0!important;
+}

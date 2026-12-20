@@ -395,3 +395,21 @@ test('CSS: блик ebMirrorSweep скрыт в базовом состояни�
   assert.ok(/opacity\s*:\s*0\b/.test(m[1]), 'в базовом состоянии должно быть opacity:0');
   assert.ok(/infinite\s+backwards\b/.test(m[1]), 'анимация должна использовать fill-mode backwards');
 });
+
+test('Liquid Glass модалки #cm и #lgM: стили, SVG-иконки и кнопка закрытия', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(st.includes('#cm .cm-b,#lgM .cm-b'), 'должны быть стили карточки #cm и #lgM');
+  assert.ok(st.includes('#lgM .lg-r button.on'), 'должен быть стиль активной кнопки языка');
+  assert.ok(st.includes('#cm .cm-r button.cm-ok'), 'должен быть стиль акцентной кнопки #cmOk');
+  assert.ok(st.includes('html.eb-low-end #cm .cm-b'), 'должен быть фолбэк blur для слабых телефонов');
+  assert.ok(st.includes('body:has(.cm.open) a.nav::after'), 'при открытой .cm должен останавливаться перелив');
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  assert.ok(appSrc.includes('const _ASKC_ICONS='), 'в app.js должен быть словарь SVG-иконок _ASKC_ICONS');
+  assert.ok(appSrc.includes('m.dataset.tone='), 'askC должен выставлять тон окна через data-tone');
+
+  const i18nSrc = fs.readFileSync(path.join(ROOT, 'i18n.js'), 'utf8');
+  assert.ok(i18nSrc.includes('class="cm-x"'), 'в #lgM должна быть кнопка закрытия .cm-x');
+  assert.ok(i18nSrc.includes("e.target.closest('.cm-x')"), 'клик по .cm-x должен закрывать #lgM');
+  assert.ok(!i18nSrc.includes('<div class="cm-i">🌐</div>'), 'в #lgM не должно быть системного эмодзи глобуса');
+});
