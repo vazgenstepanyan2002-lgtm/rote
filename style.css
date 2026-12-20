@@ -2,7 +2,19 @@
 html{scroll-behavior:smooth;-webkit-overflow-scrolling:touch;-webkit-text-size-adjust:100%;text-size-adjust:100%;width:100%;max-width:100%;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
 *{-webkit-tap-highlight-color:transparent;box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 body{width:100%;min-height:100vh;background:var(--bg);color:var(--text);padding:16px;max-width:540px;margin:0 auto 30px;position:relative;touch-action:manipulation;overflow-x:hidden;overflow-x:clip;overscroll-behavior-x:none}
-body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(0,0,0,.48),rgba(0,0,0,.65)),url(bg.webp) center/cover no-repeat;transform:translateZ(0);will-change:transform}
+body::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  background:
+    radial-gradient(62% 48% at 14% 12%, rgba(56,189,248,.34) 0%, rgba(14,116,144,.12) 44%, transparent 74%),
+    radial-gradient(58% 46% at 88% 18%, rgba(99,102,241,.32) 0%, rgba(67,56,202,.10) 46%, transparent 76%),
+    radial-gradient(60% 50% at 78% 82%, rgba(16,185,129,.28) 0%, rgba(6,95,70,.10) 46%, transparent 76%),
+    radial-gradient(52% 42% at 22% 88%, rgba(245,158,11,.18) 0%, rgba(120,53,15,.06) 46%, transparent 76%),
+    linear-gradient(160deg, #070b14 0%, #0a1020 48%, #060912 100%);
+  transform:translateZ(0);
+}
 h2{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;font-size:19px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:var(--sh-card),inset 0 1px 0 rgba(255,255,255,.12)}
 .badge{background:var(--warn);color:#000;font-size:14px;padding:4px 10px;border-radius:20px;font-weight:700;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .inp-w{position:relative;margin-bottom:8px}
