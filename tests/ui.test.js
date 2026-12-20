@@ -387,3 +387,11 @@ test('CSS: при открытии чата/модалок отключаютс�
   assert.ok(st.includes('html.eb-liquid-svg body:has(.mdl.open) .fab'), 'style.css должен перебивать SVG backdrop-filter при .mdl.open');
   assert.ok(st.includes('body:has(.mdl.open) a.nav::after'), 'style.css должен останавливать перелив ebMirrorSweep при открытой модалке');
 });
+
+test('CSS: блик ebMirrorSweep скрыт в базовом состоянии во время animation-delay на go и nav', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const m = st.match(/button\[onclick="add\(\)"\]::after,\s*button\[onclick="go\(\)"\]::after,\s*a\.nav::after\{([^}]*)\}/);
+  assert.ok(m, 'должно существовать базовое правило для ::after кнопок add/go/nav');
+  assert.ok(/opacity\s*:\s*0\b/.test(m[1]), 'в базовом состоянии должно быть opacity:0');
+  assert.ok(/infinite\s+backwards\b/.test(m[1]), 'анимация должна использовать fill-mode backwards');
+});
