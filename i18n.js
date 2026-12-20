@@ -1442,8 +1442,8 @@
  function dlg(){
   let m=document.getElementById('lgM');if(m)return m;
   m=document.createElement('div');m.id='lgM';m.className='cm';
-  m.innerHTML='<div class="cm-b"><button type="button" class="cm-x" aria-label="Close">✕</button><div class="cm-i"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div><div class="cm-t">Язык / Լեզու / Language</div><div class="lg-r">'
-   +Object.keys(LANGS).map(k=>'<button data-l="'+k+'">'+LANGS[k]+'</button>').join('')+'</div></div>';
+  m.innerHTML='<div class="cm-b"><button type="button" class="cm-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div class="cm-i"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div><div class="cm-t">Язык / Լեզու / Language</div><div class="lg-r">'
+   +Object.keys(LANGS).map(k=>'<button type="button" data-l="'+k+'"><span class="lg-code" data-no-i18n="1">'+k.toUpperCase()+'</span><span class="lg-name" data-no-i18n="1">'+LANGS[k]+'</span><span class="lg-chk" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></button>').join('')+'</div></div>';
   document.body.appendChild(m);
   m.onclick=e=>{
    const b=e.target.closest('button[data-l]');

@@ -401,6 +401,8 @@ test('Liquid Glass модалки #cm и #lgM: стили, SVG-иконки и �
   assert.ok(st.includes('#cm .cm-b,#lgM .cm-b'), 'должны быть стили карточки #cm и #lgM');
   assert.ok(st.includes('#lgM .lg-r button.on'), 'должен быть стиль активной кнопки языка');
   assert.ok(st.includes('#cm .cm-r button.cm-ok'), 'должен быть стиль акцентной кнопки #cmOk');
+  assert.ok(st.includes('--cm-glow:'), 'должна использоваться переменная мягкого свечения --cm-glow');
+  assert.ok(st.includes('#lgM .lg-chk'), 'должен быть стиль круглой галочки .lg-chk');
   assert.ok(st.includes('html.eb-low-end #cm .cm-b'), 'должен быть фолбэк blur для слабых телефонов');
   assert.ok(st.includes('body:has(.cm.open) a.nav::after'), 'при открытой .cm должен останавливаться перелив');
 
@@ -410,6 +412,8 @@ test('Liquid Glass модалки #cm и #lgM: стили, SVG-иконки и �
 
   const i18nSrc = fs.readFileSync(path.join(ROOT, 'i18n.js'), 'utf8');
   assert.ok(i18nSrc.includes('class="cm-x"'), 'в #lgM должна быть кнопка закрытия .cm-x');
+  assert.ok(i18nSrc.includes('class="lg-code"'), 'в #lgM должен быть бейдж кода языка .lg-code');
+  assert.ok(i18nSrc.includes('class="lg-chk"'), 'в #lgM должен быть индикатор выбора .lg-chk');
   assert.ok(i18nSrc.includes("e.target.closest('.cm-x')"), 'клик по .cm-x должен закрывать #lgM');
   assert.ok(!i18nSrc.includes('<div class="cm-i">🌐</div>'), 'в #lgM не должно быть системного эмодзи глобуса');
 });
