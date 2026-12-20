@@ -1762,46 +1762,16 @@ html.eb-low-end a.nav::after{animation:none!important;content:none!important}
   a.nav::after{animation:none!important;content:none!important}
 }
 
-/* ===== SVG-линза Liquid Glass (нижний док + основные кнопки с родными цветами) ===== */
-html.eb-liquid-svg .fab-l,
-html.eb-liquid-svg .fab-c,
-html.eb-liquid-svg .fab-r,
-html.eb-liquid-svg button[onclick="add()"],
-html.eb-liquid-svg button[onclick="go()"],
-html.eb-liquid-svg #histBtn,
-html.eb-liquid-svg #clrBtn,
-html.eb-liquid-svg #clrRouteBtn,
-html.eb-liquid-svg #mapBtn{
-  backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(205%) brightness(1.12)!important;
-  -webkit-backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(205%) brightness(1.12)!important;
-}
+/* ===== Тестовая SVG-линза Liquid Glass (ТОЛЬКО 3 кнопки дока: Бонусы, Чат, Точки) ===== */
 html.eb-liquid-svg .fab-l,
 html.eb-liquid-svg .fab-c,
 html.eb-liquid-svg .fab-r{
+  backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(205%) brightness(1.12)!important;
+  -webkit-backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(205%) brightness(1.12)!important;
   background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 48%,rgba(10,14,22,.22) 100%)!important;
 }
-html.eb-liquid-svg button[onclick="add()"],
-html.eb-liquid-svg button[onclick="go()"]{
-  background:linear-gradient(180deg,rgba(16,185,129,.28) 0%,rgba(5,150,105,.12) 48%,rgba(6,78,59,.30) 100%)!important;
-}
-html.eb-liquid-svg #mapBtn{
-  background:linear-gradient(180deg,rgba(56,189,248,.24) 0%,rgba(14,165,233,.09) 48%,rgba(12,74,110,.26) 100%)!important;
-}
-html.eb-liquid-svg #histBtn{
-  background:linear-gradient(180deg,rgba(56,189,248,.16) 0%,rgba(255,255,255,.04) 48%,rgba(15,23,42,.24) 100%)!important;
-}
-html.eb-liquid-svg #clrBtn,
-html.eb-liquid-svg #clrRouteBtn{
-  background:linear-gradient(180deg,rgba(239,68,68,.28) 0%,rgba(220,38,38,.12) 48%,rgba(127,29,29,.30) 100%)!important;
-}
 /* Реактивный зеркальный блик под пальцем */
-.fab::before,
-button[onclick="add()"]::before,
-button[onclick="go()"]::before,
-#histBtn::before,
-#clrBtn::before,
-#clrRouteBtn::before,
-#mapBtn::before{
+.fab::before{
   background:
     radial-gradient(90px 44px at var(--lg-x, 50%) var(--lg-y, 0%), rgba(255,255,255,.68) 0%, rgba(255,255,255,.18) 45%, rgba(255,255,255,0) 78%),
     linear-gradient(180deg,rgba(255,255,255,.52) 0%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 100%)!important;

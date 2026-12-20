@@ -498,31 +498,25 @@ document.addEventListener('click',e=>{
 
   function initDockLiquidLens(){
     try {
-      // Реактивный блик от касания — лёгкий, работает везде, локально на нажатой кнопке
-      const lgSel = '.fab, button[onclick="add()"], button[onclick="go()"], #histBtn, #clrBtn, #clrRouteBtn, #mapBtn';
-      let lastLgBtn = null;
-      const resetGlint = () => {
-        if (!lastLgBtn || !lastLgBtn.style) return;
-        lastLgBtn.style.removeProperty('--lg-x');
-        lastLgBtn.style.removeProperty('--lg-y');
-        lastLgBtn = null;
+      // Реактивный блик от касания — лёгкий, работает везде
+      const setGlint = (xPct, yPct) => {
+        const root = document.documentElement;
+        if (!root || !root.style) return;
+        root.style.setProperty('--lg-x', xPct + '%');
+        root.style.setProperty('--lg-y', yPct + '%');
       };
       document.addEventListener('pointerdown', ev => {
-        const btn = ev.target && ev.target.closest ? ev.target.closest(lgSel) : null;
+        const btn = ev.target && ev.target.closest ? ev.target.closest('.fab') : null;
         if (!btn) return;
-        if (lastLgBtn && lastLgBtn !== btn) resetGlint();
         const r = btn.getBoundingClientRect();
         if (!r.width || !r.height) return;
         const xp = Math.max(10, Math.min(90, Math.round(((ev.clientX - r.left) / r.width) * 100)));
         const yp = Math.max(0, Math.min(100, Math.round(((ev.clientY - r.top) / r.height) * 100)));
-        btn.style.setProperty('--lg-x', xp + '%');
-        btn.style.setProperty('--lg-y', yp + '%');
-        lastLgBtn = btn;
+        setGlint(xp, yp);
       }, { passive: true });
-      document.addEventListener('pointerup', resetGlint, { passive: true });
-      document.addEventListener('pointercancel', resetGlint, { passive: true });
+      document.addEventListener('pointerup', () => setGlint(50, 0), { passive: true });
 
-      // SVG-линза преломления (SDF + RGB) — только на Chromium/Android
+      // SVG-линза преломления (SDF + RGB) — только для 3 нижних кнопок и только на Chromium/Android
       if (!canUseSvgBackdrop()) return false;
       if (document.getElementById('ebLiquidSvg')) return true;
       const c = document.createElement('canvas');
