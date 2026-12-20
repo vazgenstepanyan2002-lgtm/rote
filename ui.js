@@ -475,45 +475,25 @@ document.addEventListener('click',e=>{
   }
   window.buildLiquidDispMap = buildLiquidDispMap;
 
-  function initLiquidGlass(){
+  function isLowEndDevice(){
     try {
-      if (!canUseSvgBackdrop()) return false;
-      if (document.getElementById('ebLiquidSvg')) return true;
-      const c = document.createElement('canvas');
-      if (!c || typeof c.getContext !== 'function') return false;
-      const map = buildLiquidDispMap(160, 48, 0.62);
-      c.width = map.width;
-      c.height = map.height;
-      const ctx = c.getContext('2d');
-      if (!ctx || typeof ctx.createImageData !== 'function') return false;
-      const img = ctx.createImageData(map.width, map.height);
-      img.data.set(map.data);
-      ctx.putImageData(img, 0, 0);
-      const href = c.toDataURL('image/png');
-      if (!href || href.length < 32) return false;
-
-      const wrap = document.createElement('div');
-      wrap.setAttribute('aria-hidden', 'true');
-      wrap.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;opacity:0';
-      wrap.innerHTML =
-        '<svg id="ebLiquidSvg" xmlns="http://www.w3.org/2000/svg" width="0" height="0">' +
-        '<defs><filter id="ebLiquidGlass" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">' +
-        '<feImage href="' + href + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="disp"/>' +
-        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="13" xChannelSelector="R" yChannelSelector="G" result="rRaw"/>' +
-        '<feColorMatrix in="rRaw" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rCh"/>' +
-        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="11" xChannelSelector="R" yChannelSelector="G" result="gRaw"/>' +
-        '<feColorMatrix in="gRaw" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="gCh"/>' +
-        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="9" xChannelSelector="R" yChannelSelector="G" result="bRaw"/>' +
-        '<feColorMatrix in="bRaw" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="bCh"/>' +
-        '<feBlend in="rCh" in2="gCh" mode="screen" result="rg"/>' +
-        '<feBlend in="rg" in2="bCh" mode="screen" result="rgb"/>' +
-        '</filter></defs></svg>';
-      document.body.appendChild(wrap);
-      document.documentElement.classList.add('eb-liquid-svg');
-      return true;
+      const mem = Number(navigator.deviceMemory) || 0;
+      const cores = Number(navigator.hardwareConcurrency) || 0;
+      if (mem > 0 && mem <= 3) return true;
+      if (cores > 0 && cores <= 4) return true;
+      return false;
     } catch(e){ return false; }
   }
+  window.isLowEndDevice = isLowEndDevice;
 
-  if (document.body) initLiquidGlass();
-  else document.addEventListener('DOMContentLoaded', initLiquidGlass, { once: true });
+  function initPerfTier(){
+    try {
+      if (isLowEndDevice() && document.documentElement) {
+        document.documentElement.classList.add('eb-low-end');
+      }
+    } catch(e){}
+  }
+
+  if (document.body) initPerfTier();
+  else document.addEventListener('DOMContentLoaded', initPerfTier, { once: true });
 })();

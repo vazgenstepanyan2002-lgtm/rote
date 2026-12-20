@@ -1493,3 +1493,34 @@ ol#l li::before,#o ol li::before{
 @media (prefers-reduced-motion: reduce){
   .fab,.fab-l,.fab-c,.fab-r,button[onclick="add()"],button[onclick="go()"],#histBtn,#clrBtn,#clrRouteBtn,#mapBtn,a.nav,.sh-seg button{transition:none!important}
 }
+
+/* ===== Оптимизация плавности без изменения дизайна ===== */
+.fab,.fab-l,.fab-c,.fab-r{will-change:transform}
+.grp{contain:layout style}
+ol#l li,#o ol li{
+  contain:layout style paint;
+  content-visibility:auto;
+  contain-intrinsic-size:54px;
+}
+
+/* Слабые телефоны (≤4 ядер или ≤3 ГБ ОЗУ): снижаем только радиус GPU-blur, дизайн тот же */
+html.eb-low-end .fab,
+html.eb-low-end .fab-l,
+html.eb-low-end .fab-c,
+html.eb-low-end .fab-r{
+  backdrop-filter:blur(8px) saturate(160%) brightness(1.05)!important;
+  -webkit-backdrop-filter:blur(8px) saturate(160%) brightness(1.05)!important;
+}
+html.eb-low-end h2{
+  backdrop-filter:blur(6px) saturate(150%)!important;
+  -webkit-backdrop-filter:blur(6px) saturate(150%)!important;
+}
+html.eb-low-end .grp,
+html.eb-low-end .inst-bar{
+  backdrop-filter:blur(6px) saturate(145%)!important;
+  -webkit-backdrop-filter:blur(6px) saturate(145%)!important;
+}
+html.eb-low-end .grp.top #sg{
+  backdrop-filter:blur(8px) saturate(150%)!important;
+  -webkit-backdrop-filter:blur(8px) saturate(150%)!important;
+}
