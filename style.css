@@ -1521,3 +1521,55 @@ html.eb-low-end .grp.top #sg{
   backdrop-filter:blur(8px) saturate(150%)!important;
   -webkit-backdrop-filter:blur(8px) saturate(150%)!important;
 }
+
+/* ===== Финальная полировка Liquid Glass ===== */
+/* Мягкая нижняя градиентная дымка под доком (текст маршрута не мешает кнопкам) */
+body::after{
+  content:"";
+  position:fixed;
+  left:0;
+  right:0;
+  bottom:0;
+  height:calc(86px + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(180deg,rgba(8,12,20,0) 0%,rgba(8,12,20,.58) 54%,rgba(8,12,20,.84) 100%);
+  pointer-events:none;
+  z-index:95;
+  transition:opacity .2s ease;
+}
+body.dock-hide::after{opacity:0!important}
+
+/* Выравнивание новых монохромных SVG-иконок */
+.inp-mic{color:rgba(241,245,249,.86)!important}
+.inp-mic svg{display:block}
+.sh-seg button svg{flex-shrink:0;opacity:.92}
+.ret-t-row{display:inline-flex;align-items:center;gap:6px}
+.ret-t-row svg{color:rgba(248,250,252,.9);flex-shrink:0}
+.l-tog-l{display:inline-flex;align-items:center;gap:6px}
+.l-tog-l svg{color:rgba(248,250,252,.9);flex-shrink:0}
+
+/* Единое стекло для «Адреса в списке» и «Весь путь» */
+.l-tog,
+#o .stat{
+  border-radius:16px!important;
+  border:0.75px solid rgba(255,255,255,.22)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(10,14,22,.44) 100%)!important;
+  color:rgba(248,250,252,.94)!important;
+  text-shadow:0 1px 4px rgba(0,0,0,.4)!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.24),inset 0 1px 0.5px rgba(255,255,255,.36)!important;
+}
+.l-tog{backdrop-filter:blur(14px) saturate(170%)!important;-webkit-backdrop-filter:blur(14px) saturate(170%)!important}
+#o .stat{font-variant-numeric:tabular-nums}
+
+/* Более заметная иерархия первичных кнопок относительно «Очистить» */
+button[onclick="add()"],
+button[onclick="go()"],
+a.nav{
+  background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.16) 52%,rgba(255,255,255,.09) 100%)!important;
+  border-color:rgba(255,255,255,.54)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.34),inset 0 1px 0.5px rgba(255,255,255,.82),inset 0 -1px 1px rgba(255,255,255,.18)!important;
+}
+#clrBtn,#clrRouteBtn{
+  background:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(10,14,22,.32) 100%)!important;
+  border-color:rgba(255,255,255,.20)!important;
+  color:rgba(241,245,249,.82)!important;
+}
