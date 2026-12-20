@@ -1588,13 +1588,14 @@ a.nav{
 .fab-c svg{color:#6ee7b7!important;filter:drop-shadow(0 0 6px rgba(52,211,153,.48))!important}
 .fab-r svg{color:#7dd3fc!important;filter:drop-shadow(0 0 6px rgba(56,189,248,.48))!important}
 
-/* Главные кнопки: изумрудное стекло */
+/* Главные кнопки: насыщенное изумрудное стекло */
 button[onclick="add()"],
 button[onclick="go()"]{
-  background:linear-gradient(180deg,rgba(52,211,153,.32) 0%,rgba(16,185,129,.18) 54%,rgba(6,78,59,.34) 100%)!important;
-  border-color:rgba(52,211,153,.56)!important;
-  color:#ecfdf5!important;
-  box-shadow:0 10px 24px rgba(0,0,0,.32),0 3px 14px rgba(16,185,129,.22),inset 0 1px 0.5px rgba(209,250,229,.7)!important;
+  background:linear-gradient(180deg,rgba(16,185,129,.52) 0%,rgba(5,150,105,.36) 54%,rgba(6,78,59,.54) 100%)!important;
+  border-color:rgba(52,211,153,.82)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 8px rgba(4,120,87,.7)!important;
+  box-shadow:0 10px 26px rgba(0,0,0,.34),0 4px 18px rgba(16,185,129,.36),inset 0 1px 0.5px rgba(209,250,229,.82)!important;
 }
 
 /* Открыть в навигаторе: фирменное тёплое янтарное стекло */
@@ -1618,11 +1619,13 @@ a.nav svg{color:#fde047!important;filter:drop-shadow(0 0 6px rgba(250,204,21,.55
   color:#e0f2fe!important;
 }
 
-/* Очистить: деликатный коралловый акцент */
+/* Очистить: насыщенное рубиновое стекло */
 #clrBtn,#clrRouteBtn{
-  border-color:rgba(248,113,113,.34)!important;
-  background:linear-gradient(180deg,rgba(239,68,68,.16) 0%,rgba(127,29,29,.26) 100%)!important;
-  color:#fecaca!important;
+  border-color:rgba(248,113,113,.76)!important;
+  background:linear-gradient(180deg,rgba(239,68,68,.46) 0%,rgba(220,38,38,.32) 54%,rgba(127,29,29,.5) 100%)!important;
+  color:#ffffff!important;
+  text-shadow:0 1px 8px rgba(153,27,27,.7)!important;
+  box-shadow:0 8px 20px rgba(0,0,0,.3),0 3px 14px rgba(239,68,68,.32),inset 0 1px 0.5px rgba(254,226,226,.76)!important;
 }
 
 /* Смена: дневная (солнечный) / ночная (индиго) */
@@ -1641,28 +1644,29 @@ a.nav svg{color:#fde047!important;filter:drop-shadow(0 0 6px rgba(250,204,21,.55
 }
 .sh-seg button#shNight.on svg{color:#a5b4fc!important}
 
-/* Тумблер «Вернуться на базу»: нативный iOS зелёный при включении */
+/* Тумблер «Вернуться на базу»: яркий iOS зелёный при включении */
 .ret-box input:checked+.ret-sw{
-  background:rgba(16,185,129,.78)!important;
-  border-color:rgba(110,231,183,.7)!important;
-  box-shadow:0 0 12px rgba(16,185,129,.3)!important;
+  background:#10b981!important;
+  border-color:#6ee7b7!important;
+  box-shadow:0 0 14px rgba(16,185,129,.48)!important;
 }
 .ret-box:has(input:checked){
-  border-color:rgba(52,211,153,.42)!important;
-  background:linear-gradient(180deg,rgba(16,185,129,.14) 0%,rgba(10,14,22,.34) 100%)!important;
+  border-color:rgba(52,211,153,.62)!important;
+  background:linear-gradient(180deg,rgba(16,185,129,.26) 0%,rgba(6,78,59,.36) 100%)!important;
 }
 .ret-t-row svg{color:#7dd3fc!important}
 
 /* Номера точек и сводка «Весь путь» */
 ol#l li::before,#o ol li::before{
-  background:linear-gradient(180deg,rgba(52,211,153,.42),rgba(16,185,129,.26))!important;
-  border-color:rgba(110,231,183,.55)!important;
-  color:#ecfdf5!important;
+  background:linear-gradient(180deg,#10b981,#059669)!important;
+  border-color:rgba(167,243,208,.7)!important;
+  color:#ffffff!important;
+  box-shadow:0 2px 8px rgba(16,185,129,.38),inset 0 1px 0 rgba(255,255,255,.45)!important;
 }
 #o .stat{
-  border-color:rgba(52,211,153,.38)!important;
-  background:linear-gradient(180deg,rgba(16,185,129,.18) 0%,rgba(10,14,22,.46) 100%)!important;
-  color:#d1fae5!important;
+  border-color:rgba(52,211,153,.62)!important;
+  background:linear-gradient(180deg,rgba(16,185,129,.32) 0%,rgba(6,78,59,.46) 100%)!important;
+  color:#ecfdf5!important;
 }
 .l-tog-l svg{color:#fde047!important}
 .inp-mic{color:#7dd3fc!important}
