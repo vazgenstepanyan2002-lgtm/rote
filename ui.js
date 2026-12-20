@@ -53,7 +53,22 @@
    const u=firebase.auth().currentUser;
    if(!u||!u.uid)return Promise.resolve(false);
    const id=String(rec.t||Date.now())+'_'+Math.random().toString(36).slice(2,8);
-   return firebase.database().ref('clientErrors/'+uid+'/'+id).set(rec).then(()=>true).catch(()=>false);
+   return firebase.database().ref('clientErrors/'+uid+'/'+id).set(rec).then(()=>{
+    try{
+     const last=+lsGet('ERR_SPIKE_PING_T')||0;
+     const now=Date.now();
+     const wUrl=window.EuroPush&&typeof window.EuroPush.getWorkerUrl==='function'?window.EuroPush.getWorkerUrl():'';
+     if(wUrl&&now-last>300000&&typeof u.getIdToken==='function'&&typeof fetch==='function'){
+      lsSet('ERR_SPIKE_PING_T',String(now));
+      u.getIdToken().then(tok=>fetch(wUrl+'/push',{
+       method:'POST',
+       headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},
+       body:JSON.stringify({type:'error_spike'})
+      })).catch(()=>{});
+     }
+    }catch(e){}
+    return true;
+   }).catch(()=>false);
   }catch(e){return Promise.resolve(false)}
  };
  const flushQueue=()=>{

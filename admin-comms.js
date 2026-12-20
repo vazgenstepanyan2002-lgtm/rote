@@ -1111,11 +1111,12 @@
         ? '<div style="margin-top:10px"><button type="button" id="dgPushCfg" class="ab-btn sky" style="width:100%">🔔 <span>Настроить Push-сервер</span></button></div>'
         : '';
       const mobErrHtml = isMainAdm
-        ? '<div class="sec" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px"><span>Ошибки с телефонов</span><button type="button" id="dgMobErrClr" class="ab-btn" style="padding:3px 10px;font-size:11px;min-height:0" hidden>Очистить</button></div><div id="dgMobErrBox" class="dg-sys"><div class="dg-sys-r"><span class="mut">Загрузка...</span></div></div>'
+        ? '<div class="sec" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap"><span>Ошибки с телефонов</span><span style="display:flex;gap:6px;align-items:center"><button type="button" id="dgMobErrOld" class="ab-btn" style="padding:3px 9px;font-size:11px;min-height:0" hidden>Старше 7 дн.</button><button type="button" id="dgMobErrClr" class="ab-btn" style="padding:3px 10px;font-size:11px;min-height:0" hidden>Очистить все</button></span></div><div id="dgMobErrBox" class="dg-sys"><div class="dg-sys-r"><span class="mut">Загрузка...</span></div></div>'
         : '';
       curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>' + pushBtnHtml + mobErrHtml;
       if (isMainAdm) {
         const mobBox = document.getElementById('dgMobErrBox');
+        const oldBtn = document.getElementById('dgMobErrOld');
         const clrBtn = document.getElementById('dgMobErrClr');
         const rtdb = admDb || (typeof firebase !== 'undefined' && firebase.database ? firebase.database() : null);
         const shortOs = ua => /iPhone|iPad|iPod/i.test(ua || '') ? 'iOS' : (/Android/i.test(ua || '') ? 'Android' : 'Web');
@@ -1126,38 +1127,95 @@
             return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
           } catch (e) { return '—'; }
         };
-        const renderMobErrs = val => {
-          if (!mobBox) return;
-          const rows = [];
-          if (val && typeof val === 'object') {
-            Object.keys(val).forEach(uid => {
-              const bucket = val[uid];
-              if (!bucket || typeof bucket !== 'object') return;
-              Object.keys(bucket).forEach(id => {
-                const it = bucket[id];
-                if (it && typeof it === 'object' && it.msg) rows.push(Object.assign({ uid, id }, it));
-              });
+        let rawMobErrs = null;
+        let lastMobGroups = [];
+        let lastOldPaths = [];
+        const deleteMobPaths = async paths => {
+          if (!rtdb || !Array.isArray(paths) || !paths.length) return false;
+          const updates = {};
+          paths.forEach(p => { updates[p] = null; });
+          await rtdb.ref().update(updates);
+          if (rawMobErrs && typeof rawMobErrs === 'object') {
+            paths.forEach(p => {
+              const parts = String(p).split('/');
+              if (parts.length === 3 && parts[0] === 'clientErrors' && rawMobErrs[parts[1]]) {
+                delete rawMobErrs[parts[1]][parts[2]];
+                if (!Object.keys(rawMobErrs[parts[1]]).length) delete rawMobErrs[parts[1]];
+              }
             });
           }
-          rows.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
-          const list = rows.slice(0, 30);
-          if (clrBtn) clrBtn.hidden = !list.length;
-          if (!list.length) {
+          return true;
+        };
+        const renderMobErrs = val => {
+          rawMobErrs = val && typeof val === 'object' ? val : null;
+          if (!mobBox) return;
+          const agg = groupClientErrors(rawMobErrs, Date.now());
+          lastMobGroups = agg.groups;
+          lastOldPaths = agg.oldPaths;
+          if (clrBtn) clrBtn.hidden = !agg.total;
+          if (oldBtn) {
+            oldBtn.hidden = !agg.oldCount;
+            if (agg.oldCount) oldBtn.textContent = 'Старше 7 дн. (' + agg.oldCount + ')';
+          }
+          if (!agg.groups.length) {
             mobBox.innerHTML = '<div class="dg-sys-r"><span>Ошибок с телефонов</span><span style="color:#6ee7b7;font-weight:700">0 ошибок</span></div>';
             return;
           }
-          mobBox.innerHTML = list.map(it => {
-            const who = [it.name || it.uid, it.car ? ('#' + it.car) : ''].filter(Boolean).join(' ');
-            const meta = [fmtTime(it.t), shortOs(it.ua), it.ver ? ('v' + String(it.ver).slice(-6)) : '', it.net === 'offline' ? 'offline' : ''].filter(Boolean).join(' · ');
-            return '<div class="dg-sys-r" style="flex-direction:column;align-items:stretch;gap:2px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)">'
-              + '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11px"><b data-no-i18n="1" style="color:#fde68a">' + escD(who) + '</b><span data-no-i18n="1" style="color:#8b9bb4">' + escD(meta) + '</span></div>'
-              + '<div data-no-i18n="1" style="font-size:11.5px;color:#fecaca;word-break:break-word">' + escD('[' + (it.type || 'JS') + '] ' + it.msg + (it.src ? ' (' + it.src + ')' : '')) + '</div>'
+          const spikeHtml = agg.spike
+            ? '<div class="dg-sys-r" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);border-radius:8px;padding:6px 9px;margin-bottom:6px"><span style="color:#fca5a5;font-weight:700">Всплеск ошибок</span><span data-no-i18n="1" style="color:#fecaca;font-size:11px;font-weight:700">' + agg.recent1h + ' / 1h</span></div>'
+            : '';
+          const summaryHtml = '<div class="dg-sys-r" style="font-size:11px;color:#94a3b8;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.08)"><span>Групп ошибок</span><span data-no-i18n="1" style="color:#e2e8f0;font-weight:700">' + agg.groups.length + ' (' + agg.total + ')</span></div>';
+          mobBox.innerHTML = spikeHtml + summaryHtml + agg.groups.slice(0, 25).map((g, gi) => {
+            const verTag = g.vers.length ? g.vers.slice(0, 3).map(v => 'v' + v).join(', ') + (g.vers.length > 3 ? '…' : '') : '';
+            const meta = [fmtTime(g.lastT), shortOs(g.lastUa), verTag, g.lastNet === 'offline' ? 'offline' : ''].filter(Boolean).join(' · ');
+            const whoInfo = g.userCount > 1 ? (g.lastWho + ' +' + (g.userCount - 1)) : g.lastWho;
+            const badge = g.count > 1
+              ? '<span data-no-i18n="1" style="background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(239,68,68,.35);border-radius:999px;padding:0 6px;font-size:10px;font-weight:700">×' + g.count + '</span>'
+              : '';
+            return '<div class="dg-sys-r" style="flex-direction:column;align-items:stretch;gap:3px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.06)">'
+              + '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px">'
+              + '<span style="display:flex;align-items:center;gap:6px;min-width:0"><b data-no-i18n="1" style="color:#fde68a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(whoInfo) + '</b>' + badge + '</span>'
+              + '<button type="button" class="ab-btn dg-mob-grp-del" data-gi="' + gi + '" style="padding:2px 7px;font-size:10px;min-height:0;flex-shrink:0">Удалить</button>'
+              + '</div>'
+              + '<div data-no-i18n="1" style="font-size:10.5px;color:#8b9bb4">' + escD(meta) + '</div>'
+              + '<div data-no-i18n="1" style="font-size:11.5px;color:#fecaca;word-break:break-word">' + escD('[' + (g.type || 'JS') + '] ' + g.msg + (g.src ? ' (' + g.src + ')' : '')) + '</div>'
               + '</div>';
           }).join('');
+          mobBox.querySelectorAll('.dg-mob-grp-del').forEach(btn => {
+            btn.onclick = async () => {
+              const g = lastMobGroups[Number(btn.getAttribute('data-gi'))];
+              if (!g || !g.paths.length) return;
+              const ok = window.Adm && typeof window.Adm.ask === 'function'
+                ? await window.Adm.ask('Удалить эту группу ошибок (' + g.count + ')?', { title: 'Очистка', okText: 'Удалить', danger: true })
+                : false;
+              if (!ok) return;
+              try {
+                await deleteMobPaths(g.paths);
+                renderMobErrs(rawMobErrs);
+                if (window.Adm.toast) window.Adm.toast('Группа ошибок удалена');
+              } catch (err) {
+                if (window.Adm.toast) window.Adm.toast('Ошибка очистки', true);
+              }
+            };
+          });
         };
         if (!rtdb) {
           if (mobBox) mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fca5a5">Нет доступа к clientErrors</span></div>';
         } else {
+          if (oldBtn) oldBtn.onclick = async () => {
+            if (!lastOldPaths.length) return;
+            const ok = window.Adm && typeof window.Adm.ask === 'function'
+              ? await window.Adm.ask('Удалить старые ошибки старше 7 дней (' + lastOldPaths.length + ')?', { title: 'Очистка', okText: 'Удалить', danger: true })
+              : false;
+            if (!ok) return;
+            try {
+              await deleteMobPaths(lastOldPaths);
+              renderMobErrs(rawMobErrs);
+              if (window.Adm.toast) window.Adm.toast('Старые ошибки удалены');
+            } catch (err) {
+              if (window.Adm.toast) window.Adm.toast('Ошибка очистки', true);
+            }
+          };
           if (clrBtn) clrBtn.onclick = async () => {
             const ok = window.Adm && typeof window.Adm.ask === 'function'
               ? await window.Adm.ask('Очистить журнал ошибок с телефонов?', { title: 'Очистка', okText: 'Очистить', danger: true })
@@ -1208,6 +1266,86 @@
     if (myTok === _dgRunTok) return run();
   }
 
+  function groupClientErrors(val, nowTs) {
+    const now = Number.isFinite(nowTs) ? nowTs : Date.now();
+    const OLD_MS = 7 * 86400000;
+    const HOUR_MS = 3600000;
+    const map = new Map();
+    const oldPaths = [];
+    let total = 0;
+    let recent1h = 0;
+    if (val && typeof val === 'object') {
+      Object.keys(val).forEach(uid => {
+        const bucket = val[uid];
+        if (!bucket || typeof bucket !== 'object') return;
+        Object.keys(bucket).forEach(id => {
+          const it = bucket[id];
+          if (!it || typeof it !== 'object' || !it.msg) return;
+          const t = Number(it.t) || 0;
+          const path = 'clientErrors/' + uid + '/' + id;
+          total += 1;
+          if (t > 0 && now - t <= HOUR_MS) recent1h += 1;
+          if (t > 0 && now - t > OLD_MS) oldPaths.push(path);
+          const type = String(it.type || 'JS').trim() || 'JS';
+          const msg = String(it.msg).trim();
+          const src = String(it.src || '').trim();
+          const key = type + '\0' + msg + '\0' + src;
+          const who = [it.name || uid, it.car ? ('#' + it.car) : ''].filter(Boolean).join(' ');
+          const verShort = it.ver ? String(it.ver).slice(-6) : '';
+          let g = map.get(key);
+          if (!g) {
+            g = {
+              key,
+              type,
+              msg,
+              src,
+              count: 0,
+              lastT: 0,
+              firstT: t || 0,
+              lastWho: who,
+              lastUa: it.ua || '',
+              lastNet: it.net || '',
+              vers: [],
+              _verSet: new Set(),
+              _userSet: new Set(),
+              paths: []
+            };
+            map.set(key, g);
+          }
+          g.count += 1;
+          g.paths.push(path);
+          if (who) g._userSet.add(who);
+          if (verShort && !g._verSet.has(verShort)) {
+            g._verSet.add(verShort);
+            g.vers.push(verShort);
+          }
+          if (t > 0 && (!g.firstT || t < g.firstT)) g.firstT = t;
+          if (t >= g.lastT) {
+            g.lastT = t;
+            g.lastWho = who;
+            g.lastUa = it.ua || '';
+            g.lastNet = it.net || '';
+          }
+        });
+      });
+    }
+    const groups = Array.from(map.values()).map(g => {
+      const userCount = g._userSet.size;
+      delete g._verSet;
+      delete g._userSet;
+      g.userCount = userCount;
+      return g;
+    }).sort((a, b) => (b.lastT - a.lastT) || (b.count - a.count));
+    return {
+      total,
+      recent1h,
+      spike: recent1h >= 5,
+      oldCount: oldPaths.length,
+      oldPaths,
+      groups
+    };
+  }
+
   function openDiag() {
     if (window.Adm && window.Adm.S) {
       window.Adm.S.TAB = 'diag';
@@ -1216,7 +1354,10 @@
     drawDiag();
   }
 
-  if (window.Adm) window.Adm.drawDiag = drawDiag;
+  if (window.Adm) {
+    window.Adm.drawDiag = drawDiag;
+    window.Adm.groupClientErrors = groupClientErrors;
+  }
   window._openAdmDiag = openDiag;
   document.addEventListener('click', e => {
     if (e.target && e.target.closest('#diagBtn')) openDiag();

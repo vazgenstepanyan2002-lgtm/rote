@@ -941,3 +941,62 @@ test('admin-comms.js: загрузка clientErrors в drawDiag использу
   assert.ok(block.includes('runTok === _dgRunTok'), 'Должен проверяться runTok === _dgRunTok, а не устаревший myTok');
   assert.equal(block.includes('myTok === _dgRunTok'), false, 'Устаревший myTok вызывает вечную «Загрузка...»');
 });
+
+test('admin-comms.js: groupClientErrors группирует ошибки, считает всплеск и находит старые (>7 дн.)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'admin-comms.js'), 'utf8');
+  const sandbox = {
+    console,
+    Date,
+    Math,
+    Number,
+    String,
+    Array,
+    Object,
+    Map,
+    Set,
+    setInterval() { return 0; },
+    setTimeout() { return 0; },
+    clearTimeout() {},
+    document: { hidden: true, addEventListener() {}, getElementById() { return null; } },
+    window: { Adm: {}, addEventListener() {} }
+  };
+  sandbox.window.window = sandbox.window;
+  vm.runInNewContext(src, sandbox, { filename: 'admin-comms.js' });
+  const groupFn = sandbox.window.Adm.groupClientErrors;
+  assert.equal(typeof groupFn, 'function');
+
+  // Пустые / null данные
+  const empty = groupFn(null, 1000000);
+  assert.equal(empty.total, 0);
+  assert.equal(empty.spike, false);
+  assert.equal(empty.oldCount, 0);
+  assert.equal(empty.groups.length, 0);
+
+  const now = 1700000000000;
+  const day = 86400000;
+  const data = {
+    u1: {
+      e1: { type: 'JS', msg: 'Boom', src: 'app.js:10', ver: '20261220130800', name: 'Иван', car: '12', t: now - 10 * 60000 },
+      e2: { type: 'JS', msg: 'Boom', src: 'app.js:10', ver: '20261220125930', name: 'Иван', car: '12', t: now - 20 * 60000 },
+      e3: { type: 'JS', msg: 'OldErr', src: 'map.js:5', name: 'Иван', t: now - 8 * day },
+      broken: { type: 'JS', t: now - 1000 } // без msg
+    },
+    u2: {
+      e4: { type: 'JS', msg: 'Boom', src: 'app.js:10', ver: '20261220130800', name: 'Пётр', car: '07', t: now - 5 * 60000 },
+      e5: { type: 'API', msg: 'Timeout', src: 'online.js:2', name: 'Пётр', t: now - 15 * 60000 },
+      e6: { type: 'API', msg: 'Timeout', src: 'online.js:2', name: 'Пётр', t: now - 25 * 60000 }
+    }
+  };
+  const res = groupFn(data, now);
+  assert.equal(res.total, 6);
+  assert.equal(res.recent1h, 5);
+  assert.equal(res.spike, true);
+  assert.equal(res.oldCount, 1);
+  assert.deepEqual(Array.from(res.oldPaths), ['clientErrors/u1/e3']);
+  assert.equal(res.groups.length, 3);
+  assert.equal(res.groups[0].msg, 'Boom');
+  assert.equal(res.groups[0].count, 3);
+  assert.equal(res.groups[0].userCount, 2);
+  assert.deepEqual(Array.from(res.groups[0].vers).sort(), ['125930', '130800']);
+  assert.equal(res.groups[0].paths.length, 3);
+});
