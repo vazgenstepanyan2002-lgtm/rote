@@ -1543,7 +1543,7 @@ body::after{
   right:0;
   bottom:0;
   height:calc(86px + env(safe-area-inset-bottom,0px));
-  background:linear-gradient(180deg,rgba(8,12,20,0) 0%,rgba(8,12,20,.58) 54%,rgba(8,12,20,.84) 100%);
+  background:linear-gradient(180deg,rgba(var(--fade-rgb,6,4,14),0) 0%,rgba(var(--fade-rgb,6,4,14),.58) 54%,rgba(var(--fade-rgb,6,4,14),.88) 100%);
   pointer-events:none;
   z-index:95;
   transition:opacity .2s ease;
@@ -1779,6 +1779,15 @@ html.eb-liquid-svg .fab-r{
 
 /* ===== Тестовые варианты фона (переключение кнопкой палитры в шапке) ===== */
 #bgTestBtn svg{color:#c4b5fd!important}
+html[data-bg="aurora"]{--fade-rgb:6,9,18}
+html[data-bg="winter"]{--fade-rgb:5,9,18}
+html[data-bg="night"]{--fade-rgb:4,6,11}
+html[data-bg="steel"]{--fade-rgb:7,11,18}
+html[data-bg="sunset"]{--fade-rgb:20,11,20}
+html[data-bg="ocean"]{--fade-rgb:4,16,28}
+html[data-bg="emerald"]{--fade-rgb:3,11,9}
+html[data-bg="cosmos"]{--fade-rgb:4,3,10}
+
 html[data-bg="aurora"] body::before{
   background:
     radial-gradient(62% 48% at 14% 12%, rgba(56,189,248,.34) 0%, rgba(14,116,144,.12) 44%, transparent 74%),
