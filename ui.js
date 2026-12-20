@@ -480,7 +480,10 @@ document.addEventListener('click',e=>{
       const mem = Number(navigator.deviceMemory) || 0;
       const cores = Number(navigator.hardwareConcurrency) || 0;
       if (mem > 0 && mem <= 3) return true;
-      if (cores > 0 && cores <= 4) return true;
+      // В iOS Safari deviceMemory не отдаётся, а hardwareConcurrency жёстко ограничен 4
+      const ua = String(navigator.userAgent || '');
+      const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+      if (!isIos && cores > 0 && cores <= 4) return true;
       return false;
     } catch(e){ return false; }
   }

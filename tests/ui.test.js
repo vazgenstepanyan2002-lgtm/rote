@@ -339,6 +339,25 @@ test('ui.js: buildLiquidDispMap формирует нейтральный цен
   assert.ok(map.data[li] > 140, 'Левый край должен давать X-преломление внутрь капсулы');
 });
 
+test('ui.js: isLowEndDevice не помечает iPhone/iPad как слабые при hardwareConcurrency=4', () => {
+  const ios = loadUi({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' });
+  ios.win.navigator.hardwareConcurrency = 4;
+  assert.equal(ios.win.isLowEndDevice(), false);
+
+  const ipad = loadUi({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15)', platform: 'MacIntel', maxTouchPoints: 5 });
+  ipad.win.navigator.hardwareConcurrency = 4;
+  assert.equal(ipad.win.isLowEndDevice(), false);
+
+  const weakAndroid = loadUi({ ua: 'Mozilla/5.0 (Linux; Android 11)' });
+  weakAndroid.win.navigator.hardwareConcurrency = 4;
+  assert.equal(weakAndroid.win.isLowEndDevice(), true);
+
+  const lowMemAndroid = loadUi({ ua: 'Mozilla/5.0 (Linux; Android 12)' });
+  lowMemAndroid.win.navigator.deviceMemory = 3;
+  lowMemAndroid.win.navigator.hardwareConcurrency = 8;
+  assert.equal(lowMemAndroid.win.isLowEndDevice(), true);
+});
+
 test('CSS: строки списков ol#l li и #o ol li не используют contain:style / content-visibility:auto (ломают нумерацию)', () => {
   const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   const blocks = [...st.matchAll(/(ol#l li[^{]*|#[o]\s+ol li[^{]*)\{([^}]*)\}/g)];
