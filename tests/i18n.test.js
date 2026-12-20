@@ -205,4 +205,10 @@ test('i18n.js: B-20 регулярки шт/Город ·/Записей, защ
   const src = fs.readFileSync(path.join(ROOT, 'i18n.js'), 'utf8');
   assert.equal((src.match(/^\s*'Вы'\s*:/gm) || []).length, 1);
   assert.equal((src.match(/^\s*'Скопировано'\s*:/gm) || []).length, 1);
+
+  // 8. Переводы обновлённого дизайна (без эмодзи и подписи фонов)
+  assert.equal(win.i18nTranslateText('Адреса в списке (5)', 'hy'), 'Հասցեները ցանկում (5)');
+  assert.equal(win.i18nTranslateText('Адреса в списке (5)', 'en'), 'Addresses (5)');
+  assert.equal(win.i18nTranslateText('Фон 2/8: Космос', 'hy'), 'Ֆոն 2/8՝ Տիեզերք');
+  assert.equal(win.i18nTranslateText('Фон 2/8: Космос', 'en'), 'Background 2/8: Cosmos');
 });

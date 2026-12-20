@@ -510,23 +510,30 @@ document.addEventListener('click',e=>{
 
   function initDockLiquidLens(){
     try {
-      // Реактивный блик от касания — лёгкий, работает везде
-      const setGlint = (xPct, yPct) => {
-        const root = document.documentElement;
-        if (!root || !root.style) return;
-        root.style.setProperty('--lg-x', xPct + '%');
-        root.style.setProperty('--lg-y', yPct + '%');
+      // Реактивный блик от касания — только на нажатой кнопке дока
+      let activeFab = null;
+      const resetGlint = () => {
+        if (!activeFab) return;
+        try {
+          activeFab.style.removeProperty('--lg-x');
+          activeFab.style.removeProperty('--lg-y');
+        } catch(e){}
+        activeFab = null;
       };
       document.addEventListener('pointerdown', ev => {
+        resetGlint();
         const btn = ev.target && ev.target.closest ? ev.target.closest('.fab') : null;
         if (!btn) return;
         const r = btn.getBoundingClientRect();
         if (!r.width || !r.height) return;
         const xp = Math.max(10, Math.min(90, Math.round(((ev.clientX - r.left) / r.width) * 100)));
         const yp = Math.max(0, Math.min(100, Math.round(((ev.clientY - r.top) / r.height) * 100)));
-        setGlint(xp, yp);
+        btn.style.setProperty('--lg-x', xp + '%');
+        btn.style.setProperty('--lg-y', yp + '%');
+        activeFab = btn;
       }, { passive: true });
-      document.addEventListener('pointerup', () => setGlint(50, 0), { passive: true });
+      document.addEventListener('pointerup', resetGlint, { passive: true });
+      document.addEventListener('pointercancel', resetGlint, { passive: true });
 
       // SVG-линза преломления (SDF + RGB) — только для 3 нижних кнопок и только на Chromium/Android
       if (!canUseSvgBackdrop()) return false;

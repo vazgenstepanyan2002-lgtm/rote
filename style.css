@@ -1555,7 +1555,6 @@ body::after{
 body.dock-hide::after{opacity:0!important}
 
 /* Выравнивание новых монохромных SVG-иконок */
-.inp-mic{color:rgba(241,245,249,.86)!important}
 .inp-mic svg{display:block}
 .sh-seg button svg{flex-shrink:0;opacity:.92}
 .ret-t-row{display:inline-flex;align-items:center;gap:6px}
@@ -1574,21 +1573,8 @@ body.dock-hide::after{opacity:0!important}
   box-shadow:0 6px 18px rgba(0,0,0,.24),inset 0 1px 0.5px rgba(255,255,255,.36)!important;
 }
 .l-tog{backdrop-filter:blur(14px) saturate(170%)!important;-webkit-backdrop-filter:blur(14px) saturate(170%)!important}
+html.eb-low-end .l-tog{backdrop-filter:blur(8px) saturate(150%)!important;-webkit-backdrop-filter:blur(8px) saturate(150%)!important}
 #o .stat{font-variant-numeric:tabular-nums}
-
-/* Более заметная иерархия первичных кнопок относительно «Очистить» */
-button[onclick="add()"],
-button[onclick="go()"],
-a.nav{
-  background:linear-gradient(180deg,rgba(255,255,255,.34) 0%,rgba(255,255,255,.16) 52%,rgba(255,255,255,.09) 100%)!important;
-  border-color:rgba(255,255,255,.54)!important;
-  box-shadow:0 10px 26px rgba(0,0,0,.34),inset 0 1px 0.5px rgba(255,255,255,.82),inset 0 -1px 1px rgba(255,255,255,.18)!important;
-}
-#clrBtn,#clrRouteBtn{
-  background:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(10,14,22,.32) 100%)!important;
-  border-color:rgba(255,255,255,.20)!important;
-  color:rgba(241,245,249,.82)!important;
-}
 
 /* ===== Живые акценты поверх чистого стекла (iOS 26) ===== */
 /* Шапка: живые иконки внутри прозрачного стекла */

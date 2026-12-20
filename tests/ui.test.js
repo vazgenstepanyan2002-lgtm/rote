@@ -370,3 +370,13 @@ test('CSS: строки списков ol#l li и #o ol li не использу
     assert.ok(!/contain\s*:[^;]*\bstyle\b/i.test(m[2]), 'contain:style сбрасывает counter-increment в 1');
   }
 });
+
+test('UI/CSS: low-end blur для .l-tog и изолированный блик на нажатой .fab со сбросом по pointercancel', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(st.includes('html.eb-low-end .l-tog'), 'style.css должен снижать blur на .l-tog для слабых телефонов');
+
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
+  assert.ok(uiSrc.includes("btn.style.setProperty('--lg-x'"), 'блик должен задаваться на нажатую кнопку btn');
+  assert.ok(uiSrc.includes("btn.style.setProperty('--lg-y'"), 'блик должен задаваться на нажатую кнопку btn');
+  assert.ok(uiSrc.includes("'pointercancel'"), 'блик должен сбрасываться по pointercancel');
+});
