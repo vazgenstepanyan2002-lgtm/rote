@@ -327,3 +327,69 @@ test('online.js + auth.js + worker: тихое восстановление се
   assert.notEqual(auth401.win._fbSessionMissing, true, 'при 401 без TOKEN_INVALID _fbSessionMissing не должен выставляться');
   assert.ok('DEV_TOKEN' in auth401.store, 'при 401 без TOKEN_INVALID DEV_TOKEN не должен удаляться');
 });
+
+test('online.js: граничные случаи тихого обновления сессии (офлайн, сбой сети, 403, 500, чужой uid)', async () => {
+  const baseStorage = { ADM_UID: 'u10', USER_NAME: 'Driver', USER_KEY: 'driver', DEV_ID: 'd123456', DEV_TOKEN: 'tok_' + 'a'.repeat(28) };
+
+  // 1. Офлайн: запрос /auth/refresh не уходит, DEV_TOKEN сохраняется
+  const offline = loadOnline({ onLine: false, storage: baseStorage });
+  offline.fbRefs.set('sessions/fb-u1/uid', null);
+  await offline.win._fbAuthReady;
+  assert.equal(offline.fetchCalls.filter(c => String(c.url).includes('/auth/refresh')).length, 0, 'в офлайне не должно быть запроса /auth/refresh');
+  assert.notEqual(offline.win._fbSessionMissing, true, 'в офлайне _fbSessionMissing не должен выставляться');
+  assert.ok('DEV_TOKEN' in offline.store, 'в офлайне DEV_TOKEN должен сохраняться');
+
+  // 2. Сетевая ошибка при fetch: DEV_TOKEN сохраняется, сессия не сбрасывается
+  const netErr = loadOnline({
+    storage: baseStorage,
+    fetchImpl: async () => { throw new Error('network down'); }
+  });
+  netErr.fbRefs.set('sessions/fb-u1/uid', null);
+  await netErr.win._fbAuthReady;
+  assert.notEqual(netErr.win._fbSessionMissing, true, 'при сбое сети _fbSessionMissing не должен выставляться');
+  assert.ok('DEV_TOKEN' in netErr.store, 'при сбое сети DEV_TOKEN должен сохраняться');
+
+  // 3. 403 DEV_BLOCKED: DEV_TOKEN удаляется, сессия помечается отсутствующей
+  const blocked = loadOnline({
+    storage: baseStorage,
+    fetchImpl: async (url) => {
+      if (String(url).includes('/auth/refresh')) {
+        return { ok: false, status: 403, json: async () => ({ ok: false, code: 'DEV_BLOCKED' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+  });
+  blocked.fbRefs.set('sessions/fb-u1/uid', null);
+  await blocked.win._fbAuthReady;
+  assert.equal(blocked.win._fbSessionMissing, true, 'при 403 DEV_BLOCKED _fbSessionMissing должен быть true');
+  assert.equal('DEV_TOKEN' in blocked.store, false, 'при 403 DEV_BLOCKED DEV_TOKEN должен удаляться');
+
+  // 4. Временный 500 от воркера: DEV_TOKEN сохраняется
+  const err500 = loadOnline({
+    storage: baseStorage,
+    fetchImpl: async (url) => {
+      if (String(url).includes('/auth/refresh')) {
+        return { ok: false, status: 500, json: async () => ({ ok: false, error: 'Server error' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+  });
+  err500.fbRefs.set('sessions/fb-u1/uid', null);
+  await err500.win._fbAuthReady;
+  assert.notEqual(err500.win._fbSessionMissing, true, 'при 500 _fbSessionMissing не должен выставляться');
+  assert.ok('DEV_TOKEN' in err500.store, 'при 500 DEV_TOKEN должен сохраняться');
+
+  // 5. 200 ok, но чужой uid в ответе: сессия не принимается
+  const wrongUid = loadOnline({
+    storage: baseStorage,
+    fetchImpl: async (url) => {
+      if (String(url).includes('/auth/refresh')) {
+        return { ok: true, status: 200, json: async () => ({ ok: true, uid: 'u999', key: 'other' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    }
+  });
+  wrongUid.fbRefs.set('sessions/fb-u1/uid', null);
+  await wrongUid.win._fbAuthReady;
+  assert.equal(wrongUid.win._fbSessionMissing, true, 'при несовпадении uid в /auth/refresh _fbSessionMissing должен быть true');
+});
