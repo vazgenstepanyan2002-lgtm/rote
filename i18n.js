@@ -894,6 +894,7 @@
   'Журнал ошибок очищен':['Սխալների մատյանը մաքրվեց','Error log cleared'],
   'Ошибка очистки':['Մաքրման սխալ','Clear failed'],
   'Нет доступа к clientErrors':['Մուտքը դեպի clientErrors արգելված է','No access to clientErrors'],
+  'Таймаут clientErrors':['clientErrors-ի ժամանակի սպառում','clientErrors timeout'],
   '0 ошибок':['0 սխալ','0 errors'],
   'Версия на сервере':['Տարբերակը սերվերում','Server version'],
 

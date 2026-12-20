@@ -1114,9 +1114,10 @@
         ? '<div class="sec" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px"><span>Ошибки с телефонов</span><button type="button" id="dgMobErrClr" class="ab-btn" style="padding:3px 10px;font-size:11px;min-height:0" hidden>Очистить</button></div><div id="dgMobErrBox" class="dg-sys"><div class="dg-sys-r"><span class="mut">Загрузка...</span></div></div>'
         : '';
       curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>' + pushBtnHtml + mobErrHtml;
-      if (isMainAdm && typeof firebase !== 'undefined' && firebase.database) {
+      if (isMainAdm) {
         const mobBox = document.getElementById('dgMobErrBox');
         const clrBtn = document.getElementById('dgMobErrClr');
+        const rtdb = admDb || (typeof firebase !== 'undefined' && firebase.database ? firebase.database() : null);
         const shortOs = ua => /iPhone|iPad|iPod/i.test(ua || '') ? 'iOS' : (/Android/i.test(ua || '') ? 'Android' : 'Web');
         const fmtTime = ts => {
           if (!ts) return '—';
@@ -1154,22 +1155,38 @@
               + '</div>';
           }).join('');
         };
-        if (clrBtn) clrBtn.onclick = async () => {
-          const ok = window.Adm && typeof window.Adm.ask === 'function'
-            ? await window.Adm.ask('Очистить журнал ошибок с телефонов?', { title: 'Очистка', okText: 'Очистить', danger: true })
-            : false;
-          if (!ok) return;
-          try {
-            await firebase.database().ref('clientErrors').remove();
-            renderMobErrs(null);
-            if (window.Adm.toast) window.Adm.toast('Журнал ошибок очищен');
-          } catch (err) {
-            if (window.Adm.toast) window.Adm.toast('Ошибка очистки', true);
-          }
-        };
-        firebase.database().ref('clientErrors').once('value')
-          .then(s => { if (runTok === _dgRunTok) renderMobErrs(s.val()); })
-          .catch(() => { if (mobBox && runTok === _dgRunTok) mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fca5a5">Нет доступа к clientErrors</span></div>'; });
+        if (!rtdb) {
+          if (mobBox) mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fca5a5">Нет доступа к clientErrors</span></div>';
+        } else {
+          if (clrBtn) clrBtn.onclick = async () => {
+            const ok = window.Adm && typeof window.Adm.ask === 'function'
+              ? await window.Adm.ask('Очистить журнал ошибок с телефонов?', { title: 'Очистка', okText: 'Очистить', danger: true })
+              : false;
+            if (!ok) return;
+            try {
+              await rtdb.ref('clientErrors').remove();
+              renderMobErrs(null);
+              if (window.Adm.toast) window.Adm.toast('Журнал ошибок очищен');
+            } catch (err) {
+              if (window.Adm.toast) window.Adm.toast('Ошибка очистки', true);
+            }
+          };
+          let mobDone = false;
+          const mobTm = setTimeout(() => {
+            if (!mobDone && mobBox && runTok === _dgRunTok) {
+              mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fbbf24">Таймаут clientErrors</span></div>';
+            }
+          }, 6000);
+          rtdb.ref('clientErrors').once('value')
+            .then(s => { mobDone = true; clearTimeout(mobTm); if (runTok === _dgRunTok) renderMobErrs(s.val()); })
+            .catch(err => {
+              mobDone = true; clearTimeout(mobTm);
+              if (mobBox && runTok === _dgRunTok) {
+                const em = (err && (err.code || err.message)) || 'error';
+                mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fca5a5">Нет доступа к clientErrors</span><span data-no-i18n="1" style="font-size:10.5px;color:#fecaca">' + escD(em) + '</span></div>';
+              }
+            });
+        }
       }
       const pCfg = document.getElementById('dgPushCfg');
       if (pCfg) pCfg.onclick = async () => {
