@@ -1512,11 +1512,15 @@ ol#l li::before,#o ol li::before{
 /* Без contain:style и content-visibility:auto — они сбрасывают CSS-счётчики counter-increment (pt/ord) в «1» */
 ol#l li,#o ol li{contain:layout paint}
 
-/* Слабые телефоны (≤4 ядер или ≤3 ГБ ОЗУ): снижаем только радиус GPU-blur, дизайн тот же */
+/* Слабые телефоны (≤4 ядер или ≤3 ГБ ОЗУ) и iOS (без потери GPU-слоя на fixed-доке) */
 html.eb-low-end .fab,
 html.eb-low-end .fab-l,
 html.eb-low-end .fab-c,
-html.eb-low-end .fab-r{
+html.eb-low-end .fab-r,
+html.eb-ios .fab,
+html.eb-ios .fab-l,
+html.eb-ios .fab-c,
+html.eb-ios .fab-r{
   backdrop-filter:blur(8px) saturate(160%) brightness(1.05)!important;
   -webkit-backdrop-filter:blur(8px) saturate(160%) brightness(1.05)!important;
 }

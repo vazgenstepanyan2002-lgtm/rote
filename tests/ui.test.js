@@ -356,6 +356,9 @@ test('ui.js: isLowEndDevice не помечает iPhone/iPad как слабы�
   lowMemAndroid.win.navigator.deviceMemory = 3;
   lowMemAndroid.win.navigator.hardwareConcurrency = 8;
   assert.equal(lowMemAndroid.win.isLowEndDevice(), true);
+
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(st.includes('html.eb-ios .fab'), 'style.css должен ограничивать blur на .fab для iOS');
 });
 
 test('CSS: строки списков ol#l li и #o ol li не используют contain:style / content-visibility:auto (ломают нумерацию)', () => {

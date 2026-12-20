@@ -475,15 +475,20 @@ document.addEventListener('click',e=>{
   }
   window.buildLiquidDispMap = buildLiquidDispMap;
 
+  function isIosDevice(){
+    try {
+      const ua = String(navigator.userAgent || '');
+      return /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
+    } catch(e){ return false; }
+  }
+
   function isLowEndDevice(){
     try {
       const mem = Number(navigator.deviceMemory) || 0;
       const cores = Number(navigator.hardwareConcurrency) || 0;
       if (mem > 0 && mem <= 3) return true;
       // В iOS Safari deviceMemory не отдаётся, а hardwareConcurrency жёстко ограничен 4
-      const ua = String(navigator.userAgent || '');
-      const isIos = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && Number(navigator.maxTouchPoints) > 1);
-      if (!isIos && cores > 0 && cores <= 4) return true;
+      if (!isIosDevice() && cores > 0 && cores <= 4) return true;
       return false;
     } catch(e){ return false; }
   }
@@ -491,9 +496,13 @@ document.addEventListener('click',e=>{
 
   function initPerfTier(){
     try {
+      const root = document.documentElement;
+      if (root && root.classList && isIosDevice()) {
+        root.classList.add('eb-ios');
+      }
       const low = isLowEndDevice();
-      if (low && document.documentElement) {
-        document.documentElement.classList.add('eb-low-end');
+      if (low && root && root.classList) {
+        root.classList.add('eb-low-end');
       }
       if (!low) initDockLiquidLens();
     } catch(e){}
