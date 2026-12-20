@@ -418,3 +418,102 @@ document.addEventListener('click',e=>{
     return false;
   };
 })();
+
+/* ===== LIQUID-GLASS-SVG (SDF-карта преломления + хроматическая аберрация RGB) ===== */
+(function(){
+  function canUseSvgBackdrop(){
+    try {
+      if (typeof navigator === 'undefined' || typeof CSS === 'undefined' || !CSS.supports) return false;
+      const ua = navigator.userAgent || '';
+      const isIos = /iPhone|iPad|iPod/i.test(ua);
+      const isChromium = /Chrome|Chromium|Edg|OPR|SamsungBrowser/i.test(ua) && !isIos;
+      if (!isChromium) return false;
+      return CSS.supports('backdrop-filter', 'url(#ebLiquidGlass)');
+    } catch(e){ return false; }
+  }
+
+  function buildLiquidDispMap(w, h, bezelRatio){
+    const W = Math.max(32, Math.round(w || 160));
+    const H = Math.max(16, Math.round(h || 48));
+    const R = H / 2;
+    const bezel = Math.max(4, Math.min(R, R * (bezelRatio || 0.62)));
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        // SDF скруглённой капсулы (pill)
+        const px = x + 0.5 - W / 2;
+        const py = y + 0.5 - H / 2;
+        const qx = Math.abs(px) - (W / 2 - R);
+        const cx = Math.max(qx, 0);
+        const distOut = Math.hypot(cx, py) - R;
+        const depth = -distOut; // >0 внутри капсулы
+        let dx = 0, dy = 0;
+        if (depth >= 0 && depth < bezel) {
+          const t = 1 - depth / bezel; // 0 на внутреннем краю, 1 на внешней границе
+          // Гладкий профиль изогнутой линзы (приближение закона Снеллиуса)
+          const mag = Math.pow(t, 1.85);
+          let nx = 0, ny = 0;
+          if (qx > 0) {
+            const len = Math.hypot(cx, py) || 1;
+            nx = (px >= 0 ? 1 : -1) * (cx / len);
+            ny = py / len;
+          } else {
+            ny = py >= 0 ? 1 : -1;
+          }
+          // Пиксели у края смещаются внутрь (эффект увеличительной линзы)
+          dx = -nx * mag;
+          dy = -ny * mag;
+        }
+        const i = (y * W + x) * 4;
+        data[i] = Math.max(0, Math.min(255, Math.round(128 + dx * 127)));
+        data[i + 1] = Math.max(0, Math.min(255, Math.round(128 + dy * 127)));
+        data[i + 2] = 128;
+        data[i + 3] = 255;
+      }
+    }
+    return { width: W, height: H, data };
+  }
+  window.buildLiquidDispMap = buildLiquidDispMap;
+
+  function initLiquidGlass(){
+    try {
+      if (!canUseSvgBackdrop()) return false;
+      if (document.getElementById('ebLiquidSvg')) return true;
+      const c = document.createElement('canvas');
+      if (!c || typeof c.getContext !== 'function') return false;
+      const map = buildLiquidDispMap(160, 48, 0.62);
+      c.width = map.width;
+      c.height = map.height;
+      const ctx = c.getContext('2d');
+      if (!ctx || typeof ctx.createImageData !== 'function') return false;
+      const img = ctx.createImageData(map.width, map.height);
+      img.data.set(map.data);
+      ctx.putImageData(img, 0, 0);
+      const href = c.toDataURL('image/png');
+      if (!href || href.length < 32) return false;
+
+      const wrap = document.createElement('div');
+      wrap.setAttribute('aria-hidden', 'true');
+      wrap.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;opacity:0';
+      wrap.innerHTML =
+        '<svg id="ebLiquidSvg" xmlns="http://www.w3.org/2000/svg" width="0" height="0">' +
+        '<defs><filter id="ebLiquidGlass" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">' +
+        '<feImage href="' + href + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="disp"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="13" xChannelSelector="R" yChannelSelector="G" result="rRaw"/>' +
+        '<feColorMatrix in="rRaw" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rCh"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="11" xChannelSelector="R" yChannelSelector="G" result="gRaw"/>' +
+        '<feColorMatrix in="gRaw" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="gCh"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="9" xChannelSelector="R" yChannelSelector="G" result="bRaw"/>' +
+        '<feColorMatrix in="bRaw" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="bCh"/>' +
+        '<feBlend in="rCh" in2="gCh" mode="screen" result="rg"/>' +
+        '<feBlend in="rg" in2="bCh" mode="screen" result="rgb"/>' +
+        '</filter></defs></svg>';
+      document.body.appendChild(wrap);
+      document.documentElement.classList.add('eb-liquid-svg');
+      return true;
+    } catch(e){ return false; }
+  }
+
+  if (document.body) initLiquidGlass();
+  else document.addEventListener('DOMContentLoaded', initLiquidGlass, { once: true });
+})();

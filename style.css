@@ -1340,3 +1340,22 @@ body{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))!important}
 @media (prefers-reduced-motion: reduce){
   .fab,.fab-l,.fab-c,.fab-r{transition:none!important}
 }
+
+/* Настоящая SVG-линза (SDF + хроматическая аберрация RGB) для Chromium/Android */
+html.eb-liquid-svg .fab,
+html.eb-liquid-svg .fab-l,
+html.eb-liquid-svg .fab-c,
+html.eb-liquid-svg .fab-r{
+  backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(195%) brightness(1.12)!important;
+  -webkit-backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(195%) brightness(1.12)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 46%,rgba(12,18,30,.18) 100%)!important;
+}
+html.eb-liquid-svg .fab-l{
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(250,204,21,.08) 52%,rgba(120,74,8,.22) 100%)!important;
+}
+html.eb-liquid-svg .fab-c{
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(16,185,129,.08) 52%,rgba(6,78,59,.22) 100%)!important;
+}
+html.eb-liquid-svg .fab-r{
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(56,189,248,.08) 52%,rgba(12,74,110,.22) 100%)!important;
+}

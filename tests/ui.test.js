@@ -319,3 +319,22 @@ test('ui.js: мониторинг ошибок — маскирование, д�
   assert.equal(sent.length, 5);
   assert.equal(JSON.parse(store.EB_ERR_Q || '[]').length, 1);
 });
+
+test('ui.js: buildLiquidDispMap формирует нейтральный центр и линзовое смещение по краям капсулы', () => {
+  const { win } = loadUi();
+  assert.equal(typeof win.buildLiquidDispMap, 'function');
+  const map = win.buildLiquidDispMap(160, 48, 0.62);
+  assert.equal(map.width, 160);
+  assert.equal(map.height, 48);
+  assert.equal(map.data.length, 160 * 48 * 4);
+  // Центр плоский (нейтральный 128, 128)
+  const ci = (24 * 160 + 80) * 4;
+  assert.equal(map.data[ci], 128);
+  assert.equal(map.data[ci + 1], 128);
+  // Верхний край смещает Y вниз (>128)
+  const ti = (1 * 160 + 80) * 4;
+  assert.ok(map.data[ti + 1] > 140, 'Верхний край должен давать Y-преломление внутрь капсулы');
+  // Левый край смещает X вправо (>128)
+  const li = (24 * 160 + 1) * 4;
+  assert.ok(map.data[li] > 140, 'Левый край должен давать X-преломление внутрь капсулы');
+});
