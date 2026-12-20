@@ -1342,6 +1342,7 @@ button[onclick="go()"],
 #histBtn,
 #clrBtn,
 #clrRouteBtn,
+#mapBtn,
 a.nav{
   position:relative!important;
   border-radius:999px!important;
@@ -1360,6 +1361,7 @@ button[onclick="go()"]::before,
 #histBtn::before,
 #clrBtn::before,
 #clrRouteBtn::before,
+#mapBtn::before,
 a.nav::before{
   content:"";
   position:absolute;
@@ -1377,6 +1379,7 @@ button[onclick="go()"]::after,
 #histBtn::after,
 #clrBtn::after,
 #clrRouteBtn::after,
+#mapBtn::after,
 a.nav::after{
   content:"";
   position:absolute;
@@ -1396,6 +1399,7 @@ button[onclick="go()"] > *,
 #histBtn > *,
 #clrBtn > *,
 #clrRouteBtn > *,
+#mapBtn > *,
 a.nav > *{
   position:relative;
   z-index:2;
@@ -1407,6 +1411,7 @@ button[onclick="go()"],
 #histBtn,
 #clrBtn,
 #clrRouteBtn,
+#mapBtn,
 a.nav{
   color:rgba(248,250,252,.97)!important;
   text-shadow:0 1px 6px rgba(0,0,0,.5)!important;
@@ -1418,7 +1423,7 @@ a.nav{
     inset 0 -1px 1px rgba(255,255,255,.18),
     inset 0 6px 14px rgba(255,255,255,.07)!important;
 }
-a.nav svg{color:rgba(248,250,252,.96)!important;filter:drop-shadow(0 1px 5px rgba(0,0,0,.48))!important}
+a.nav svg,#mapBtn svg{color:rgba(248,250,252,.96)!important;filter:drop-shadow(0 1px 5px rgba(0,0,0,.48))!important}
 
 /* Переключатель смены (дневная / ночная) — чистое стекло */
 .sh-seg{
@@ -1451,6 +1456,7 @@ button[onclick="go()"]:active,
 #histBtn:active,
 #clrBtn:active,
 #clrRouteBtn:active,
+#mapBtn:active,
 a.nav:active,
 .sh-seg button:active{
   transform:scale(.95)!important;
@@ -1463,6 +1469,7 @@ html.eb-liquid-svg button[onclick="go()"],
 html.eb-liquid-svg #histBtn,
 html.eb-liquid-svg #clrBtn,
 html.eb-liquid-svg #clrRouteBtn,
+html.eb-liquid-svg #mapBtn,
 html.eb-liquid-svg a.nav{
   backdrop-filter:url(#ebLiquidGlass) blur(2px) saturate(195%) brightness(1.1)!important;
   -webkit-backdrop-filter:url(#ebLiquidGlass) blur(2px) saturate(195%) brightness(1.1)!important;
@@ -1475,6 +1482,7 @@ html.eb-liquid-svg a.nav{
   #histBtn,
   #clrBtn,
   #clrRouteBtn,
+  #mapBtn,
   a.nav,
   .sh-seg button{transition:none!important}
 }
