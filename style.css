@@ -1776,3 +1776,27 @@ html.eb-liquid-svg .fab-r{
     radial-gradient(90px 44px at var(--lg-x, 50%) var(--lg-y, 0%), rgba(255,255,255,.68) 0%, rgba(255,255,255,.18) 45%, rgba(255,255,255,0) 78%),
     linear-gradient(180deg,rgba(255,255,255,.52) 0%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 100%)!important;
 }
+
+/* ===== Тестовые варианты фона (переключение кнопкой палитры в шапке) ===== */
+#bgTestBtn svg{color:#c4b5fd!important}
+html[data-bg="winter"] body::before{
+  background:
+    linear-gradient(180deg, rgba(6,12,24,.56) 0%, rgba(8,14,28,.46) 45%, rgba(5,9,18,.72) 100%),
+    url(bg.webp) center/cover no-repeat!important;
+}
+html[data-bg="night"] body::before{
+  background:
+    radial-gradient(28% 22% at 18% 26%, rgba(251,191,36,.30) 0%, transparent 70%),
+    radial-gradient(24% 20% at 78% 22%, rgba(56,189,248,.32) 0%, transparent 70%),
+    radial-gradient(22% 18% at 62% 52%, rgba(244,114,182,.22) 0%, transparent 70%),
+    radial-gradient(30% 22% at 28% 72%, rgba(16,185,129,.26) 0%, transparent 70%),
+    radial-gradient(26% 20% at 84% 78%, rgba(245,158,11,.28) 0%, transparent 70%),
+    radial-gradient(18% 14% at 46% 88%, rgba(99,102,241,.28) 0%, transparent 70%),
+    linear-gradient(170deg, #04060c 0%, #070b14 55%, #04060b 100%)!important;
+}
+html[data-bg="steel"] body::before{
+  background:
+    radial-gradient(70% 50% at 50% 0%, rgba(148,163,184,.24) 0%, transparent 70%),
+    radial-gradient(50% 40% at 50% 100%, rgba(30,41,59,.55) 0%, transparent 75%),
+    linear-gradient(180deg, #0b111b 0%, #0f1724 52%, #070b12 100%)!important;
+}
