@@ -557,12 +557,16 @@ document.addEventListener('click',e=>{
   if (document.body) initPerfTier();
   else document.addEventListener('DOMContentLoaded', initPerfTier, { once: true });
 
-  /* ===== Тестовый переключатель фонов (Аврора / Зима / Ночь / Стекло) ===== */
+  /* ===== Тестовый переключатель фонов (8 вариантов) ===== */
   const BG_MODES = [
-    { id: 'aurora', label: 'Фон: Аврора' },
-    { id: 'winter', label: 'Фон: Зима (вечер)' },
-    { id: 'night',  label: 'Фон: Ночные огни' },
-    { id: 'steel',  label: 'Фон: Тёмный графит' }
+    { id: 'aurora',  label: 'Фон 1/8: Аврора' },
+    { id: 'winter',  label: 'Фон 2/8: Зима (вечер)' },
+    { id: 'night',   label: 'Фон 3/8: Ночные огни' },
+    { id: 'steel',   label: 'Фон 4/8: Тёмный графит' },
+    { id: 'sunset',  label: 'Фон 5/8: Закат' },
+    { id: 'ocean',   label: 'Фон 6/8: Океан' },
+    { id: 'emerald', label: 'Фон 7/8: Изумруд' },
+    { id: 'cosmos',  label: 'Фон 8/8: Космос' }
   ];
   function applyBgMode(id){
     const m = BG_MODES.find(x => x.id === id) || BG_MODES[0];

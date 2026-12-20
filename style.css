@@ -1800,3 +1800,34 @@ html[data-bg="steel"] body::before{
     radial-gradient(50% 40% at 50% 100%, rgba(30,41,59,.55) 0%, transparent 75%),
     linear-gradient(180deg, #0b111b 0%, #0f1724 52%, #070b12 100%)!important;
 }
+html[data-bg="sunset"] body::before{
+  background:
+    radial-gradient(60% 46% at 18% 14%, rgba(139,92,246,.32) 0%, transparent 72%),
+    radial-gradient(56% 42% at 86% 24%, rgba(236,72,153,.26) 0%, transparent 74%),
+    radial-gradient(64% 48% at 62% 88%, rgba(251,146,60,.34) 0%, rgba(234,88,12,.12) 48%, transparent 76%),
+    radial-gradient(48% 36% at 16% 84%, rgba(245,158,11,.24) 0%, transparent 74%),
+    linear-gradient(168deg, #10091e 0%, #160d24 46%, #140b14 100%)!important;
+}
+html[data-bg="ocean"] body::before{
+  background:
+    radial-gradient(62% 48% at 20% 10%, rgba(34,211,238,.30) 0%, rgba(6,182,212,.10) 45%, transparent 74%),
+    radial-gradient(58% 46% at 86% 30%, rgba(59,130,246,.34) 0%, transparent 74%),
+    radial-gradient(64% 52% at 48% 92%, rgba(20,184,166,.30) 0%, rgba(13,148,136,.10) 48%, transparent 76%),
+    linear-gradient(175deg, #040d1a 0%, #061529 52%, #04101c 100%)!important;
+}
+html[data-bg="emerald"] body::before{
+  background:
+    radial-gradient(58% 46% at 16% 16%, rgba(16,185,129,.34) 0%, rgba(5,150,105,.12) 46%, transparent 74%),
+    radial-gradient(52% 42% at 84% 24%, rgba(52,211,153,.20) 0%, transparent 72%),
+    radial-gradient(60% 48% at 72% 86%, rgba(132,204,22,.18) 0%, transparent 74%),
+    radial-gradient(50% 40% at 22% 86%, rgba(20,184,166,.26) 0%, transparent 74%),
+    linear-gradient(165deg, #04100d 0%, #071914 52%, #030b09 100%)!important;
+}
+html[data-bg="cosmos"] body::before{
+  background:
+    radial-gradient(58% 44% at 24% 18%, rgba(168,85,247,.34) 0%, transparent 72%),
+    radial-gradient(56% 44% at 82% 20%, rgba(56,189,248,.26) 0%, transparent 72%),
+    radial-gradient(60% 48% at 74% 82%, rgba(129,140,248,.30) 0%, transparent 74%),
+    radial-gradient(46% 36% at 18% 82%, rgba(217,70,239,.20) 0%, transparent 74%),
+    linear-gradient(170deg, #06040e 0%, #0a071a 52%, #04030a 100%)!important;
+}
