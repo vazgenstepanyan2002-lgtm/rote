@@ -559,18 +559,22 @@ document.addEventListener('click',e=>{
 
   /* ===== Переключатель фонов (8 вариантов, по умолчанию — Космос) ===== */
   const BG_MODES = [
-    { id: 'winter',  label: 'Фон 1/8: Зима (фото)' },
-    { id: 'cosmos',  label: 'Фон 2/8: Космос' },
-    { id: 'aurora',  label: 'Фон 3/8: Аврора' },
-    { id: 'night',   label: 'Фон 4/8: Ночные огни' },
-    { id: 'steel',   label: 'Фон 5/8: Тёмный графит' },
-    { id: 'sunset',  label: 'Фон 6/8: Закат' },
-    { id: 'ocean',   label: 'Фон 7/8: Океан' },
-    { id: 'emerald', label: 'Фон 8/8: Изумруд' }
+    { id: 'winter',  label: 'Фон 1/8: Зима (фото)',   tc: '#070e1d' },
+    { id: 'cosmos',  label: 'Фон 2/8: Космос',        tc: '#06040e' },
+    { id: 'aurora',  label: 'Фон 3/8: Аврора',        tc: '#070b14' },
+    { id: 'night',   label: 'Фон 4/8: Ночные огни',   tc: '#04060c' },
+    { id: 'steel',   label: 'Фон 5/8: Тёмный графит', tc: '#0b111b' },
+    { id: 'sunset',  label: 'Фон 6/8: Закат',         tc: '#10091e' },
+    { id: 'ocean',   label: 'Фон 7/8: Океан',         tc: '#040d1a' },
+    { id: 'emerald', label: 'Фон 8/8: Изумруд',       tc: '#04100d' }
   ];
   function applyBgMode(id){
     const m = BG_MODES.find(x => x.id === id) || BG_MODES[1];
     if (document.documentElement) document.documentElement.setAttribute('data-bg', m.id);
+    try {
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta && m.tc) meta.setAttribute('content', m.tc);
+    } catch(e){}
     try { localStorage.setItem('EB_BG', m.id); } catch(e){}
     return m;
   }
