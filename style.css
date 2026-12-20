@@ -1749,3 +1749,18 @@ html.eb-low-end a.nav::after{animation:none!important;content:none!important}
   button[onclick="go()"]::after,
   a.nav::after{animation:none!important;content:none!important}
 }
+
+/* ===== Тестовая SVG-линза Liquid Glass (ТОЛЬКО 3 кнопки дока: Бонусы, Чат, Точки) ===== */
+html.eb-liquid-svg .fab-l,
+html.eb-liquid-svg .fab-c,
+html.eb-liquid-svg .fab-r{
+  backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(205%) brightness(1.12)!important;
+  -webkit-backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(205%) brightness(1.12)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 48%,rgba(10,14,22,.22) 100%)!important;
+}
+/* Реактивный зеркальный блик под пальцем */
+.fab::before{
+  background:
+    radial-gradient(90px 44px at var(--lg-x, 50%) var(--lg-y, 0%), rgba(255,255,255,.68) 0%, rgba(255,255,255,.18) 45%, rgba(255,255,255,0) 78%),
+    linear-gradient(180deg,rgba(255,255,255,.52) 0%,rgba(255,255,255,.14) 48%,rgba(255,255,255,0) 100%)!important;
+}

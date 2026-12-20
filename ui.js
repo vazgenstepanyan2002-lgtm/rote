@@ -488,10 +488,70 @@ document.addEventListener('click',e=>{
 
   function initPerfTier(){
     try {
-      if (isLowEndDevice() && document.documentElement) {
+      const low = isLowEndDevice();
+      if (low && document.documentElement) {
         document.documentElement.classList.add('eb-low-end');
       }
+      if (!low) initDockLiquidLens();
     } catch(e){}
+  }
+
+  function initDockLiquidLens(){
+    try {
+      // Реактивный блик от касания — лёгкий, работает везде
+      const setGlint = (xPct, yPct) => {
+        const root = document.documentElement;
+        if (!root || !root.style) return;
+        root.style.setProperty('--lg-x', xPct + '%');
+        root.style.setProperty('--lg-y', yPct + '%');
+      };
+      document.addEventListener('pointerdown', ev => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest('.fab') : null;
+        if (!btn) return;
+        const r = btn.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const xp = Math.max(10, Math.min(90, Math.round(((ev.clientX - r.left) / r.width) * 100)));
+        const yp = Math.max(0, Math.min(100, Math.round(((ev.clientY - r.top) / r.height) * 100)));
+        setGlint(xp, yp);
+      }, { passive: true });
+      document.addEventListener('pointerup', () => setGlint(50, 0), { passive: true });
+
+      // SVG-линза преломления (SDF + RGB) — только для 3 нижних кнопок и только на Chromium/Android
+      if (!canUseSvgBackdrop()) return false;
+      if (document.getElementById('ebLiquidSvg')) return true;
+      const c = document.createElement('canvas');
+      if (!c || typeof c.getContext !== 'function') return false;
+      const map = buildLiquidDispMap(160, 48, 0.65);
+      c.width = map.width;
+      c.height = map.height;
+      const ctx = c.getContext('2d');
+      if (!ctx || typeof ctx.createImageData !== 'function') return false;
+      const img = ctx.createImageData(map.width, map.height);
+      img.data.set(map.data);
+      ctx.putImageData(img, 0, 0);
+      const href = c.toDataURL('image/png');
+      if (!href || href.length < 32) return false;
+
+      const wrap = document.createElement('div');
+      wrap.setAttribute('aria-hidden', 'true');
+      wrap.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;opacity:0';
+      wrap.innerHTML =
+        '<svg id="ebLiquidSvg" xmlns="http://www.w3.org/2000/svg" width="0" height="0">' +
+        '<defs><filter id="ebLiquidGlass" x="-12%" y="-12%" width="124%" height="124%" color-interpolation-filters="sRGB">' +
+        '<feImage href="' + href + '" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="disp"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="16" xChannelSelector="R" yChannelSelector="G" result="rRaw"/>' +
+        '<feColorMatrix in="rRaw" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="rCh"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="13" xChannelSelector="R" yChannelSelector="G" result="gRaw"/>' +
+        '<feColorMatrix in="gRaw" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="gCh"/>' +
+        '<feDisplacementMap in="SourceGraphic" in2="disp" scale="10" xChannelSelector="R" yChannelSelector="G" result="bRaw"/>' +
+        '<feColorMatrix in="bRaw" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="bCh"/>' +
+        '<feBlend in="rCh" in2="gCh" mode="screen" result="rg"/>' +
+        '<feBlend in="rg" in2="bCh" mode="screen" result="rgb"/>' +
+        '</filter></defs></svg>';
+      document.body.appendChild(wrap);
+      document.documentElement.classList.add('eb-liquid-svg');
+      return true;
+    } catch(e){ return false; }
   }
 
   if (document.body) initPerfTier();
