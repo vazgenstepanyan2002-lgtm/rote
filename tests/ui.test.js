@@ -245,3 +245,77 @@ test('ui.js: MutationObserver в DOCK-AUTO-HIDE игнорирует мутац�
   moCb([{ type: 'attributes', attributeName: 'class', target: { nodeType: 1, id: 'ptMdl', matches: sel => sel.includes('.mdl') } }]);
   assert.equal(rafCalls, 1);
 });
+
+test('ui.js: мониторинг ошибок — маскирование, дедупликация, офлайн-очередь и отправка в clientErrors', async () => {
+  const store = { ADM_UID: 'u42', USER_NAME: 'Test Driver', USER_CAR: '12', APP_V: '20261220120000' };
+  const sent = [];
+  let isOnline = false;
+  let fbUser = { uid: 'fb-42' };
+  const noop = () => {};
+  const createEl = () => ({ style: {}, classList: { add: noop, remove: noop, toggle: noop, contains: () => false }, setAttribute: noop, appendChild: noop, remove: noop, addEventListener: noop, querySelector: () => null, querySelectorAll: () => [] });
+  const win = {
+    console, Math, Date, JSON, Promise, Map, Array, Object, String, RegExp, URLSearchParams,
+    document: { hidden: false, documentElement: { dataset: {} }, body: createEl(), createElement: createEl, getElementById: () => null, addEventListener: noop, removeEventListener: noop, querySelector: () => null, querySelectorAll: () => [] },
+    navigator: { get onLine() { return isOnline; }, userAgent: 'iPhone OS 17', platform: 'iPhone', maxTouchPoints: 5 },
+    localStorage: {
+      getItem: k => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: k => { delete store[k]; }
+    },
+    firebase: {
+      apps: [{}],
+      auth: () => ({ currentUser: fbUser }),
+      database: () => ({
+        ref: (p) => ({
+          set: async (rec) => { sent.push({ path: p, rec }); }
+        })
+      })
+    },
+    fetch: async () => ({ ok: false }),
+    setTimeout: () => 1,
+    clearTimeout: noop,
+    requestAnimationFrame: () => 1,
+    MutationObserver: function () { return { observe() {}, disconnect() {} }; },
+    addEventListener: noop,
+    open: noop
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8'), ctx, { filename: 'ui.js' });
+
+  // 1. Маскирование токенов и ПИН-кода
+  const cleaned = win._ebCleanErrMsg('Error Bearer abc.def.ghi tok_1234567890abcdef pin=1234');
+  assert.equal(cleaned.includes('abc.def.ghi'), false);
+  assert.equal(cleaned.includes('1234567890abcdef'), false);
+  assert.equal(cleaned.includes('1234'), false);
+  assert.ok(cleaned.includes('Bearer ***'));
+  assert.ok(cleaned.includes('tok_***'));
+  assert.ok(cleaned.includes('pin=***'));
+
+  // 2. Игнор ResizeObserver loop и дедупликация
+  assert.equal(win._ebReportErr('JS', 'ResizeObserver loop limit exceeded', 'app.js:1'), false);
+  assert.equal(win._ebReportErr('JS', 'Boom 1', 'https://eurobaza.web.app/app.js?v=123:10'), true);
+  assert.equal(win._ebReportErr('JS', 'Boom 1', 'https://eurobaza.web.app/app.js?v=123:10'), false);
+
+  // 3. Офлайн-очередь ограничена 5 записями
+  for (let i = 2; i <= 7; i++) win._ebReportErr('JS', 'Err ' + i, 'map.js:' + i);
+  await new Promise(r => setTimeout(r, 20));
+  const q = JSON.parse(store.EB_ERR_Q || '[]');
+  assert.equal(q.length, 5, 'очередь ошибок не должна превышать 5 записей');
+  assert.equal(sent.length, 0, 'в офлайне отправка в Firebase не должна выполняться');
+
+  // 4. При появлении сети очередь уходит в clientErrors/u42/... и очищается
+  isOnline = true;
+  const flushed = await win._ebFlushErrQueue();
+  assert.equal(flushed, 5);
+  assert.equal(sent.length, 5);
+  assert.ok(sent[0].path.startsWith('clientErrors/u42/'));
+  assert.equal(store.EB_ERR_Q, undefined);
+
+  // 5. Без авторизации Firebase запись не уходит, а сохраняется в очередь
+  fbUser = null;
+  win._ebReportErr('Promise', 'No auth error', 'online.js:5');
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(sent.length, 5);
+  assert.equal(JSON.parse(store.EB_ERR_Q || '[]').length, 1);
+});

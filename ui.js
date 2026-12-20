@@ -1,5 +1,117 @@
-window.addEventListener('error',e=>{window.toast&&toast('Ошибка: '+(e.message||'неизвестно'),'err')});
-window.addEventListener('unhandledrejection',e=>{window.toast&&toast('Ошибка: '+((e.reason&&e.reason.message)||e.reason||'неизвестно'),'err')});
+;(function(){
+ const ERR_Q_KEY='EB_ERR_Q';
+ const ERR_DEDUPE_MS=300000;
+ const ERR_MAX_Q=5;
+ const _seenErr=new Map();
+ let _flushingErr=false;
+
+ const cleanMsg=s=>{
+  let t=String(s==null?'':s).replace(/\s+/g,' ').trim();
+  t=t.replace(/Bearer\s+[A-Za-z0-9._-]+/gi,'Bearer ***')
+     .replace(/\btok_[A-Za-z0-9_-]{8,}/g,'tok_***')
+     .replace(/(pin["']?\s*[:=]\s*["']?)\d{4,12}/gi,'$1***');
+  return t.slice(0,250);
+ };
+ const safeSrc=s=>String(s==null?'':s).split('?')[0].split('#')[0].split('/').slice(-2).join('/').slice(0,120);
+ const lsGet=k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}};
+ const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+ const lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+ const readQueue=()=>{
+  try{
+   const raw=lsGet(ERR_Q_KEY);
+   const arr=raw?JSON.parse(raw):[];
+   return Array.isArray(arr)?arr:[];
+  }catch(e){return []}
+ };
+ const saveQueue=arr=>{
+  try{
+   if(!arr||!arr.length)lsDel(ERR_Q_KEY);
+   else lsSet(ERR_Q_KEY,JSON.stringify(arr.slice(-ERR_MAX_Q)));
+  }catch(e){}
+ };
+ const makeRec=(type,msg,src)=>{
+  const ua=String((typeof navigator!=='undefined'&&navigator.userAgent)||'').slice(0,120);
+  const net=(typeof navigator!=='undefined'&&navigator.onLine===false)?'offline':'online';
+  return {
+   type:String(type||'JS').slice(0,24),
+   msg:cleanMsg(msg)||'unknown',
+   src:safeSrc(src||''),
+   ver:lsGet('APP_V').slice(0,32),
+   ua,
+   car:lsGet('USER_CAR').slice(0,24),
+   name:lsGet('USER_NAME').slice(0,60),
+   net,
+   t:Date.now()
+  };
+ };
+ const sendOne=rec=>{
+  try{
+   const uid=lsGet('ADM_UID').trim();
+   if(!uid||!/^[A-Za-z0-9_-]{2,64}$/.test(uid))return Promise.resolve(false);
+   if(typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.resolve(false);
+   if(!window.firebase||!firebase.apps||!firebase.apps.length||!firebase.auth||!firebase.database)return Promise.resolve(false);
+   const u=firebase.auth().currentUser;
+   if(!u||!u.uid)return Promise.resolve(false);
+   const id=String(rec.t||Date.now())+'_'+Math.random().toString(36).slice(2,8);
+   return firebase.database().ref('clientErrors/'+uid+'/'+id).set(rec).then(()=>true).catch(()=>false);
+  }catch(e){return Promise.resolve(false)}
+ };
+ const flushQueue=()=>{
+  if(_flushingErr)return Promise.resolve(0);
+  const q=readQueue();
+  if(!q.length)return Promise.resolve(0);
+  if(typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.resolve(0);
+  const uid=lsGet('ADM_UID').trim();
+  if(!uid||!window.firebase||!firebase.apps||!firebase.apps.length||!firebase.auth||!firebase.auth().currentUser)return Promise.resolve(0);
+  _flushingErr=true;
+  const keep=[];
+  let sent=0;
+  return q.reduce((p,item)=>p.then(()=>sendOne(item).then(ok=>{if(ok)sent++;else keep.push(item)})),Promise.resolve())
+   .then(()=>{saveQueue(keep);return sent})
+   .finally(()=>{_flushingErr=false});
+ };
+ const reportErr=(type,msg,src)=>{
+  try{
+   const cMsg=cleanMsg(msg);
+   if(!cMsg||/ResizeObserver loop/i.test(cMsg))return false;
+   const cSrc=safeSrc(src||'');
+   const dk=String(type||'JS')+'|'+cMsg+'|'+cSrc;
+   const now=Date.now();
+   const prev=_seenErr.get(dk)||0;
+   if(now-prev<ERR_DEDUPE_MS)return false;
+   _seenErr.set(dk,now);
+   if(_seenErr.size>40){
+    const oldest=_seenErr.keys().next().value;
+    if(oldest)_seenErr.delete(oldest);
+   }
+   const rec=makeRec(type,cMsg,cSrc);
+   sendOne(rec).then(ok=>{
+    if(!ok){
+     const q=readQueue();
+     q.push(rec);
+     saveQueue(q);
+    }
+   });
+   return true;
+  }catch(e){return false}
+ };
+ window._ebReportErr=reportErr;
+ window._ebFlushErrQueue=flushQueue;
+ window._ebCleanErrMsg=cleanMsg;
+ window.addEventListener('error',e=>{
+  const msg=(e&&e.message)||'неизвестно';
+  const src=e&&e.filename?(e.filename+(e.lineno?':'+e.lineno:'')):'';
+  reportErr('JS',msg,src);
+  window.toast&&toast('Ошибка: '+msg,'err');
+ });
+ window.addEventListener('unhandledrejection',e=>{
+  const msg=(e&&e.reason&&(e.reason.message||e.reason))||'неизвестно';
+  reportErr('Promise',msg,'');
+  window.toast&&toast('Ошибка: '+msg,'err');
+ });
+ window.addEventListener('online',()=>{setTimeout(flushQueue,1500)});
+ setTimeout(flushQueue,6000);
+})();
 let _iosSw=null;
 function iosHaptic(){
  try{

@@ -1110,7 +1110,67 @@
       const pushBtnHtml = isMainAdm
         ? '<div style="margin-top:10px"><button type="button" id="dgPushCfg" class="ab-btn sky" style="width:100%">🔔 <span>Настроить Push-сервер</span></button></div>'
         : '';
-      curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>' + pushBtnHtml;
+      const mobErrHtml = isMainAdm
+        ? '<div class="sec" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px"><span>Ошибки с телефонов</span><button type="button" id="dgMobErrClr" class="ab-btn" style="padding:3px 10px;font-size:11px;min-height:0" hidden>Очистить</button></div><div id="dgMobErrBox" class="dg-sys"><div class="dg-sys-r"><span class="mut">Загрузка...</span></div></div>'
+        : '';
+      curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>' + pushBtnHtml + mobErrHtml;
+      if (isMainAdm && typeof firebase !== 'undefined' && firebase.database) {
+        const mobBox = document.getElementById('dgMobErrBox');
+        const clrBtn = document.getElementById('dgMobErrClr');
+        const shortOs = ua => /iPhone|iPad|iPod/i.test(ua || '') ? 'iOS' : (/Android/i.test(ua || '') ? 'Android' : 'Web');
+        const fmtTime = ts => {
+          if (!ts) return '—';
+          try {
+            const d = new Date(ts);
+            return d.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+          } catch (e) { return '—'; }
+        };
+        const renderMobErrs = val => {
+          if (!mobBox) return;
+          const rows = [];
+          if (val && typeof val === 'object') {
+            Object.keys(val).forEach(uid => {
+              const bucket = val[uid];
+              if (!bucket || typeof bucket !== 'object') return;
+              Object.keys(bucket).forEach(id => {
+                const it = bucket[id];
+                if (it && typeof it === 'object' && it.msg) rows.push(Object.assign({ uid, id }, it));
+              });
+            });
+          }
+          rows.sort((a, b) => (Number(b.t) || 0) - (Number(a.t) || 0));
+          const list = rows.slice(0, 30);
+          if (clrBtn) clrBtn.hidden = !list.length;
+          if (!list.length) {
+            mobBox.innerHTML = '<div class="dg-sys-r"><span>Ошибок с телефонов</span><span style="color:#6ee7b7;font-weight:700">0 ошибок</span></div>';
+            return;
+          }
+          mobBox.innerHTML = list.map(it => {
+            const who = [it.name || it.uid, it.car ? ('#' + it.car) : ''].filter(Boolean).join(' ');
+            const meta = [fmtTime(it.t), shortOs(it.ua), it.ver ? ('v' + String(it.ver).slice(-6)) : '', it.net === 'offline' ? 'offline' : ''].filter(Boolean).join(' · ');
+            return '<div class="dg-sys-r" style="flex-direction:column;align-items:stretch;gap:2px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)">'
+              + '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11px"><b data-no-i18n="1" style="color:#fde68a">' + escD(who) + '</b><span data-no-i18n="1" style="color:#8b9bb4">' + escD(meta) + '</span></div>'
+              + '<div data-no-i18n="1" style="font-size:11.5px;color:#fecaca;word-break:break-word">' + escD('[' + (it.type || 'JS') + '] ' + it.msg + (it.src ? ' (' + it.src + ')' : '')) + '</div>'
+              + '</div>';
+          }).join('');
+        };
+        if (clrBtn) clrBtn.onclick = async () => {
+          const ok = window.Adm && typeof window.Adm.ask === 'function'
+            ? await window.Adm.ask('Очистить журнал ошибок с телефонов?', { title: 'Очистка', okText: 'Очистить', danger: true })
+            : false;
+          if (!ok) return;
+          try {
+            await firebase.database().ref('clientErrors').remove();
+            renderMobErrs(null);
+            if (window.Adm.toast) window.Adm.toast('Журнал ошибок очищен');
+          } catch (err) {
+            if (window.Adm.toast) window.Adm.toast('Ошибка очистки', true);
+          }
+        };
+        firebase.database().ref('clientErrors').once('value')
+          .then(s => { if (myTok === _dgRunTok) renderMobErrs(s.val()); })
+          .catch(() => { if (mobBox && myTok === _dgRunTok) mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fca5a5">Нет доступа к clientErrors</span></div>'; });
+      }
       const pCfg = document.getElementById('dgPushCfg');
       if (pCfg) pCfg.onclick = async () => {
         if (!window.Adm || typeof window.Adm.askInput !== 'function' || !window.EuroPush) return;
