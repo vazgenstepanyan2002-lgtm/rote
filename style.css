@@ -1486,3 +1486,147 @@ html.eb-liquid-svg a.nav{
   a.nav,
   .sh-seg button{transition:none!important}
 }
+
+/* ===== Full Main Screen: iOS 26 Clear Liquid Glass ===== */
+/* Шапка */
+h2{
+  border-radius:24px!important;
+  border:0.75px solid rgba(255,255,255,.28)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.04) 55%,rgba(0,0,0,.14) 100%)!important;
+  backdrop-filter:blur(20px) saturate(190%) brightness(1.08)!important;
+  -webkit-backdrop-filter:blur(20px) saturate(190%) brightness(1.08)!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.32),inset 0 1px 0.5px rgba(255,255,255,.58),inset 0 -1px 0 rgba(255,255,255,.12)!important;
+}
+.hdr-l>span{color:#f8fafc!important;text-shadow:0 1px 8px rgba(0,0,0,.42)}
+
+/* Чипы и кнопки в шапке */
+.badge,
+.online-badge,
+#onlineBadge,
+.hdr-usr,
+.hdr-lg{
+  border-radius:999px!important;
+  border:0.75px solid rgba(255,255,255,.3)!important;
+  color:rgba(248,250,252,.96)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 55%,rgba(0,0,0,.12) 100%)!important;
+  backdrop-filter:blur(16px) saturate(190%)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(190%)!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.22),inset 0 1px 0.5px rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.12)!important;
+  text-shadow:0 1px 4px rgba(0,0,0,.4);
+}
+.badge svg,.hdr-usr svg,.hdr-lg svg{
+  color:rgba(248,250,252,.94)!important;
+  filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))!important;
+}
+.online-badge b,#onlineBadge b{color:#f8fafc!important}
+
+/* Карточки групп */
+.grp{
+  border-radius:26px!important;
+  border:0.75px solid rgba(255,255,255,.24)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,.03) 50%,rgba(0,0,0,.12) 100%)!important;
+  backdrop-filter:blur(18px) saturate(185%) brightness(1.06)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(185%) brightness(1.06)!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.32),inset 0 1px 0.5px rgba(255,255,255,.48),inset 0 -1px 0 rgba(255,255,255,.1)!important;
+}
+
+/* Поле ввода адреса */
+.inp-w input{
+  border-radius:999px!important;
+  border:0.75px solid rgba(255,255,255,.26)!important;
+  background:rgba(0,0,0,.18)!important;
+  color:#f8fafc!important;
+  box-shadow:inset 0 1.5px 4px rgba(0,0,0,.28),inset 0 -1px 0 rgba(255,255,255,.14)!important;
+  backdrop-filter:blur(14px) saturate(170%)!important;
+  -webkit-backdrop-filter:blur(14px) saturate(170%)!important;
+}
+.inp-w input::placeholder{color:rgba(241,245,249,.62)!important}
+.inp-w input:focus{
+  border-color:rgba(255,255,255,.62)!important;
+  box-shadow:0 0 0 3px rgba(255,255,255,.14),inset 0 1.5px 4px rgba(0,0,0,.24)!important;
+}
+.inp-x{color:rgba(241,245,249,.75)!important}
+.inp-mic{border-radius:999px!important}
+
+/* Выпадающие подсказки адресов */
+.grp.top #sg{
+  border-radius:20px!important;
+  border:0.75px solid rgba(255,255,255,.24)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.14) 0%,rgba(15,23,36,.34) 100%)!important;
+  backdrop-filter:blur(22px) saturate(195%)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(195%)!important;
+  box-shadow:0 12px 30px rgba(0,0,0,.38),inset 0 1px 0.5px rgba(255,255,255,.45)!important;
+}
+
+/* Переключатель «Вернуться на базу» */
+.grp .ret-box{
+  border-radius:20px!important;
+  border:0.75px solid rgba(255,255,255,.22)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.10) 0%,rgba(255,255,255,.025) 100%)!important;
+  box-shadow:inset 0 1px 0.5px rgba(255,255,255,.42)!important;
+}
+.ret-box:has(input:checked){
+  border-color:rgba(255,255,255,.46)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,.06) 100%)!important;
+}
+.ret-box:has(input:checked) .ret-t small{color:rgba(241,245,249,.82)!important}
+.ret-sw{
+  border-radius:999px!important;
+  background:rgba(255,255,255,.12)!important;
+  border:0.75px solid rgba(255,255,255,.28)!important;
+  box-shadow:inset 0 1px 3px rgba(0,0,0,.3)!important;
+}
+.ret-sw::after{
+  background:rgba(248,250,252,.86)!important;
+  box-shadow:0 2px 6px rgba(0,0,0,.35)!important;
+}
+.ret-box input:checked+.ret-sw{
+  background:rgba(255,255,255,.38)!important;
+  border-color:rgba(255,255,255,.68)!important;
+}
+.ret-box input:checked+.ret-sw::after{
+  background:#ffffff!important;
+}
+
+/* Список добавленных адресов и построенного маршрута */
+ol#l li,
+#o ol li{
+  border-radius:18px!important;
+  border:0.75px solid rgba(255,255,255,.22)!important;
+  border-left:0.75px solid rgba(255,255,255,.22)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.03) 55%,rgba(0,0,0,.14) 100%)!important;
+  backdrop-filter:blur(16px) saturate(185%)!important;
+  -webkit-backdrop-filter:blur(16px) saturate(185%)!important;
+  box-shadow:0 6px 18px rgba(0,0,0,.24),inset 0 1px 0.5px rgba(255,255,255,.42)!important;
+  color:#f8fafc!important;
+  text-shadow:0 1px 4px rgba(0,0,0,.35);
+}
+ol#l li::before,
+#o ol li::before{
+  background:linear-gradient(180deg,rgba(255,255,255,.32),rgba(255,255,255,.14))!important;
+  border:0.75px solid rgba(255,255,255,.44)!important;
+  color:#ffffff!important;
+  box-shadow:0 2px 6px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.55)!important;
+}
+#o ol li.drag{
+  background:rgba(255,255,255,.22)!important;
+  border-color:rgba(255,255,255,.6)!important;
+}
+#o h3{
+  color:#f8fafc!important;
+  text-shadow:0 1px 8px rgba(0,0,0,.45)!important;
+}
+#s{
+  color:rgba(248,250,252,.92)!important;
+  text-shadow:0 1px 6px rgba(0,0,0,.48)!important;
+}
+
+/* Баннер установки PWA */
+.inst-bar{
+  border-radius:999px!important;
+  border:0.75px solid rgba(255,255,255,.26)!important;
+  background:linear-gradient(180deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.04) 100%)!important;
+  backdrop-filter:blur(18px) saturate(185%)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(185%)!important;
+  box-shadow:0 8px 22px rgba(0,0,0,.28),inset 0 1px 0.5px rgba(255,255,255,.5)!important;
+}
