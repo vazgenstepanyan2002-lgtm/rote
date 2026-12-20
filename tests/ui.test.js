@@ -380,3 +380,10 @@ test('UI/CSS: low-end blur для .l-tog и изолированный блик 
   assert.ok(uiSrc.includes("btn.style.setProperty('--lg-y'"), 'блик должен задаваться на нажатую кнопку btn');
   assert.ok(uiSrc.includes("'pointercancel'"), 'блик должен сбрасываться по pointercancel');
 });
+
+test('CSS: при открытии чата/модалок отключаются SVG backdrop-filter и перелив ebMirrorSweep (без бликов на Android)', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(st.includes('html.eb-liquid-svg body.dock-hide .fab'), 'style.css должен перебивать SVG backdrop-filter при dock-hide');
+  assert.ok(st.includes('html.eb-liquid-svg body:has(.mdl.open) .fab'), 'style.css должен перебивать SVG backdrop-filter при .mdl.open');
+  assert.ok(st.includes('body:has(.mdl.open) a.nav::after'), 'style.css должен останавливать перелив ebMirrorSweep при открытой модалке');
+});

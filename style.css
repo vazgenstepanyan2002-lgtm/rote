@@ -1760,6 +1760,36 @@ html.eb-liquid-svg .fab-r{
   -webkit-backdrop-filter:url(#ebLiquidGlass) blur(2.5px) saturate(205%) brightness(1.12)!important;
   background:linear-gradient(180deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 48%,rgba(10,14,22,.22) 100%)!important;
 }
+/* Мгновенное скрытие дока и бликов при открытии чата/модалок (убирает GPU-блики SVG-линзы на Android) */
+body.dock-hide .fab,
+body:has(.mdl.open) .fab,
+html.eb-liquid-svg body.dock-hide .fab,
+html.eb-liquid-svg body:has(.mdl.open) .fab{
+  opacity:0!important;
+  visibility:hidden!important;
+  pointer-events:none!important;
+  transition:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+body.dock-hide::after,
+body:has(.mdl.open)::after{
+  opacity:0!important;
+  transition:none!important;
+}
+body.dock-hide button[onclick="add()"]::after,
+body.dock-hide button[onclick="go()"]::after,
+body.dock-hide a.nav::after,
+body:has(.mdl.open) button[onclick="add()"]::after,
+body:has(.mdl.open) button[onclick="go()"]::after,
+body:has(.mdl.open) a.nav::after{
+  animation:none!important;
+  opacity:0!important;
+}
+#chatMdl .ch-box,#dmMdl .ch-box{
+  backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;
+}
 /* Реактивный зеркальный блик под пальцем */
 .fab::before{
   background:
