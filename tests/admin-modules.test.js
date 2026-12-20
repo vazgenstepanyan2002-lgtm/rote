@@ -932,3 +932,12 @@ test('B-47: applyBatchRecalc не отменяет транзакцию, есл�
   assert.equal(updated, 1, 'Транзакция должна опираться на preCar, если в кэше transaction нет docs');
   assert.equal(env.txData['cars/RR'].docs.d1.it[0].c, 'other_d', 'Категория товара должна обновиться в накладной');
 });
+
+test('admin-comms.js: загрузка clientErrors в drawDiag использует runTok (не зависает на «Загрузка...»)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'admin-comms.js'), 'utf8');
+  const idx = src.indexOf("ref('clientErrors').once('value')");
+  assert.ok(idx > 0, 'Должна быть загрузка clientErrors в drawDiag');
+  const block = src.slice(idx, idx + 260);
+  assert.ok(block.includes('runTok === _dgRunTok'), 'Должен проверяться runTok === _dgRunTok, а не устаревший myTok');
+  assert.equal(block.includes('myTok === _dgRunTok'), false, 'Устаревший myTok вызывает вечную «Загрузка...»');
+});

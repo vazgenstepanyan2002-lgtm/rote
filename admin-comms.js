@@ -1168,8 +1168,8 @@
           }
         };
         firebase.database().ref('clientErrors').once('value')
-          .then(s => { if (myTok === _dgRunTok) renderMobErrs(s.val()); })
-          .catch(() => { if (mobBox && myTok === _dgRunTok) mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fca5a5">Нет доступа к clientErrors</span></div>'; });
+          .then(s => { if (runTok === _dgRunTok) renderMobErrs(s.val()); })
+          .catch(() => { if (mobBox && runTok === _dgRunTok) mobBox.innerHTML = '<div class="dg-sys-r"><span style="color:#fca5a5">Нет доступа к clientErrors</span></div>'; });
       }
       const pCfg = document.getElementById('dgPushCfg');
       if (pCfg) pCfg.onclick = async () => {
