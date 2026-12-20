@@ -1497,11 +1497,8 @@ ol#l li::before,#o ol li::before{
 /* ===== Оптимизация плавности без изменения дизайна ===== */
 .fab,.fab-l,.fab-c,.fab-r{will-change:transform}
 .grp{contain:layout style}
-ol#l li,#o ol li{
-  contain:layout style paint;
-  content-visibility:auto;
-  contain-intrinsic-size:54px;
-}
+/* Без contain:style и content-visibility:auto — они сбрасывают CSS-счётчики counter-increment (pt/ord) в «1» */
+ol#l li,#o ol li{contain:layout paint}
 
 /* Слабые телефоны (≤4 ядер или ≤3 ГБ ОЗУ): снижаем только радиус GPU-blur, дизайн тот же */
 html.eb-low-end .fab,

@@ -338,3 +338,13 @@ test('ui.js: buildLiquidDispMap формирует нейтральный цен
   const li = (24 * 160 + 1) * 4;
   assert.ok(map.data[li] > 140, 'Левый край должен давать X-преломление внутрь капсулы');
 });
+
+test('CSS: строки списков ol#l li и #o ol li не используют contain:style / content-visibility:auto (ломают нумерацию)', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const blocks = [...st.matchAll(/(ol#l li[^{]*|#[o]\s+ol li[^{]*)\{([^}]*)\}/g)];
+  assert.ok(blocks.length > 0);
+  for (const m of blocks) {
+    assert.ok(!/content-visibility\s*:\s*auto/i.test(m[2]), 'content-visibility:auto ломает counter-increment');
+    assert.ok(!/contain\s*:[^;]*\bstyle\b/i.test(m[2]), 'contain:style сбрасывает counter-increment в 1');
+  }
+});
