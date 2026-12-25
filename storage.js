@@ -116,6 +116,15 @@
     let _syncTimer = null;
     let _guard = null;
     let _emptyHandler = null;
+    let _suspended = false;
+
+    const suspend = () => {
+      _suspended = true;
+      if (_syncTimer) {
+        clearTimeout(_syncTimer);
+        _syncTimer = null;
+      }
+    };
 
     const clearIgnoreTimer = () => {
       if (_ignoreTimer) {
@@ -125,10 +134,10 @@
     };
 
     const scheduleHistorySync = () => {
-      if (_syncTimer || _inPop) return;
+      if (_suspended || _syncTimer || _inPop) return;
       _syncTimer = setTimeout(() => {
         _syncTimer = null;
-        if (_inPop) return;
+        if (_suspended || _inPop) return;
         const diff = _pushedCount - _stack.length;
         if (diff <= 0) return;
         try {
@@ -213,11 +222,15 @@
 
     if (win && typeof win.addEventListener === 'function') {
       win.addEventListener('popstate', onPopState, true);
+      win.addEventListener('pagehide', suspend);
+      win.addEventListener('beforeunload', suspend);
+      win.addEventListener('pageshow', () => { _suspended = false; });
     }
 
     return {
       push,
       remove,
+      suspend,
       setGuard(fn) { _guard = typeof fn === 'function' ? fn : null; },
       setEmptyHandler(fn) { _emptyHandler = typeof fn === 'function' ? fn : null; },
       has(id) { return _stack.some(x => x.id === id); },
