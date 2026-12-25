@@ -228,12 +228,12 @@ window.openChangelogModal=async function(curVer){
  m.innerHTML='<div class="sheet-b"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="verChX">✕</button>'
   +'<div style="font-size:18px;font-weight:800;color:#f8fafc;margin-bottom:4px">История обновлений</div>'
   +(v?'<div style="font-size:12.5px;color:#94a3b8;margin-bottom:14px" data-no-i18n="1">'+_e(fmtV(v))+'</div>':'<div style="margin-bottom:12px"></div>')
-  +'<div style="max-height:60vh;overflow-y:auto;padding-right:2px">'+body+'</div></div>';
+  +'<div class="ver-ch-list" style="max-height:60vh;overflow-y:auto;padding-right:2px">'+body+'</div></div>';
  document.body.appendChild(m);
  const close=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};
  m.onclick=ev=>{if(ev.target===m)close()};
  const xb=document.getElementById('verChX');if(xb)xb.onclick=()=>close();
- if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.sheet-b'),m.querySelector('.sheet-grab')||m.querySelector('.sheet-b'),()=>close(true));
+ if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.sheet-b'),m.querySelector('.sheet-b'),()=>close(true));
 };
 function gmapsUrl(h){
  const q=new URLSearchParams(h.split('?')[1]||''),via=[];
@@ -584,6 +584,7 @@ document.addEventListener('click',e=>{
 (function(){
   if (!window.NavBack || typeof MutationObserver === 'undefined') return;
   const g = id => document.getElementById(id);
+  const SHEET_BOX_SEL = '.bn-b, .ch-box, .pt-box, .sheet-b, .ios-set, .cm-b, .ob-pk-box, .ob-box, .nc-box, .kz-box, .ocr-src-box';
   window.openSheet = function(el) {
     if (!el) return;
     if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
@@ -591,20 +592,24 @@ document.addEventListener('click',e=>{
     el.style.opacity = '';
     el.style.transition = '';
     el.style.pointerEvents = '';
-    const b = el.querySelector('.bn-b, .ch-box, .pt-box, .sheet-b, .ios-set, .cm-b, .ob-pk-box, .ob-box');
-    if (b) { b.style.transform = ''; b.style.transition = ''; b.style.animation = ''; }
+    const b = el.querySelector(SHEET_BOX_SEL);
+    if (b) { b.style.transform = ''; b.style.transition = ''; b.style.removeProperty('animation'); }
     el.classList.add('open');
   };
   window.closeSheet = function(el, onDone) {
     if (!el) return;
     if (el.classList.contains('closing')) return;
+    const b = el.querySelector(SHEET_BOX_SEL);
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || !el.classList.contains('open')) {
       if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
-      el.classList.remove('open', 'closing', 'drag-closing');
+      el.classList.remove('open', 'closing', 'drag-closing', 'sheet-dragging');
+      if (b) { b.style.transform = ''; b.style.transition = ''; b.style.removeProperty('animation'); }
       if (typeof onDone === 'function') onDone();
       return;
     }
+    if (b) { b.style.removeProperty('animation'); b.style.transform = ''; b.style.transition = ''; }
+    el.classList.remove('sheet-dragging');
     el.classList.add('closing');
     el._closeTimer = setTimeout(() => {
       el._closeTimer = null;
@@ -618,15 +623,15 @@ document.addEventListener('click',e=>{
     let startY = 0, startX = 0, startT = 0, dy = 0, boxH = 400, touchId = null;
     let vY = 0, vT = 0, instVel = 0, dragging = false, snapTimer = null, dragRaf = 0;
     const cancelRaf = () => { if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; } };
-    const resetStyles = () => {
+    const resetStyles = keepAnimOff => {
       cancelRaf();
       box.style.transform = '';
       box.style.transition = '';
-      box.style.removeProperty('animation');
+      if (!keepAnimOff) box.style.removeProperty('animation');
       overlay.style.opacity = '';
       overlay.style.transition = '';
       overlay.style.pointerEvents = '';
-      overlay.classList.remove('sheet-dragging');
+      if (!keepAnimOff) overlay.classList.remove('sheet-dragging');
     };
     const paintDrag = () => {
       dragRaf = 0;
@@ -640,7 +645,7 @@ document.addEventListener('click',e=>{
     };
     handle.addEventListener('touchstart', e => {
       if (e.touches.length !== 1 || overlay.classList.contains('closing')) return;
-      if (handle === box && e.target && e.target.closest && e.target.closest('.ios-set-body, #bnList, #bnSmList, .pt-list, .ch-list, .ob-pk-list')) return;
+      if (handle === box && e.target && e.target.closest && e.target.closest('.ios-set-body, .ver-ch-list, #bnList, #bnSmList, .pt-list, .ch-list, .ob-pk-list')) return;
       if (e.target && e.target.closest && e.target.closest('button, a, input, select')) return;
       if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
       cancelRaf();
@@ -698,8 +703,8 @@ document.addEventListener('click',e=>{
       dragging = false;
       startT = 0;
       touchId = null;
-      overlay.classList.remove('sheet-dragging');
       if (shouldClose) {
+        overlay.classList.remove('sheet-dragging');
         if (overlay._closeTimer) { clearTimeout(overlay._closeTimer); overlay._closeTimer = null; }
         const rem = Math.max(0, boxH - dy);
         const dur = Math.max(260, Math.min(380, Math.round(rem / Math.max(0.85, (instVel || 0.85) * 0.75))));
@@ -714,15 +719,17 @@ document.addEventListener('click',e=>{
         overlay._closeTimer = setTimeout(() => {
           overlay._closeTimer = null;
           overlay.classList.remove('open', 'closing', 'drag-closing');
-          resetStyles();
+          resetStyles(false);
           if (typeof onClose === 'function') onClose(true);
         }, dur + 25);
       } else {
+        box.style.transform = 'translate3d(0,' + dy + 'px,0)';
+        void box.offsetWidth;
         box.style.transition = 'transform 320ms cubic-bezier(.22,1,.36,1)';
         box.style.transform = 'translate3d(0,0,0)';
         overlay.style.transition = 'opacity 280ms ease';
         overlay.style.opacity = '';
-        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 340);
+        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(true); }, 340);
       }
     };
     handle.addEventListener('touchend', finish, { passive: true });

@@ -583,5 +583,7 @@ test('Свайп настроек #setMdl и плавное закрытие ш�
   assert.ok(!st.includes('.sheet-ready-close'), 'цвета чёлки .sheet-ready-close должны быть убраны');
   assert.ok(st.includes('@keyframes shDown{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,100%,0)}}'), 'shDown должен использовать GPU translate3d');
   assert.ok(st.includes('backface-visibility:hidden!important'), 'при свайпе должна быть оптимизация слоя GPU');
+  assert.ok(uiSrc.includes('resetStyles(true)'), 'при откате свайпа должен вызываться resetStyles(true) без перезапуска shUp');
+  assert.ok(authSrc.includes("m.querySelector('.sheet-b'),m.querySelector('.sheet-b')"), '#profMdl должен ловить свайп за всю верхнюю область .sheet-b');
   assert.ok(st.includes('.drag-closing .bn-b'), 'на .drag-closing .bn-b должно быть animation:none!important');
 });

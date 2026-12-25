@@ -850,7 +850,7 @@ function openProfileMenu(){
   document.body.appendChild(m);
   const close=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};
   m.onclick=ev=>{if(ev.target===m)close()};g("pmX").onclick=()=>close();
-  if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.sheet-b'),m.querySelector('.sh-head')||m.querySelector('.sheet-b'),()=>close(true));
+  if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.sheet-b'),m.querySelector('.sheet-b'),()=>close(true));
   g("pmAvBtn").onclick=async()=>{const d=await pickLocalAvatar();if(!d)return;lsSet("USER_AVATAR",d);const b=g("pmAvBox");if(b)b.innerHTML='<img src="'+esc(d)+'">';window.toast&&toast("Фото сохранено")};
   g("pmDm").onclick=()=>{openDmChat()};
   g("pmSet").onclick=()=>{openUserSettings()};
