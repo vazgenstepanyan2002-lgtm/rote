@@ -39,6 +39,7 @@ function loadApp(opts = {}) {
     createElement(tag) { return makeMockEl(tag); },
     body: Object.assign(makeMockEl('body'), { appendChild: noop }),
     querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener: noop
   };
   const win = {
@@ -165,6 +166,7 @@ test('app.js: toggleDone/toggleP синхронизируют P↔CUR точеч
     createElement: tag => makeMockEl(tag),
     body: Object.assign(makeMockEl('body'), { appendChild: noop }),
     querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener: noop
   };
   const win = {
@@ -286,7 +288,7 @@ test('app.js: повторный askKentron резолвит предыдущи�
   await Promise.all([g1, g2]);
 });
 
-test('app.js: ptAddMdl имеет отдельный шаг в history и popstate не закрывает ptMdl раньше времени (B-35)', () => {
+test('app.js: ptAddMdl имеет отдельный шаг в history через NavBack и popstate не закрывает ptMdl раньше времени (B-35)', () => {
   const store = {};
   const els = new Map();
   const observers = [];
@@ -305,26 +307,31 @@ test('app.js: ptAddMdl имеет отдельный шаг в history и popsta
   };
   const noop = () => {};
   const document = {
+    readyState: 'complete',
     documentElement: makeClassEl('html'),
     getElementById(id) { if (!els.has(id)) els.set(id, makeClassEl(id)); return els.get(id); },
     createElement: tag => makeClassEl(tag),
     body: Object.assign(makeClassEl('body'), { appendChild: noop }),
     querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener: noop
   };
   const history = {
     get state() { return histStack[histStack.length - 1]; },
     pushState(st) { histStack.push(st); },
-    back() {
-      if (histStack.length > 1) histStack.pop();
-      if (winListeners.popstate) winListeners.popstate();
-    }
+    go(delta) {
+      for (let i = 0; i < Math.abs(delta) && histStack.length > 1; i++) histStack.pop();
+      if (winListeners.popstate) winListeners.popstate({ state: history.state, stopImmediatePropagation: noop });
+    },
+    back() { history.go(-1); }
   };
   const pendingTimers = [];
   const win = {
     console, Math, Date, Array, Number, String, JSON, document, history,
+    location: { href: 'https://eurobaza.web.app/' },
     navigator: { onLine: true, standalone: false },
     matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: fn => { fn(); return 0; },
     localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } },
     addEventListener(ev, fn) { winListeners[ev] = fn; },
     setInterval: () => 1,
@@ -338,41 +345,44 @@ test('app.js: ptAddMdl имеет отдельный шаг в history и popsta
   };
   win.window = win;
   const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'storage.js'), 'utf8'), ctx, { filename: 'storage.js' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8'), ctx, { filename: 'ui.js' });
 
   const ptMdl = document.getElementById('ptMdl');
   const ptAddMdl = document.getElementById('ptAddMdl');
-  const notify = el => observers.filter(o => o.el === el).forEach(o => o.cb());
+  const notifyAll = () => observers.forEach(o => o.cb());
 
-  // Открываем ptMdl -> {pt: 1}
+  // Открываем ptMdl -> mdl:ptMdl
   ptMdl.classList.add('open');
-  notify(ptMdl);
-  assert.deepEqual({ ...history.state }, { pt: 1 });
+  notifyAll();
+  assert.equal(history.state && history.state.id, 'mdl:ptMdl');
 
-  // Открываем ptAddMdl -> {ptAdd: 1} поверх {pt: 1}
+  // Открываем ptAddMdl -> mdl:ptAddMdl поверх mdl:ptMdl
   ctx.openAddSpec();
-  notify(ptAddMdl);
-  assert.deepEqual({ ...history.state }, { ptAdd: 1 });
+  notifyAll();
+  assert.equal(history.state && history.state.id, 'mdl:ptAddMdl');
 
-  // Первое «Назад» закрывает только ptAddMdl, ptMdl остаётся открыт со стейтом {pt: 1}
+  // Первое «Назад» закрывает только ptAddMdl, ptMdl остаётся открыт
   history.back();
   assert.equal(ptAddMdl.classList.contains('open'), false);
   assert.equal(ptMdl.classList.contains('open'), true);
-  assert.deepEqual({ ...history.state }, { pt: 1 });
+  assert.equal(history.state && history.state.id, 'mdl:ptMdl');
 
   // Второе «Назад» закрывает ptMdl
   history.back();
   assert.equal(ptMdl.classList.contains('open'), false);
 
-  // Закрытие и немедленное переоткрытие отменяет отложенный history.back()
+  // Закрытие и немедленное переоткрытие оставляет ptMdl в стеке и не делает лишний history.back()
   ptMdl.classList.add('open');
-  notify(ptMdl);
+  notifyAll();
   ptMdl.classList.remove('open');
-  notify(ptMdl);
-  const backTimer = pendingTimers[pendingTimers.length - 1];
+  notifyAll();
   ptMdl.classList.add('open');
-  notify(ptMdl);
-  assert.equal(backTimer.cleared, true, 'переоткрытие должно отменять отложенный history.back()');
+  notifyAll();
+  pendingTimers.forEach(t => { if (!t.cleared) { t.cleared = true; t.fn(); } });
+  assert.equal(ptMdl.classList.contains('open'), true);
+  assert.equal(history.state && history.state.id, 'mdl:ptMdl');
 });
 
 test('app.js: B-19 — controllerchange откладывает reload при busy и chk ждёт installing -> installed перед SKIP_WAITING', async () => {
@@ -409,6 +419,7 @@ test('app.js: B-19 — controllerchange откладывает reload при bus
     createElement: tag => makeMockEl(tag),
     body: Object.assign(makeMockEl('body'), { appendChild: noop }),
     querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener: noop
   };
   const win = {
@@ -477,6 +488,7 @@ test('app.js: B-19 — controllerchange откладывает reload при bus
     createElement: tag => makeMockEl(tag),
     body: Object.assign(makeMockEl('body'), { appendChild: noop }),
     querySelector: () => null,
+    querySelectorAll: () => [],
     addEventListener: noop
   };
   const win2 = {

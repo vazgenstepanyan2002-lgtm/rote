@@ -578,10 +578,13 @@ test('B-08: admin-comms.js не даёт водителю с car=ADMIN стил�
   assert.ok(src.includes("role:isSubAdm()?'subadmin':'admin'"), 'При отправке в chat субадмин должен передавать role: subadmin');
 });
 
-test('B-37: ADM-MODAL-BACK выставляет _admSkipBack=true перед history.back() и глушит popstate при skipPop>0', () => {
+test('B-37: ADM-MODAL-BACK работает через единый window.NavBack и admin.html использует setEmptyHandler', () => {
   const src = fs.readFileSync(path.join(ROOT, 'admin-main.js'), 'utf8');
-  assert.ok(src.includes('skipPop++; window._admSkipBack = true; history.back();'), 'Перед history.back() должен выставляться window._admSkipBack = true');
-  assert.ok(src.includes('if (skipPop > 0) { skipPop--; window._admSkipBack = true; if (e && typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation(); return; }'), 'При skipPop > 0 должен выставляться _admSkipBack и вызываться stopImmediatePropagation');
+  assert.ok(src.includes('window.NavBack.push(id, () => closeAdmOv(el)'), 'Открытие оверлея должно регистрироваться в NavBack');
+  assert.ok(src.includes('window.NavBack.remove(id)'), 'Закрытие оверлея должно снимать запись из NavBack');
+  assert.ok(src.includes('.perm-hd-x') && src.includes('#ahClose'), 'closeAdmOv должен поддерживать .perm-hd-x и #ahClose');
+  const html = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
+  assert.ok(html.includes('window.NavBack.setEmptyHandler'), 'admin.html должен использовать NavBack.setEmptyHandler');
 });
 
 test('B-38: admin-ai.js табель считает absences/extraWorkDays, снимает u_, docs разделяет manual и берёт реальные поля', async () => {

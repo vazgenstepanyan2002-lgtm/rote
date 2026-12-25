@@ -357,7 +357,6 @@
   }
  }
 
- let skipPop=0;
  const SUMM=[['','Город'],['2','Район']];
  function sumRows(){
   if(window.BonusEngine)return window.BonusEngine.computeSummaryRows(B);
@@ -600,7 +599,7 @@
    +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" placeholder="🔍 Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
    +daysHtml+'<div class="mut" data-doc-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>';
  }
- function histView(){CUR_VIEW={k:"cur",title:"Текущий месяц",rows:null};setFoot();
+ function histView(){if(window.NavBack)window.NavBack.remove('bon:detail');CUR_VIEW={k:"cur",title:"Текущий месяц",rows:null};setFoot();
   const h=HIST(),ks=Object.keys(h).sort((a,b)=>(h[b].t||0)-(h[a].t||0));
   const cr=sumRows(),cs=sumOf(cr),cq=qtyOf(cr);
   let html='<div class="sum-dash sum-dash-btn" data-m="cur"><div class="sum-top"><div><div class="sum-lbl">Текущий месяц · открыть ›</div><div class="sum-val">'+fm(cs)+' <span>'+CUR+'</span></div></div><div class="sum-kpis"><div class="sum-kpi"><b>'+fm(cq)+'</b><span>штук</span></div></div></div></div>';
@@ -611,6 +610,11 @@
   g('bnSmTot').textContent=fm(cs)+' '+CUR;g('bnSmQty').textContent=fm(cq);
  }
  function detailView(rows,title,sub,histKey,docsCount){
+  if(window.NavBack){
+   window.NavBack.push('bon:detail',()=>{histView()},{
+    isOpen:()=>{const sm=g('bnSm');return !!(sm&&sm.classList.contains('open')&&sm.querySelector('.bn-back'))}
+   });
+  }
   rows=Array.isArray(rows)?rows:[];
   const q=qtyOf(rows),box=g('bnSmList');
   let html=buildModernDetail(rows,title,sub,true);
@@ -700,12 +704,11 @@
   if(window.checkUserPerm&&!checkUserPerm('bon_sum'))return;
   histView();
   g('bnSm').classList.add('open');
-  try{history.pushState({bs:1},'')}catch(e){}
  }
  function closeSum(){
   const o=g('bnSm');if(!o||!o.classList.contains('open'))return;
+  if(window.NavBack)window.NavBack.remove('bon:detail');
   o.classList.remove('open');
-  try{if(history.state&&history.state.bs){skipPop++;setTimeout(()=>history.back(),0)}}catch(e){}
  }
  function downloadBonusCsv(filename,rows){
   if(!rows||!rows.length){tst('Нет данных для выгрузки','err');return}
@@ -1047,19 +1050,17 @@
   const m=ensure();updCarBadge();render();
   m.classList.add('open');lock(true);
   try{sessionStorage.setItem('BON_WAS_OPEN','1')}catch(e){}
-  if(noPush!==true){try{history.pushState({bn:1},'')}catch(e){}}
   loadOcr().catch(()=>{});
   checkPrevMonthWarning();
  }
- function closeBon(src){
+ function closeBon(){
   flushQty();
   flushManualLog();
   const m=g('bnMdl');if(!m||!m.classList.contains('open'))return;
+  if(window.NavBack)window.NavBack.remove('bon:detail');
   const ov=g('bnSm');if(ov)ov.classList.remove('open');m.classList.remove('open');lock(false);
   try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
-  if(src!=='pop'){try{if(history.state&&history.state.bn)setTimeout(()=>history.back(),0)}catch(e){}}
  }
- window.addEventListener('popstate',()=>{if(Date.now()<(window._tvSkipPopUntil||0))return;if(skipPop>0){skipPop--;return}const repush=()=>{const m=g('bnMdl');if(m&&m.classList.contains('open'))try{history.pushState({bn:1},'')}catch(e){}};const tv=g('tvMdl');if(tv){window._tvSkipPopUntil=Date.now()+150;if(typeof tv._tvClose==='function')tv._tvClose('pop');else tv.remove();return}if(g('bnDocsMdl')){const c=g('bdX');if(c)c.click();else g('bnDocsMdl').remove();repush();return}if(g('prevMonthMdl')){g('prevMonthMdl').remove();repush();return}if(g('noCrewMdl')){g('noCrewMdl').remove();repush();return}if(g('mPick')){const c=g('pkNo');if(c)c.click();else g('mPick').remove();repush();return}if(g('ocrLiveCam')){const c=g('olcClose');if(c)c.click();repush();return}if(g('ocrCatMdl')){const c=g('obPkX');if(c)c.click();repush();return}if(g('ocrSrcMdl')){const c=g('ocrPickNo');if(c)c.click();repush();return}if(g('ocrBonMdl')){const c=g('obX');if(c)c.click();repush();return}const o=g('bnSm');if(o&&o.classList.contains('open')){o.classList.remove('open');repush();return}const m=g('bnMdl');if(m&&m.classList.contains('open'))closeBon('pop')});
  const restoreBon=()=>{try{if(sessionStorage.getItem('BON_WAS_OPEN')==='1'&&(!g('bnMdl')||!g('bnMdl').classList.contains('open')))openBon(true)}catch(e){}};setTimeout(restoreBon,120);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(restoreBon,150)});
 
  // Обновление цен в реальном времени при изменении тарифов из админки

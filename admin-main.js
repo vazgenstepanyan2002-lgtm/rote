@@ -700,6 +700,7 @@
   const n=window.EB_CATALOG&&typeof window.EB_CATALOG.getCustomTariffsCount==='function'?window.EB_CATALOG.getCustomTariffsCount():0;
   b.hidden=!n;b.textContent=n>99?'99+':String(n);
  }
+ let _nbLastTab=null,_nbFromTabPop=false,_nbTabSeq=0;
  function draw(){
   if(g('panel').hidden)return;
   Adm.updOcrTabBdg();
@@ -708,6 +709,17 @@
   const sub=isSubAdm();
   if(sub&&(S.TAB==='crews'||S.TAB==='sublog'))S.TAB='online';
   if(S.TAB!=='sublog')S.SUB_LOG_OPEN=false;
+  if(_nbLastTab===null){_nbLastTab=S.TAB}
+  else if(S.TAB!==_nbLastTab){
+   if(!_nbFromTabPop&&window.NavBack){
+    const prevTab=_nbLastTab;
+    window.NavBack.push('admTab:'+(++_nbTabSeq),()=>{
+     _nbFromTabPop=true;S.TAB=prevTab;
+     try{draw()}finally{_nbFromTabPop=false}
+    });
+   }
+   _nbLastTab=S.TAB;
+  }
   const tabsEl=document.querySelector('.tabs');
   if(tabsEl){
    tabsEl.classList.toggle('sub-tabs',sub);
@@ -1465,45 +1477,37 @@ function openSelectModal(){
 
 /* ADM-MODAL-BACK */
 ;(function(){
+  if (!window.NavBack || typeof MutationObserver === "undefined") return;
   const getOpenOvs = () => Array.from(document.querySelectorAll(".ov")).filter(el => !el.hidden && el.classList.contains("show"));
-  let depth = 0, fromPop = false, skipPop = 0, rafId = 0;
-  const sync = () => {
-    rafId = 0;
-    const cur = getOpenOvs().length;
-    if (cur > depth) {
-      for (let i = depth; i < cur; i++) {
-        try { history.pushState({ admOv: i + 1 }, "", location.href); } catch (e) {}
-      }
-    } else if (cur < depth && !fromPop) {
-      const diff = depth - cur;
-      for (let i = 0; i < diff; i++) {
-        try { if (history.state && history.state.admOv) { skipPop++; window._admSkipBack = true; history.back(); } } catch (e) {}
-      }
-    }
-    depth = cur;
-  };
-  const scheduleSync = () => { if (!rafId) rafId = requestAnimationFrame(sync); };
-  window.addEventListener("popstate", e => {
-    if (Date.now() < (window._tvSkipPopUntil || 0)) return;
-    if (skipPop > 0) { skipPop--; window._admSkipBack = true; if (e && typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation(); return; }
-    const tv = document.getElementById("tvMdl");
-    if (tv) {
-      window._admSkipBack = true;
-      window._tvSkipPopUntil = Date.now() + 150;
-      if (typeof tv._tvClose === "function") tv._tvClose("pop");
-      else tv.remove();
-      return;
-    }
-    const list = getOpenOvs();
-    if (!list.length) return;
-    window._admSkipBack = true;
-    fromPop = true;
-    const cOvEl = document.getElementById("cOv");
-    const top = (cOvEl && !cOvEl.hidden && cOvEl.classList.contains("show")) ? cOvEl : list[list.length - 1];
-    const btn = top.querySelector("#cNo, #admSumX, #achX, #admDmX, #dgClose, #pwNo, .sel-x, .ach-x");
+  const closeAdmOv = (top) => {
+    if (!top) return;
+    const btn = top.querySelector("#cNo, #admSumX, #achX, #admDmX, #dgClose, #pwNo, #admAiX, #ahClose, #permCnl, .perm-hd-x, .sel-x, .ach-x, [aria-label='Закрыть']");
     if (btn) btn.click();
     else top.click();
-    setTimeout(() => { fromPop = false; depth = getOpenOvs().length; }, 220);
-  }, true);
+  };
+  let ovSeq = 0, rafId = 0;
+  const tracked = new Map();
+  const sync = () => {
+    rafId = 0;
+    const openSet = new Set(getOpenOvs());
+    for (const [el, id] of Array.from(tracked.entries())) {
+      if (!openSet.has(el)) {
+        tracked.delete(el);
+        window.NavBack.remove(id);
+      }
+    }
+    for (const el of openSet) {
+      if (!tracked.has(el)) {
+        const id = el.dataset.nbOvId || ("admOv:" + (++ovSeq));
+        el.dataset.nbOvId = id;
+        tracked.set(el, id);
+        window.NavBack.push(id, () => closeAdmOv(el), {
+          isOpen: () => el.isConnected && !el.hidden && el.classList.contains("show")
+        });
+      }
+    }
+  };
+  const scheduleSync = () => { if (!rafId) rafId = requestAnimationFrame(sync); };
   new MutationObserver(scheduleSync).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
+  sync();
 })();

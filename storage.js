@@ -101,5 +101,142 @@
   };
 
   // Экспорт в глобальную область
-  window.StorageService = StorageService;
+  if (typeof window !== 'undefined') window.StorageService = StorageService;
+})();
+
+// Единый стек навигации по системной кнопке «Назад» (LIFO)
+(function(){
+  function createNavBack(win) {
+    let _stack = [];
+    let _seq = 0;
+    let _pushedCount = 0;
+    let _ignorePop = 0;
+    let _ignoreTimer = null;
+    let _inPop = false;
+    let _syncTimer = null;
+    let _guard = null;
+    let _emptyHandler = null;
+
+    const clearIgnoreTimer = () => {
+      if (_ignoreTimer) {
+        clearTimeout(_ignoreTimer);
+        _ignoreTimer = null;
+      }
+    };
+
+    const scheduleHistorySync = () => {
+      if (_syncTimer || _inPop) return;
+      _syncTimer = setTimeout(() => {
+        _syncTimer = null;
+        if (_inPop) return;
+        const diff = _pushedCount - _stack.length;
+        if (diff <= 0) return;
+        try {
+          if (win && win.history && win.history.state && win.history.state.navBack) {
+            _ignorePop += 1;
+            _pushedCount = Math.max(0, _pushedCount - diff);
+            clearIgnoreTimer();
+            _ignoreTimer = setTimeout(() => {
+              _ignoreTimer = null;
+              _ignorePop = 0;
+            }, 450);
+            if (typeof win.history.go === 'function') win.history.go(-diff);
+            else if (typeof win.history.back === 'function') win.history.back();
+          }
+        } catch (e) {}
+      }, 0);
+    };
+
+    const push = (id, onPop, opts) => {
+      if (!id) return;
+      const isOpen = (opts && typeof opts.isOpen === 'function') ? opts.isOpen : null;
+      const idx = _stack.findIndex(x => x.id === id);
+      if (idx >= 0) {
+        const item = _stack.splice(idx, 1)[0];
+        item.onPop = onPop;
+        item.isOpen = isOpen;
+        _stack.push(item);
+        return;
+      }
+      _stack.push({ id, onPop, isOpen });
+      try {
+        if (win && win.history && typeof win.history.pushState === 'function') {
+          const href = (win.location && win.location.href) ? win.location.href : '';
+          win.history.pushState({ navBack: ++_seq, id }, '', href);
+          _pushedCount++;
+        }
+      } catch (e) {}
+    };
+
+    const remove = (id) => {
+      const idx = _stack.findIndex(x => x.id === id);
+      if (idx < 0) return false;
+      _stack.splice(idx, 1);
+      if (!_inPop) scheduleHistorySync();
+      return true;
+    };
+
+    const onPopState = (e) => {
+      if (_ignorePop > 0) {
+        _ignorePop--;
+        if (_ignorePop === 0) clearIgnoreTimer();
+        if (e && typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
+      if (_guard && _guard(e) === true) {
+        if (e && typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
+      while (_stack.length > 0) {
+        const peek = _stack[_stack.length - 1];
+        if (typeof peek.isOpen === 'function' && !peek.isOpen()) {
+          _stack.pop();
+          continue;
+        }
+        break;
+      }
+      if (_stack.length > 0) {
+        _pushedCount = Math.max(0, _pushedCount - 1);
+        const top = _stack.pop();
+        _inPop = true;
+        try {
+          if (typeof top.onPop === 'function') top.onPop(e);
+        } finally {
+          _inPop = false;
+        }
+        if (_pushedCount > _stack.length) scheduleHistorySync();
+        if (e && typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        return;
+      }
+      if (typeof _emptyHandler === 'function') _emptyHandler(e);
+    };
+
+    if (win && typeof win.addEventListener === 'function') {
+      win.addEventListener('popstate', onPopState, true);
+    }
+
+    return {
+      push,
+      remove,
+      setGuard(fn) { _guard = typeof fn === 'function' ? fn : null; },
+      setEmptyHandler(fn) { _emptyHandler = typeof fn === 'function' ? fn : null; },
+      has(id) { return _stack.some(x => x.id === id); },
+      size() { return _stack.length; },
+      clear() {
+        _stack = [];
+        _pushedCount = 0;
+        _ignorePop = 0;
+        clearIgnoreTimer();
+        if (_syncTimer) { clearTimeout(_syncTimer); _syncTimer = null; }
+      },
+      _create: createNavBack
+    };
+  }
+
+  if (typeof window !== 'undefined') {
+    window.NavBack = createNavBack(window);
+  }
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { createNavBack };
+  }
 })();

@@ -1071,12 +1071,23 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
       } catch(e){}
     };
     if (!ls("USER_NAME")) lockBack();
-    window.addEventListener("popstate", () => {
-      if (!ls("USER_NAME")){
-        ensureModal();
-        try { history.pushState({ authLock: 1 }, "", location.href); } catch(e){}
-      }
-    });
+    if (window.NavBack) {
+      window.NavBack.setGuard(() => {
+        if (!ls("USER_NAME")) {
+          ensureModal();
+          try { history.pushState({ authLock: 1 }, "", location.href); } catch(e){}
+          return true;
+        }
+        return false;
+      });
+    } else {
+      window.addEventListener("popstate", () => {
+        if (!ls("USER_NAME")){
+          ensureModal();
+          try { history.pushState({ authLock: 1 }, "", location.href); } catch(e){}
+        }
+      });
+    }
     window.addEventListener("pageshow", () => { if (!ls("USER_NAME")) lockBack(); });
     const startBinds = () => {
       if (ls("USER_NAME") && (!ls("ADM_UID") || window._fbSessionMissing) && !window._sessReauthShown && !g("authMdl")) {

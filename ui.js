@@ -630,3 +630,83 @@ document.addEventListener('click',e=>{
   }
   initBgSwitcher();
 })();
+
+// Единый трекер всех модальных окон основного приложения для кнопки «Назад»
+(function(){
+  if (!window.NavBack || typeof MutationObserver === 'undefined') return;
+  const g = id => document.getElementById(id);
+  const PERSISTENT_IDS = ['ptMdl', 'ptAddMdl', 'histMdl', 'mapM', 'bnMdl', 'bnSm', 'chatMdl', 'dmMdl', 'lgM', 'cm'];
+  const DYNAMIC_IDS = ['kzMdl', 'noCrewMdl', 'mPick', 'bnDocsMdl', 'prevMonthMdl', 'ocrBonMdl', 'ocrSrcMdl', 'ocrCatMdl', 'ocrLiveCam', 'setMdl', 'profMdl', 'verChMdl', 'permDenyMdl'];
+  const ALL_IDS = PERSISTENT_IDS.concat(DYNAMIC_IDS);
+  const PERSISTENT_SET = new Set(PERSISTENT_IDS);
+
+  const isOpen = id => {
+    const el = g(id);
+    if (!el || el.hidden) return false;
+    if (PERSISTENT_SET.has(id)) return el.classList.contains('open');
+    if (id === 'ocrLiveCam' || id === 'setMdl' || id === 'permDenyMdl') return true;
+    return el.classList.contains('open') || !el.classList.contains('mdl');
+  };
+
+  const clickOr = (btnId, fallback) => {
+    const b = g(btnId);
+    if (b) b.click();
+    else if (fallback) fallback();
+  };
+
+  const closeById = id => {
+    const el = g(id);
+    if (!el) return;
+    if (id === 'mapM') { if (window.closeMap) window.closeMap('pop'); else el.classList.remove('open'); return; }
+    if (id === 'bnMdl') { if (window.closeBon) window.closeBon('pop'); else el.classList.remove('open'); return; }
+    if (id === 'bnSm') { clickOr('bnSmX', () => el.classList.remove('open')); return; }
+    if (id === 'ptAddMdl') { if (window.closeAddSpec) window.closeAddSpec(); else el.classList.remove('open'); return; }
+    if (id === 'cm') { clickOr('cmNo'); return; }
+    if (id === 'kzMdl') { clickOr('kzX', () => el.remove()); return; }
+    if (id === 'bnDocsMdl') { clickOr('bdX', () => el.remove()); return; }
+    if (id === 'mPick') { clickOr('pkNo', () => el.remove()); return; }
+    if (id === 'ocrLiveCam') { clickOr('olcClose', () => el.remove()); return; }
+    if (id === 'ocrCatMdl') { clickOr('obPkX', () => el.remove()); return; }
+    if (id === 'ocrSrcMdl') { clickOr('ocrPickNo', () => el.remove()); return; }
+    if (id === 'ocrBonMdl') { clickOr('obX', () => el.remove()); return; }
+    if (id === 'chatMdl') { clickOr('chClose', () => el.classList.remove('open')); return; }
+    if (id === 'dmMdl') { clickOr('dmClose', () => el.classList.remove('open')); return; }
+    if (id === 'setMdl') { clickOr('stX', () => el.remove()); return; }
+    if (id === 'profMdl') { clickOr('pmX', () => el.remove()); return; }
+    if (id === 'ptMdl' || id === 'histMdl' || id === 'lgM') { el.classList.remove('open'); return; }
+    const btn = el.querySelector('.sheet-x, .pm-x, .pt-x, [aria-label="Закрыть"]');
+    if (btn) btn.click();
+    else el.remove();
+  };
+
+  const tracked = new Set();
+  let rafId = 0;
+  const sync = () => {
+    rafId = 0;
+    for (const id of Array.from(tracked)) {
+      if (!isOpen(id)) {
+        tracked.delete(id);
+        window.NavBack.remove('mdl:' + id);
+      }
+    }
+    for (const id of ALL_IDS) {
+      if (!tracked.has(id) && isOpen(id)) {
+        tracked.add(id);
+        window.NavBack.push('mdl:' + id, () => closeById(id), { isOpen: () => isOpen(id) });
+      }
+    }
+  };
+  const scheduleSync = () => { if (!rafId) rafId = requestAnimationFrame(sync); };
+  const start = () => {
+    if (!document.body) return;
+    new MutationObserver(scheduleSync).observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'hidden']
+    });
+    sync();
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
+})();

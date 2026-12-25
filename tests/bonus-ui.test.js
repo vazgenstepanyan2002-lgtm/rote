@@ -301,17 +301,14 @@ test('bonus.js (B-22): saveMonth и resetQty в офлайне или при о�
   assert.equal(okEnv.ui.getB()[0].subs[0].qty, 0, 'После успешного await update() локальный B обнулён');
 });
 
-test('bonus.js (B-24): openBon с Event или кликом по FAB пушит {bn:1} в history, openBon(true) — нет', () => {
+test('bonus.js (B-24): openBon открывает bnMdl, а вложенная навигация деталей месяца использует NavBack', () => {
   const env = createRichBonusEnv({ ls: { USER_CAR: 'BB' }, fbAuthDone: true });
   env.getFab().onclick({ type: 'click' });
-  assert.equal(env.pushStates.length, 1);
-  assert.deepEqual({ ...env.pushStates[0] }, { bn: 1 });
+  assert.equal(env.els.get('bnMdl').classList.contains('open'), true);
 
-  env.ui.openBon({ type: 'click' });
-  assert.equal(env.pushStates.length, 2, 'Передача Event не должна трактоваться как noPush=true');
-
-  env.ui.openBon(true);
-  assert.equal(env.pushStates.length, 2, 'Явное openBon(true) не должно пушить в history');
+  const src = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.ok(src.includes("window.NavBack.push('bon:detail'"), 'detailView должен регистрировать bon:detail в NavBack');
+  assert.ok(src.includes("window.NavBack.remove('bon:detail')"), 'histView/closeSum/closeBon должны снимать bon:detail из NavBack');
 });
 
 test('bonus.js (B-25): смена экипажа изолирует буферы _qtyBuf и _manBuf от нового экипажа', async () => {
@@ -360,10 +357,12 @@ test('bonus.js (B-30): XSS-экранирование, защита без items
   // Не падает при null/undefined
   assert.ok(env.ui.buildModernDetail(null, 'Пусто', '', false).includes('Ничего не выбрано'));
 
-  // popstate при открытом mPick резолвит pickMonth в null
+  // Закрытие mPick через кнопку отмены #pkNo (её кликает ui.js при popstate через NavBack) резолвит pickMonth в null
   const pPick = env.ui.pickMonth('2026-12');
   assert.ok(env.els.get('mPick'));
-  env.listeners.popstate.forEach(fn => fn());
+  const pkNo = env.els.get('pkNo');
+  assert.ok(pkNo && typeof pkNo.onclick === 'function', 'У mPick должна быть кнопка отмены #pkNo');
+  pkNo.onclick();
   const picked = await pPick;
-  assert.equal(picked, null, 'popstate должен резолвить pickMonth(null) через кнопку отмены');
+  assert.equal(picked, null, 'Отмена mPick должна резолвить pickMonth(null)');
 });

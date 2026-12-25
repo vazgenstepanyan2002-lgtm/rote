@@ -417,15 +417,13 @@
    else _map.easeTo({pitch:0,bearing:0,padding:{top:0,bottom:0,left:0,right:0},duration:350});
   }
  }
- let _resetView=null,_mapRO=null,_mapBackTm=null;
- function closeMap(src){
+ let _resetView=null,_mapRO=null;
+ function closeMap(){
   stopNav(true);
   clearCamMarkers();
   _tok++;_fit=null;_resetView=null;_startNavFn=null;
-  if(_mapBackTm){clearTimeout(_mapBackTm);_mapBackTm=null}
   if(_mapRO){try{_mapRO.disconnect()}catch(e){}_mapRO=null}
   if(_routeCtrl){try{_routeCtrl.abort()}catch(e){}_routeCtrl=null}
-  if(src!=='pop'){try{if(history.state&&history.state.map){const t=_tok;_mapBackTm=setTimeout(()=>{_mapBackTm=null;if(_tok===t&&history.state&&history.state.map)history.back()},0)}}catch(e){}}
   if(_map){try{_map.remove()}catch(e){}_map=null}
   const m=g('mapM');if(m)m.classList.remove('open');
   lock(false);
@@ -443,8 +441,7 @@
   let sv={};try{sv=JSON.parse(localStorage.getItem('R_SAVE')||'{}')||{}}catch(e){}
   const start=sv.startPt&&typeof sv.startPt.lat==='number'&&Number.isFinite(sv.startPt.lat)&&typeof sv.startPt.lon==='number'&&Number.isFinite(sv.startPt.lon)?sv.startPt:null;
   const m=ensureModal(),tok=++_tok;
-  if(_mapBackTm){clearTimeout(_mapBackTm);_mapBackTm=null}
-  m.classList.add('open');lock(true);try{if(!(history.state&&history.state.map))history.pushState({map:1},'')}catch(e){}
+  m.classList.add('open');lock(true);
   g('mapInfo').textContent='Загружаю карту...';
   try{await loadMapLibre()}catch(e){
    if(tok!==_tok)return;
@@ -1281,7 +1278,6 @@
   });
  }
  window.openMap=openMap;window.closeMap=closeMap;
- window.addEventListener('popstate',()=>{const x=g('mapM');if(x&&x.classList.contains('open'))closeMap('pop')});
 
  function inject(){
   const o=g('o');if(!o)return;
