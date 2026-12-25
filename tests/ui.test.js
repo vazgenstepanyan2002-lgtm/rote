@@ -516,9 +516,12 @@ test('Telegram / iOS Dark стиль карты, #cm, #lgM, #tvMdl и диало
   assert.ok(!appSrc.includes('🗑️ Удалить'), 'в #kzMdl не должно быть эмодзи корзины');
 });
 
-test('Плавное закрытие шторок (Бонусы, Чат, Точки): shDown, openSheet и closeSheet', () => {
+test('Плавное закрытие шторок (Бонусы, Чат, Точки): shDown, openSheet, closeSheet и bindSheetDrag', () => {
   const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(st.includes('@keyframes shBgIn'), 'в style.css должна быть анимация shBgIn');
   assert.ok(st.includes('@keyframes shDown'), 'в style.css должна быть анимация shDown');
+  assert.ok(st.includes('.34s cubic-bezier(.22,1,.36,1)'), 'открытие должно быть плавным (340мс ease-out)');
+  assert.ok(st.includes('drag-closing'), 'должен поддерживаться класс drag-closing');
   ['#bnMdl.closing', '#chatMdl.closing', '#ptMdl.closing'].forEach(sel => {
     assert.ok(st.includes(sel), 'в style.css должно быть правило ' + sel);
   });
@@ -526,5 +529,6 @@ test('Плавное закрытие шторок (Бонусы, Чат, Точ
   const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
   assert.ok(uiSrc.includes('window.openSheet = function'), 'ui.js должен экспортировать window.openSheet');
   assert.ok(uiSrc.includes('window.closeSheet = function'), 'ui.js должен экспортировать window.closeSheet');
+  assert.ok(uiSrc.includes('window.bindSheetDrag = function'), 'ui.js должен экспортировать window.bindSheetDrag');
   assert.ok(uiSrc.includes("!el.classList.contains('closing')"), 'isOpen должен учитывать класс closing');
 });

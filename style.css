@@ -3263,16 +3263,33 @@ html.eb-liquid-svg .fab{
 }
 
 /* ===== ПЛАВНОЕ ЗАКРЫТИЕ ШТОРОК (Бонусы, Чат, Точки) ===== */
+@keyframes shBgIn{from{opacity:0}to{opacity:1}}
 @keyframes shDown{from{transform:translateY(0)}to{transform:translateY(100%)}}
+#bnMdl.open:not(.closing),
+#chatMdl.open:not(.closing),
+#ptMdl.open:not(.closing){
+  animation:shBgIn .28s ease-out!important;
+}
+#bnMdl.open:not(.closing) .bn-b,
+#chatMdl.open:not(.closing) .ch-box,
+#ptMdl.open:not(.closing) .pt-box{
+  animation:shUp .34s cubic-bezier(.22,1,.36,1)!important;
+  will-change:transform;
+}
 #bnMdl.closing,
 #chatMdl.closing,
 #ptMdl.closing{
   pointer-events:none!important;
   opacity:0!important;
-  transition:opacity .2s ease!important;
+  transition:opacity .28s ease!important;
 }
-#bnMdl.closing .bn-b,
-#chatMdl.closing .ch-box,
-#ptMdl.closing .pt-box{
-  animation:shDown .2s cubic-bezier(.32,0,.67,0) forwards!important;
+#bnMdl.closing:not(.drag-closing) .bn-b,
+#chatMdl.closing:not(.drag-closing) .ch-box,
+#ptMdl.closing:not(.drag-closing) .pt-box{
+  animation:shDown .28s cubic-bezier(.32,0,.2,1) forwards!important;
+}
+#bnMdl .bn-hd,
+#chatMdl .ch-hd,
+#ptMdl .pt-hd{
+  touch-action:none!important;
 }

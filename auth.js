@@ -389,6 +389,7 @@
       const close = () => { _chatOpen = false; if (window.closeSheet) window.closeSheet(m); else m.classList.remove("open"); };
       g("chClose").onclick = close;
       m.onclick = e => { if (e.target === m) close(); };
+      if (window.bindSheetDrag) window.bindSheetDrag(m, m.querySelector('.ch-box'), m.querySelector('.ch-hd'), () => { _chatOpen = false; });
       const inp = g("chInp"), snd = g("chSend");
       try { const saved = sessionStorage.getItem("DRAFT_CHAT"); if (saved) inp.value = saved; } catch(e){}
       inp.oninput = () => { try { sessionStorage.setItem("DRAFT_CHAT", inp.value); } catch(e){} };

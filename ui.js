@@ -585,7 +585,12 @@ document.addEventListener('click',e=>{
   window.openSheet = function(el) {
     if (!el) return;
     if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
-    el.classList.remove('closing');
+    el.classList.remove('closing', 'drag-closing');
+    el.style.opacity = '';
+    el.style.transition = '';
+    el.style.pointerEvents = '';
+    const b = el.querySelector('.bn-b, .ch-box, .pt-box');
+    if (b) { b.style.transform = ''; b.style.transition = ''; b.style.animation = ''; }
     el.classList.add('open');
   };
   window.closeSheet = function(el, onDone) {
@@ -594,16 +599,90 @@ document.addEventListener('click',e=>{
     const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || !el.classList.contains('open')) {
       if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
-      el.classList.remove('open', 'closing');
+      el.classList.remove('open', 'closing', 'drag-closing');
       if (typeof onDone === 'function') onDone();
       return;
     }
     el.classList.add('closing');
     el._closeTimer = setTimeout(() => {
       el._closeTimer = null;
-      el.classList.remove('open', 'closing');
+      el.classList.remove('open', 'closing', 'drag-closing');
       if (typeof onDone === 'function') onDone();
-    }, 210);
+    }, 290);
+  };
+  window.bindSheetDrag = function(overlay, box, handle, onClose) {
+    if (!overlay || !box || !handle || handle._sheetDragBound) return;
+    handle._sheetDragBound = true;
+    let startY = 0, startX = 0, startT = 0, dy = 0, dragging = false, snapTimer = null;
+    const resetStyles = () => {
+      box.style.transform = '';
+      box.style.transition = '';
+      box.style.animation = '';
+      overlay.style.opacity = '';
+      overlay.style.transition = '';
+      overlay.style.pointerEvents = '';
+    };
+    handle.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1 || overlay.classList.contains('closing')) return;
+      if (e.target && e.target.closest && e.target.closest('button, a, input, select')) return;
+      if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      startT = Date.now();
+      dy = 0;
+      dragging = false;
+    }, { passive: true });
+    handle.addEventListener('touchmove', e => {
+      if (e.touches.length !== 1 || !startT) return;
+      const curY = e.touches[0].clientY - startY;
+      const curX = e.touches[0].clientX - startX;
+      if (!dragging) {
+        if (curY > 8 && Math.abs(curY) > Math.abs(curX)) dragging = true;
+        else if (Math.abs(curX) > 12 || curY < -8) { startT = 0; return; }
+        else return;
+      }
+      if (e.cancelable) e.preventDefault();
+      dy = Math.max(0, curY);
+      box.style.animation = 'none';
+      box.style.transition = 'none';
+      box.style.transform = 'translateY(' + dy + 'px)';
+      const h = box.offsetHeight || 400;
+      const ratio = Math.min(1, dy / h);
+      overlay.style.transition = 'none';
+      overlay.style.opacity = String(Math.max(0.15, 1 - ratio * 0.85));
+    }, { passive: false });
+    const finish = e => {
+      if (!dragging) { startT = 0; return; }
+      const dt = Math.max(1, Date.now() - startT);
+      const vel = dy / dt;
+      const h = box.offsetHeight || 400;
+      dragging = false;
+      startT = 0;
+      const shouldClose = e.type !== 'touchcancel' && (dy > Math.min(120, h * 0.25) || (dy > 35 && vel > 0.45));
+      if (shouldClose) {
+        if (overlay._closeTimer) { clearTimeout(overlay._closeTimer); overlay._closeTimer = null; }
+        overlay.classList.add('closing', 'drag-closing');
+        overlay.style.pointerEvents = 'none';
+        box.style.transition = 'transform .28s cubic-bezier(.32,0,.2,1)';
+        box.style.transform = 'translateY(100%)';
+        overlay.style.transition = 'opacity .28s ease';
+        overlay.style.opacity = '0';
+        overlay._closeTimer = setTimeout(() => {
+          overlay._closeTimer = null;
+          overlay.classList.remove('open', 'closing', 'drag-closing');
+          resetStyles();
+          if (typeof onClose === 'function') onClose(true);
+        }, 290);
+      } else {
+        box.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1)';
+        box.style.transform = 'translateY(0)';
+        overlay.style.transition = 'opacity .28s ease';
+        overlay.style.opacity = '';
+        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 330);
+      }
+    };
+    handle.addEventListener('touchend', finish, { passive: true });
+    handle.addEventListener('touchcancel', finish, { passive: true });
   };
   const PERSISTENT_IDS = ['ptMdl', 'ptAddMdl', 'histMdl', 'mapM', 'bnMdl', 'bnSm', 'chatMdl', 'dmMdl', 'lgM', 'cm'];
   const DYNAMIC_IDS = ['kzMdl', 'noCrewMdl', 'mPick', 'bnDocsMdl', 'prevMonthMdl', 'ocrBonMdl', 'ocrSrcMdl', 'ocrCatMdl', 'ocrLiveCam', 'setMdl', 'profMdl', 'verChMdl', 'permDenyMdl'];

@@ -936,7 +936,7 @@
    +'<div class="bn-btns"><button id="bnSave">💾 Сохранить</button><button id="bnSmCsv" style="background:linear-gradient(135deg,rgba(56,189,248,.24),rgba(14,165,233,.16))!important;color:#7dd3fc!important;border:1px solid rgba(56,189,248,.42)!important">📥 Excel</button></div></div></div></div>';
   document.body.appendChild(m);
   m.onclick=e=>{if(e.target===m)closeBon()};
-  g('bnX').onclick=()=>closeBon();if(g('bnDocsBtn'))g('bnDocsBtn').onclick=openDocsLog;if(g('bnCamBtn'))g('bnCamBtn').onclick=()=>{if(window.checkUserPerm&&!checkUserPerm('ocr_cam'))return;if(!CAR_CODE){showNoCrewAlert();return}loadOcr().then(()=>{if(window.openBonusScanner)window.openBonusScanner()}).catch(()=>{})};
+  g('bnX').onclick=()=>closeBon();if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.bn-b'),m.querySelector('.bn-hd'),()=>closeBon(true));if(g('bnDocsBtn'))g('bnDocsBtn').onclick=openDocsLog;if(g('bnCamBtn'))g('bnCamBtn').onclick=()=>{if(window.checkUserPerm&&!checkUserPerm('ocr_cam'))return;if(!CAR_CODE){showNoCrewAlert();return}loadOcr().then(()=>{if(window.openBonusScanner)window.openBonusScanner()}).catch(()=>{})};
   g('bnRst').onclick=resetQty;
   g('bnSumB').onclick=openSum;g('bnSmList').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(r)showMonth(r.dataset.m)});g('bnSmX').onclick=()=>closeSum();if(g('bnSmCsv'))g('bnSmCsv').onclick=exportBonusMonthCsv;g('bnSave').onclick=saveMonth;g('bnSm').onclick=e=>{if(e.target===g('bnSm'))closeSum()};
   const l=g('bnList');
@@ -1054,13 +1054,13 @@
   loadOcr().catch(()=>{});
   checkPrevMonthWarning();
  }
- function closeBon(){
+ function closeBon(instant){
   flushQty();
   flushManualLog();
-  const m=g('bnMdl');if(!m||!m.classList.contains('open')||m.classList.contains('closing'))return;
+  const m=g('bnMdl');if(!m||(!instant&&(!m.classList.contains('open')||m.classList.contains('closing'))))return;
   if(window.NavBack)window.NavBack.remove('bon:detail');
   const ov=g('bnSm');if(ov)ov.classList.remove('open');
-  if(window.closeSheet)window.closeSheet(m,()=>lock(false));else{m.classList.remove('open');lock(false);}
+  if(!instant&&window.closeSheet)window.closeSheet(m,()=>lock(false));else{m.classList.remove('open','closing','drag-closing');lock(false);}
   try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
  }
  const restoreBon=()=>{try{if(sessionStorage.getItem('BON_WAS_OPEN')==='1'&&(!g('bnMdl')||!g('bnMdl').classList.contains('open')))openBon(true)}catch(e){}};setTimeout(restoreBon,120);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(restoreBon,150)});

@@ -1,7 +1,12 @@
 [
   {
-    "v": "20261225221033",
+    "v": "20261225221524",
     "items": [
+      {
+        "ru": "Плавное закрытие шторок Бонусов, Чата и Точек (v20261225221033)",
+        "hy": "Բոնուսների, զրույցի և միավորների համար վարագույրների սահուն փակում (v20261225221033)",
+        "en": "Smooth closing of curtains for Bonuses, Chat and Points (v20261225221033)"
+      },
       {
         "ru": "Шторка выбора месяца #mPick в стиле Telegram / iOS Dark (v20261225220522)",
         "hy": "Ամսվա ընտրության վարագույր #mPick in Telegram / iOS Dark ոճով (v20261225220522)",
@@ -21,11 +26,6 @@
         "ru": "Полировка калькулятора бонусов в стиле Telegram / iOS Dark (v20261225211303)",
         "hy": "Փայլեցնող բոնուսային հաշվիչ Telegram / iOS մուգ ոճով (v20261225211303)",
         "en": "Polishing bonus calculator in Telegram / iOS Dark style (v20261225211303)"
-      },
-      {
-        "ru": "Шторки Точек (#ptMdl и #ptAddMdl) в стиле Telegram / iOS Dark (v20261225210550)",
-        "hy": "Կետային վարագույրներ (#ptMdl և #ptAddMdl) Telegram / iOS մուգ ոճով (v20261225210550)",
-        "en": "Dot Curtains (#ptMdl and #ptAddMdl) in Telegram / iOS Dark style (v20261225210550)"
       }
     ]
   },

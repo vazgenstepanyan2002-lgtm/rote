@@ -189,7 +189,9 @@ window.closePts=closePts;
 async function openPts(){
  if(window.checkUserPerm&&!checkUserPerm('route_pts'))return;
  const tok=++_spTok;
- if(window.openSheet)window.openSheet($('ptMdl'));else $('ptMdl').classList.add('open');
+ const pm=$('ptMdl');
+ if(window.bindSheetDrag)window.bindSheetDrag(pm,pm.querySelector('.pt-box'),pm.querySelector('.pt-hd'),()=>closePts(true));
+ if(window.openSheet)window.openSheet(pm);else pm.classList.add('open');
  drawSpec(null,null,null);
  if(!SPEC_PTS.length)return;
  let me;
