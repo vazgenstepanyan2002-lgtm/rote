@@ -703,7 +703,7 @@ function askKentron(list){
       +'<div class="kz-s">В дневную смену в Малом центре работают камеры фиксации для грузового транспорта.</div>'
       +'<div class="kz-list">'+items+'</div>'
       +'<div class="kz-acts">'
-      +'<button type="button" class="kz-del" id="kzDel">🗑️ Удалить</button>'
+      +'<button type="button" class="kz-del" id="kzDel"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg><span>Удалить</span></button>'
       +'<button type="button" class="kz-go" id="kzGo">Продолжить</button>'
       +'</div></div>';
     document.body.appendChild(m);

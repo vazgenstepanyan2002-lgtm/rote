@@ -491,3 +491,24 @@ test('Telegram / iOS Dark стиль Истории накладных и OCR/К
   assert.ok(!ocrSrc.includes('<span class="pm-ic">📸</span>'), 'в #ocrPickCam не должно быть эмодзи камеры');
   assert.ok(!ocrSrc.includes('<span class="pm-ic">🖼️</span>'), 'в #ocrPickGal не должно быть эмодзи галереи');
 });
+
+test('Telegram / iOS Dark стиль карты, #cm, #lgM, #tvMdl и диалогов (без #authMdl)', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const marker = 'TELEGRAM / iOS DARK — КАРТА, МОДАЛКИ, ТАБЛИЦЫ И ДИАЛОГИ';
+  assert.ok(st.includes(marker), 'должна быть секция темы для оставшихся окон');
+  const sec = st.slice(st.indexOf(marker));
+  ['#mapM', '#cm', '#lgM', '#kzMdl', '#noCrewMdl', '#prevMonthMdl', '#tvMdl'].forEach(sel => {
+    assert.ok(sec.includes(sel), 'должен быть стиль для ' + sel);
+  });
+  assert.ok(!sec.includes('#authMdl'), 'секция не должна затрагивать экран входа #authMdl');
+
+  const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
+  assert.ok(!authSrc.includes('<span class="sh-cam">📷</span>'), 'в Профиле не должно быть эмодзи камеры');
+  assert.ok(!authSrc.includes('>🚪</span>'), 'в Профиле не должно быть эмодзи двери');
+
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  assert.ok(!html.includes('🗑️ Очистить историю'), 'в #histMdl не должно быть эмодзи корзины');
+
+  const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
+  assert.ok(!appSrc.includes('🗑️ Удалить'), 'в #kzMdl не должно быть эмодзи корзины');
+});

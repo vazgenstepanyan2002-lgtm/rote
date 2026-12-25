@@ -1,7 +1,12 @@
 [
   {
-    "v": "20261225212500",
+    "v": "20261225214009",
     "items": [
+      {
+        "ru": "Шторки Истории накладных и OCR/Камеры в стиле Telegram / iOS Dark (v20261225212500)",
+        "hy": "Վարագույրներ Հաշիվների և OCR/տեսախցիկի պատմություն Telegram / iOS Dark ոճով (v20261225212500)",
+        "en": "Curtains History of invoices and OCR/Camera in the style of Telegram / iOS Dark (v20261225212500)"
+      },
       {
         "ru": "Полировка калькулятора бонусов в стиле Telegram / iOS Dark (v20261225211303)",
         "hy": "Փայլեցնող բոնուսային հաշվիչ Telegram / iOS մուգ ոճով (v20261225211303)",
@@ -21,11 +26,6 @@
         "ru": "Дизайн главного экрана в стиле Telegram / iOS Dark с фоном bg.webp (v20261225205352)",
         "hy": "Հիմնական էկրանի ձևավորում Telegram / iOS մուգ ոճով bg.webp ֆոնով (v20261225205352)",
         "en": "Home screen design in Telegram / iOS Dark style with bg.webp background (v20261225205352)"
-      },
-      {
-        "ru": "Не закрывать окно выбора языка #lgM при переключении (v20261225204315)",
-        "hy": "Մի փակեք #lgM լեզվի ընտրության պատուհանը միացնելիս (v20261225204315)",
-        "en": "Do not close the #lgM language selection window when switching (v20261225204315)"
       }
     ]
   },
