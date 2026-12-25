@@ -436,3 +436,14 @@ test('Telegram / iOS Dark стиль главного экрана: сохран
   assert.ok(sec.includes('html.eb-liquid-svg .fab'), 'должен переопределяться стиль .fab при включённой SVG-линзе');
   assert.ok(sec.includes('backdrop-filter:none!important'), 'на .fab и карточках должен отключаться тяжёлый backdrop-filter');
 });
+
+test('Telegram / iOS Dark стиль шторок Бонусов и Истории адресов', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const marker = 'TELEGRAM / iOS DARK — БОНУСЫ И ИСТОРИЯ АДРЕСОВ';
+  assert.ok(st.includes(marker), 'должна быть секция темы для Бонусов и Истории адресов');
+  const sec = st.slice(st.indexOf(marker));
+  assert.ok(sec.includes('#bnMdl') && sec.includes('#histMdl'), 'должны быть стили для #bnMdl и #histMdl');
+  assert.ok(sec.includes('align-items:flex-end'), 'окна должны открываться как нижняя шторка');
+  assert.ok(sec.includes('26px 26px 0 0'), 'должно быть верхнее скругление шторки 26px');
+  assert.ok(sec.includes('#111827') && sec.includes('#182234'), 'должна использоваться палитра Telegram/iOS Dark');
+});
