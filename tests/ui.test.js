@@ -563,4 +563,5 @@ test('Окно Профиль не закрывается при открыти�
   assert.ok(authSrc.includes('g("pmSet").onclick=()=>{openUserSettings()};'), '#pmSet не должен закрывать Профиль');
   const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.ok(/#dmMdl\{[^}]*z-index:270!important[^}]*pointer-events:auto!important/.test(st), '#dmMdl должен открываться поверх #profMdl и быть кликабельным');
+  assert.ok(st.includes(':not(#tvMdl):not(#dmMdl)'), '#dmMdl должен быть исключён из body:has(.cm.open)>*:not(...)');
 });

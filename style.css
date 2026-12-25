@@ -951,7 +951,7 @@ body{min-height:100svh;padding:calc(clamp(10px, 3vw, 16px) + env(safe-area-inset
 
 /* LOCK-CM-SCROLL */
 html:has(.cm.open),body:has(.cm.open){overflow:hidden!important;overscroll-behavior:none!important;touch-action:none!important}
-body:has(.cm.open)>*:not(.cm):not(#toast):not(#busy):not(#tvMdl){pointer-events:none!important;user-select:none!important}
+body:has(.cm.open)>*:not(.cm):not(#toast):not(#busy):not(#tvMdl):not(#dmMdl){pointer-events:none!important;user-select:none!important}
 #setMdl{touch-action:none!important;overscroll-behavior:contain!important}
 #setMdl .st-list{touch-action:pan-y!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch}
 
