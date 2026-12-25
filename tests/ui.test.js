@@ -556,3 +556,11 @@ test('Единые плавные шторки для всех остальны�
     assert.ok(st.includes(sel + '.closing'), 'должна быть плавная анимация закрытия для ' + sel);
   });
 });
+
+test('Окно Профиль не закрывается при открытии ЛС, Настроек или отмене выхода', () => {
+  const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
+  assert.ok(authSrc.includes('g("pmDm").onclick=()=>{openDmChat()};'), '#pmDm не должен закрывать Профиль');
+  assert.ok(authSrc.includes('g("pmSet").onclick=()=>{openUserSettings()};'), '#pmSet не должен закрывать Профиль');
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(/#dmMdl\{[^}]*z-index:270!important[^}]*pointer-events:auto!important/.test(st), '#dmMdl должен открываться поверх #profMdl и быть кликабельным');
+});

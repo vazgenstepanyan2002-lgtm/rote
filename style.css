@@ -3445,3 +3445,12 @@ html.eb-liquid-svg body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonM
 body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open)::after{
   opacity:1!important;
 }
+#dmMdl{
+  z-index:270!important;
+  pointer-events:auto!important;
+  user-select:auto!important;
+}
+#setMdl,
+#verChMdl{
+  z-index:270!important;
+}
