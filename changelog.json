@@ -1,7 +1,12 @@
 [
   {
-    "v": "20261225214009",
+    "v": "20261225220522",
     "items": [
+      {
+        "ru": "Telegram / iOS Dark для карты, #cm, #lgM, #tvMdl и диалогов (v20261225214009)",
+        "hy": "Telegram / iOS Dark քարտեզի, #cm, #lgM, #tvMdl և երկխոսությունների համար (v20261225214009)",
+        "en": "Telegram / iOS Dark for map, #cm, #lgM, #tvMdl and dialogues (v20261225214009)"
+      },
       {
         "ru": "Шторки Истории накладных и OCR/Камеры в стиле Telegram / iOS Dark (v20261225212500)",
         "hy": "Վարագույրներ Հաշիվների և OCR/տեսախցիկի պատմություն Telegram / iOS Dark ոճով (v20261225212500)",
@@ -21,11 +26,6 @@
         "ru": "Шторки Бонусов и Истории адресов в стиле Telegram / iOS Dark (v20261225210122)",
         "hy": "Շերտավարագույրներ բոնուսների և հասցեների պատմության համար Telegram / iOS մուգ ոճով (v20261225210122)",
         "en": "Blinds for Bonuses and Address History in Telegram / iOS Dark style (v20261225210122)"
-      },
-      {
-        "ru": "Дизайн главного экрана в стиле Telegram / iOS Dark с фоном bg.webp (v20261225205352)",
-        "hy": "Հիմնական էկրանի ձևավորում Telegram / iOS մուգ ոճով bg.webp ֆոնով (v20261225205352)",
-        "en": "Home screen design in Telegram / iOS Dark style with bg.webp background (v20261225205352)"
       }
     ]
   },

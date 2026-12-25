@@ -497,10 +497,13 @@ test('Telegram / iOS Dark стиль карты, #cm, #lgM, #tvMdl и диало
   const marker = 'TELEGRAM / iOS DARK — КАРТА, МОДАЛКИ, ТАБЛИЦЫ И ДИАЛОГИ';
   assert.ok(st.includes(marker), 'должна быть секция темы для оставшихся окон');
   const sec = st.slice(st.indexOf(marker));
-  ['#mapM', '#cm', '#lgM', '#kzMdl', '#noCrewMdl', '#prevMonthMdl', '#tvMdl'].forEach(sel => {
+  ['#mapM', '#cm', '#lgM', '#mPick', '#kzMdl', '#noCrewMdl', '#prevMonthMdl', '#tvMdl'].forEach(sel => {
     assert.ok(sec.includes(sel), 'должен быть стиль для ' + sel);
   });
   assert.ok(!sec.includes('#authMdl'), 'секция не должна затрагивать экран входа #authMdl');
+
+  const bnSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.ok(!bnSrc.includes('<div class="cm-i">📅</div>'), 'в #mPick не должно быть эмодзи календаря');
 
   const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
   assert.ok(!authSrc.includes('<span class="sh-cam">📷</span>'), 'в Профиле не должно быть эмодзи камеры');

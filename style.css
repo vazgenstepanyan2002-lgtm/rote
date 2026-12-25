@@ -1934,7 +1934,8 @@ body:has(.mdl.open) a.nav::after{
 
 /* Кнопки подтверждения #cm */
 #cm .cm-r{gap:10px!important}
-#cm .cm-r button{
+#cm .cm-r button,
+#mPick .cm-r button{
   height:46px!important;
   margin:0!important;
   padding:0 14px!important;
@@ -3034,7 +3035,8 @@ html.eb-liquid-svg .fab{
 }
 
 #cm,
-#lgM{
+#lgM,
+#mPick{
   align-items:flex-end!important;
   padding:0!important;
   background:rgba(2,5,10,.86)!important;
@@ -3042,7 +3044,8 @@ html.eb-liquid-svg .fab{
   -webkit-backdrop-filter:none!important;
 }
 #cm .cm-b,
-#lgM .cm-b{
+#lgM .cm-b,
+#mPick .cm-b{
   width:100%!important;
   max-width:480px!important;
   background:#111827!important;
@@ -3056,7 +3059,8 @@ html.eb-liquid-svg .fab{
   animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
 }
 #cm .cm-b::before,
-#lgM .cm-b::before{
+#lgM .cm-b::before,
+#mPick .cm-b::before{
   content:""!important;
   position:absolute!important;
   top:10px!important;
@@ -3069,7 +3073,8 @@ html.eb-liquid-svg .fab{
   background:rgba(255,255,255,.22)!important;
 }
 #cm .cm-b::after,
-#lgM .cm-b::after{content:none!important}
+#lgM .cm-b::after,
+#mPick .cm-b::after{content:none!important}
 #lgM .cm-x{
   top:14px!important;
   right:14px!important;
@@ -3081,7 +3086,8 @@ html.eb-liquid-svg .fab{
   color:#94a3b8!important;
 }
 #cm .cm-i,
-#lgM .cm-i{
+#lgM .cm-i,
+#mPick .cm-i{
   background:rgba(56,189,248,.14)!important;
   border:none!important;
   box-shadow:none!important;
@@ -3090,14 +3096,16 @@ html.eb-liquid-svg .fab{
 #cm[data-tone="danger"] .cm-i{background:rgba(239,68,68,.15)!important;color:#f87171!important}
 #cm[data-tone="warn"] .cm-i{background:rgba(250,204,21,.15)!important;color:#fde047!important}
 #cm[data-tone="ok"] .cm-i{background:rgba(16,185,129,.15)!important;color:#34d399!important}
-#cm .cm-r button{
+#cm .cm-r button,
+#mPick .cm-r button{
   border-radius:13px!important;
   box-shadow:none!important;
   background:#182234!important;
   border:1px solid rgba(255,255,255,.09)!important;
   color:#cbd5e1!important;
 }
-#cm .cm-r button.cm-ok{
+#cm .cm-r button.cm-ok,
+#mPick .cm-r button.cm-ok{
   background:#132929!important;
   border:1px solid rgba(16,185,129,.42)!important;
   color:#6ee7b7!important;

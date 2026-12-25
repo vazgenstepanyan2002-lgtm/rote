@@ -403,7 +403,7 @@
   }
   const opts=names.map((n,i)=>'<option value="'+(i+1)+'"'+(i===defM?' selected':'')+'>'+capName(n)+'</option>').join('');
   const m=document.createElement('div');m.id='mPick';m.className='cm open';
-  m.innerHTML='<div class="cm-b bn-pk"><div class="cm-i">📅</div><div class="cm-t">Выберите месяц и год</div>'
+  m.innerHTML='<div class="cm-b bn-pk"><div class="cm-i"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div><div class="cm-t">Выберите месяц и год</div>'
    +'<div class="bn-pkr"><select id="pkM">'+opts+'</select><input id="pkY" type="number" inputmode="numeric" min="2000" max="2100" value="'+defY+'"></div>'
    +'<div class="cm-r"><button id="pkNo">Отмена</button><button id="pkOk" class="cm-ok">Сохранить</button></div></div>';
   document.body.appendChild(m);
