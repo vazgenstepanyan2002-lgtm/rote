@@ -447,3 +447,14 @@ test('Telegram / iOS Dark стиль шторок Бонусов и Истори
   assert.ok(sec.includes('26px 26px 0 0'), 'должно быть верхнее скругление шторки 26px');
   assert.ok(sec.includes('#111827') && sec.includes('#182234'), 'должна использоваться палитра Telegram/iOS Dark');
 });
+
+test('Telegram / iOS Dark стиль шторок Точек (#ptMdl и #ptAddMdl)', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const marker = 'TELEGRAM / iOS DARK — ТОЧКИ';
+  assert.ok(st.includes(marker), 'должна быть секция темы для Точек');
+  const sec = st.slice(st.indexOf(marker));
+  assert.ok(sec.includes('#ptMdl') && sec.includes('#ptAddMdl'), 'должны быть стили для #ptMdl и #ptAddMdl');
+  assert.ok(sec.includes('align-items:flex-end'), 'окна должны открываться как нижняя шторка');
+  assert.ok(sec.includes('26px 26px 0 0'), 'должно быть верхнее скругление шторки 26px');
+  assert.ok(sec.includes('#111827') && sec.includes('#182234'), 'должна использоваться палитра Telegram/iOS Dark');
+});

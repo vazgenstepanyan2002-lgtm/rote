@@ -2529,3 +2529,120 @@ html.eb-liquid-svg .fab{
   color:#f87171!important;
   border-radius:13px!important;
 }
+
+/* ===== TELEGRAM / iOS DARK — ТОЧКИ ===== */
+#ptMdl,
+#ptAddMdl{
+  align-items:flex-end!important;
+  padding:0!important;
+  background:rgba(2,5,10,.86)!important;
+}
+#ptMdl .pt-box,
+#ptAddMdl .pt-box{
+  width:100%!important;
+  max-width:480px!important;
+  max-height:88dvh!important;
+  background:#111827!important;
+  border:none!important;
+  border-top:1px solid rgba(255,255,255,.12)!important;
+  border-radius:26px 26px 0 0!important;
+  box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;
+  animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
+}
+#ptMdl .pt-box::before,
+#ptAddMdl .pt-box::before{
+  top:10px!important;
+  left:50%!important;
+  right:auto!important;
+  width:38px!important;
+  height:4px!important;
+  transform:translateX(-50%)!important;
+  border-radius:99px!important;
+  background:rgba(255,255,255,.22)!important;
+}
+#ptMdl .pt-hd,
+#ptAddMdl .pt-hd{
+  background:#111827!important;
+  padding:22px 16px 13px!important;
+  border-bottom:1px solid rgba(255,255,255,.07)!important;
+}
+#ptMdl .pt-hd-ic,
+#ptAddMdl .pt-hd-ic{
+  background:rgba(56,189,248,.15)!important;
+  border:none!important;
+  box-shadow:none!important;
+  border-radius:11px!important;
+}
+#ptMdl .pt-x,
+#ptAddMdl .pt-x{
+  width:30px!important;
+  height:30px!important;
+  border-radius:50%!important;
+  background:rgba(255,255,255,.08)!important;
+  border:none!important;
+  color:#94a3b8!important;
+  font-size:13px!important;
+}
+#ptMdl .pt-empty{
+  background:#182234!important;
+  border:1px dashed rgba(255,255,255,.12)!important;
+  border-radius:16px!important;
+}
+#ptMdl a.pt-i{
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.07)!important;
+  border-radius:16px!important;
+  box-shadow:none!important;
+}
+#ptMdl .pt-ic{
+  background:rgba(250,204,21,.15)!important;
+  border:none!important;
+  border-radius:10px!important;
+}
+#ptMdl .pt-go{
+  background:#23221a!important;
+  border:1px solid rgba(250,204,21,.34)!important;
+  color:#fde047!important;
+  border-radius:10px!important;
+}
+#ptMdl .pt-del{
+  background:#182234!important;
+  border:1px solid rgba(239,68,68,.26)!important;
+  border-radius:14px!important;
+  color:#f87171!important;
+}
+#ptMdl .pt-ft,
+#ptAddMdl .pt-form{
+  background:#111827!important;
+  border-top:1px solid rgba(255,255,255,.07)!important;
+}
+#ptAddMdl .pt-fld input{
+  background:#0d1320!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:12px!important;
+  box-shadow:none!important;
+}
+#ptAddMdl .pt-fld input:focus{
+  border-color:#38bdf8!important;
+  box-shadow:0 0 0 3px rgba(56,189,248,.16)!important;
+}
+#ptAddMdl .pt-loc{
+  background:rgba(56,189,248,.15)!important;
+  border:none!important;
+  border-radius:10px!important;
+  color:#38bdf8!important;
+}
+#ptMdl .pt-add,
+#ptAddMdl .pt-add{
+  background:#132929!important;
+  border:1px solid rgba(16,185,129,.42)!important;
+  color:#6ee7b7!important;
+  border-radius:13px!important;
+  box-shadow:none!important;
+}
+#ptAddMdl .pt-cnl{
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  color:#cbd5e1!important;
+  border-radius:13px!important;
+}
