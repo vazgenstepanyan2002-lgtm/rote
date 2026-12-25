@@ -2646,3 +2646,132 @@ html.eb-liquid-svg .fab{
   color:#cbd5e1!important;
   border-radius:13px!important;
 }
+
+/* ===== TELEGRAM / iOS DARK — ПОЛИРОВКА КАЛЬКУЛЯТОРА БОНУСОВ ===== */
+#bnList .bn-c::before{
+  display:none!important;
+  content:none!important;
+}
+#bnList .bn-ch{
+  padding-left:12px!important;
+}
+#bnList .bn-c>.bn-s.bn-k{
+  border-left:1px solid rgba(255,255,255,.06)!important;
+  padding:10px 12px!important;
+  border-radius:13px!important;
+}
+#bnMdl .bn-x-btn,
+#bnMdl .bn-cam-btn{
+  width:32px!important;
+  height:32px!important;
+  border-radius:50%!important;
+  border:none!important;
+}
+#bnMdl .bn-docs-btn{
+  background:rgba(250,204,21,.14)!important;
+  color:#fde047!important;
+}
+#bnMdl .bn-cam-btn:not(.bn-docs-btn){
+  background:rgba(56,189,248,.14)!important;
+  color:#38bdf8!important;
+}
+#bnMdl .bn-x-btn{
+  background:rgba(255,255,255,.08)!important;
+  color:#94a3b8!important;
+}
+#bnMdl .bn-k .bn-sr{
+  display:flex!important;
+  align-items:center!important;
+  gap:0!important;
+  margin-top:6px!important;
+  padding-top:6px!important;
+  border-top:1px solid rgba(255,255,255,.05)!important;
+}
+#bnMdl .bn-k .bn-sh2+.bn-sr{
+  border-top:none!important;
+  padding-top:2px!important;
+}
+#bnMdl .bn-k .bn-x{
+  display:none!important;
+}
+#bnMdl .bn-k .bn-pv{
+  order:-1!important;
+  flex:1!important;
+  text-align:left!important;
+  display:flex!important;
+  align-items:center!important;
+  gap:6px!important;
+  color:#fde047!important;
+  font-size:13.5px!important;
+  font-weight:700!important;
+  font-variant-numeric:tabular-nums;
+}
+#bnMdl .bn-k .bn-pl{
+  color:#94a3b8!important;
+  font-size:12.5px!important;
+  font-weight:600!important;
+  margin-right:0!important;
+}
+#bnMdl .bn-k .bn-pm{
+  width:34px!important;
+  min-width:34px!important;
+  height:34px!important;
+  padding:0!important;
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  box-shadow:none!important;
+  font-size:18px!important;
+  font-weight:600!important;
+}
+#bnMdl .bn-k .bn-pm.bn-m{
+  border-radius:10px 0 0 10px!important;
+  border-right:none!important;
+  color:#cbd5e1!important;
+  background:#182234!important;
+}
+#bnMdl .bn-k .bn-pm:not(.bn-m){
+  border-radius:0 10px 10px 0!important;
+  border-left:none!important;
+  color:#34d399!important;
+  background:#182234!important;
+}
+#bnMdl .bn-k .bn-pm:active{
+  background:#263349!important;
+}
+#bnMdl .bn-k .bn-q{
+  width:44px!important;
+  height:34px!important;
+  border-radius:0!important;
+  background:#111827!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  border-left:none!important;
+  border-right:none!important;
+  color:#ffffff!important;
+  font-size:14.5px!important;
+  font-variant-numeric:tabular-nums;
+}
+#bnList{
+  padding-bottom:16px!important;
+}
+#bnMdl .bn-ft{
+  box-shadow:0 -10px 24px rgba(17,24,39,.9)!important;
+}
+#bnMdl .bn-tr:first-child{
+  border-radius:14px 14px 0 0!important;
+  border-bottom:none!important;
+  padding:10px 13px 4px!important;
+}
+#bnMdl .bn-tr.bn-sm{
+  margin:0!important;
+  padding:0 13px 9px!important;
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.07)!important;
+  border-top:none!important;
+  border-radius:0 0 14px 14px!important;
+}
+#bnMdl .bn-btns button{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px!important;
+}

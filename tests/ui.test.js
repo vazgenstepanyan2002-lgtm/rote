@@ -458,3 +458,17 @@ test('Telegram / iOS Dark стиль шторок Точек (#ptMdl и #ptAddMd
   assert.ok(sec.includes('26px 26px 0 0'), 'должно быть верхнее скругление шторки 26px');
   assert.ok(sec.includes('#111827') && sec.includes('#182234'), 'должна использоваться палитра Telegram/iOS Dark');
 });
+
+test('Бонусы #bnMdl: без жёлтой полосы слева, скрыт знак ×, чистые SVG вместо эмодзи', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const marker = 'TELEGRAM / iOS DARK — ПОЛИРОВКА КАЛЬКУЛЯТОРА БОНУСОВ';
+  assert.ok(st.includes(marker), 'должна быть секция полировки калькулятора бонусов');
+  const sec = st.slice(st.indexOf(marker));
+  assert.ok(/#bnList \.bn-c::before\{[^}]*display:none!important/.test(sec), 'жёлтая полоса .bn-c::before должна быть отключена');
+  assert.ok(/#bnMdl \.bn-k \.bn-x\{[^}]*display:none!important/.test(sec), 'знак × в строках подкатегорий должен быть скрыт');
+
+  const bnSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.ok(!bnSrc.includes('>📜<'), 'в #bnDocsBtn не должно быть эмодзи свитка');
+  assert.ok(!bnSrc.includes('id="bnSumB">📋'), 'в #bnSumB не должно быть эмодзи планшета');
+  assert.ok(!bnSrc.includes('id="bnRst">🔄'), 'в #bnRst не должно быть эмодзи стрелок');
+});
