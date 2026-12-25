@@ -230,9 +230,10 @@ window.openChangelogModal=async function(curVer){
   +(v?'<div style="font-size:12.5px;color:#94a3b8;margin-bottom:14px" data-no-i18n="1">'+_e(fmtV(v))+'</div>':'<div style="margin-bottom:12px"></div>')
   +'<div style="max-height:60vh;overflow-y:auto;padding-right:2px">'+body+'</div></div>';
  document.body.appendChild(m);
- const close=()=>m.remove();
+ const close=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};
  m.onclick=ev=>{if(ev.target===m)close()};
- const xb=document.getElementById('verChX');if(xb)xb.onclick=close;
+ const xb=document.getElementById('verChX');if(xb)xb.onclick=()=>close();
+ if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.sheet-b'),m.querySelector('.sheet-grab')||m.querySelector('.sheet-b'),()=>close(true));
 };
 function gmapsUrl(h){
  const q=new URLSearchParams(h.split('?')[1]||''),via=[];
@@ -314,13 +315,14 @@ document.addEventListener('click',e=>{
 // DOCK-AUTO-HIDE: автоматическое скрытие нижнего док-бара при открытии Бонусов, Точек или модалок
 (function(){
   let rafId = 0;
+  const KEEP_DOCK = new Set(['permDenyMdl','bnMdl','bnSm','chatMdl','dmMdl','ptMdl','ptAddMdl','histMdl','profMdl','setMdl','verChMdl','lgM','cm','mPick','bnDocsMdl','noCrewMdl','prevMonthMdl','kzMdl','ocrSrcMdl','ocrBonMdl','ocrCatMdl']);
   function syncDockNow(){
     rafId = 0;
     const els = document.querySelectorAll(".ov, .mdl, [role='dialog']");
     let hasModal = false;
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
-      if (el.hidden || el.id === 'permDenyMdl' || el.id === 'bnMdl' || el.id === 'chatMdl' || el.id === 'ptMdl') continue;
+      if (el.hidden || KEEP_DOCK.has(el.id)) continue;
       if (el.classList.contains("open") || el.classList.contains("show")) { hasModal = true; break; }
       const st = getComputedStyle(el);
       if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0.05) {
@@ -589,7 +591,7 @@ document.addEventListener('click',e=>{
     el.style.opacity = '';
     el.style.transition = '';
     el.style.pointerEvents = '';
-    const b = el.querySelector('.bn-b, .ch-box, .pt-box');
+    const b = el.querySelector('.bn-b, .ch-box, .pt-box, .sheet-b, .ios-set, .cm-b, .ob-pk-box, .ob-box');
     if (b) { b.style.transform = ''; b.style.transition = ''; b.style.animation = ''; }
     el.classList.add('open');
   };
@@ -691,7 +693,7 @@ document.addEventListener('click',e=>{
 
   const isOpen = id => {
     const el = g(id);
-    if (!el || el.hidden) return false;
+    if (!el || el.hidden || el.classList.contains('closing')) return false;
     if (PERSISTENT_SET.has(id)) return el.classList.contains('open') && !el.classList.contains('closing');
     if (id === 'ocrLiveCam' || id === 'setMdl' || id === 'permDenyMdl') return true;
     return el.classList.contains('open') || !el.classList.contains('mdl');
@@ -709,7 +711,7 @@ document.addEventListener('click',e=>{
     if (id === 'mapM') { if (window.closeMap) window.closeMap('pop'); else el.classList.remove('open'); return; }
     if (id === 'bnMdl') { if (window.closeBon) window.closeBon('pop'); else el.classList.remove('open'); return; }
     if (id === 'bnSm') { clickOr('bnSmX', () => el.classList.remove('open')); return; }
-    if (id === 'ptAddMdl') { if (window.closeAddSpec) window.closeAddSpec(); else el.classList.remove('open'); return; }
+    if (id === 'ptAddMdl') { if (window.closeAddSpec) window.closeAddSpec(true); else el.classList.remove('open'); return; }
     if (id === 'cm') { clickOr('cmNo'); return; }
     if (id === 'kzMdl') { clickOr('kzX', () => el.remove()); return; }
     if (id === 'bnDocsMdl') { clickOr('bdX', () => el.remove()); return; }
@@ -723,7 +725,8 @@ document.addEventListener('click',e=>{
     if (id === 'setMdl') { clickOr('stX', () => el.remove()); return; }
     if (id === 'profMdl') { clickOr('pmX', () => el.remove()); return; }
     if (id === 'ptMdl') { if (window.closePts) window.closePts(true); else el.classList.remove('open'); return; }
-    if (id === 'histMdl' || id === 'lgM') { el.classList.remove('open'); return; }
+    if (id === 'histMdl') { if (window.closeAddrHist) window.closeAddrHist(true); else el.classList.remove('open'); return; }
+    if (id === 'lgM') { el.classList.remove('open'); return; }
     const btn = el.querySelector('.sheet-x, .pm-x, .pt-x, [aria-label="Закрыть"]');
     if (btn) btn.click();
     else el.remove();

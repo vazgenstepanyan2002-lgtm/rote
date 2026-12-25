@@ -1449,14 +1449,15 @@
   m.onclick=e=>{
    const b=e.target.closest('button[data-l]');
    if(b){setLang(b.dataset.l);m.querySelectorAll('button[data-l]').forEach(x=>x.classList.toggle('on',x.dataset.l===L));return}
-   if(e.target.closest('.cm-x')||e.target===m)m.classList.remove('open');
+   if(e.target.closest('.cm-x')||e.target===m){if(window.closeSheet)window.closeSheet(m);else m.classList.remove('open');}
   };
+  if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.cm-b'),m.querySelector('.cm-b'),()=>{});
   return m;
  }
  function openDlg(){
   const m=dlg();
   m.querySelectorAll('button[data-l]').forEach(b=>b.classList.toggle('on',b.dataset.l===L));
-  m.classList.add('open');
+  if(window.openSheet)window.openSheet(m);else m.classList.add('open');
  }
  if(!document.getElementById('admMenuBtn')){
   btn=document.createElement('button');btn.id='lgBtn';btn.type='button';btn.className='hdr-lg';btn.innerHTML='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>';btn.onclick=openDlg;

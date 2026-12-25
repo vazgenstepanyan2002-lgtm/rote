@@ -3342,3 +3342,106 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
 #dmMdl .ch-hd{
   padding-top:22px!important;
 }
+
+/* ===== ЕДИНЫЕ ПЛАВНЫЕ ШТОРКИ ДЛЯ ВСЕХ ОСТАЛЬНЫХ ОКОН ===== */
+#bnSm.open:not(.closing),
+#dmMdl.open:not(.closing),
+#ptAddMdl.open:not(.closing),
+#histMdl.open:not(.closing),
+#profMdl.open:not(.closing),
+#setMdl.open:not(.closing),
+#verChMdl.open:not(.closing),
+#lgM.open:not(.closing),
+#cm.open:not(.closing),
+#mPick.open:not(.closing),
+#bnDocsMdl.open:not(.closing),
+#noCrewMdl.open:not(.closing),
+#prevMonthMdl.open:not(.closing),
+#kzMdl.open:not(.closing),
+#ocrSrcMdl.open:not(.closing),
+#ocrBonMdl.open:not(.closing),
+#ocrCatMdl.open:not(.closing){
+  animation:shBgIn .28s ease-out!important;
+}
+#bnSm.open:not(.closing) .bn-b,
+#dmMdl.open:not(.closing) .ch-box,
+#ptAddMdl.open:not(.closing) .pt-box,
+#histMdl.open:not(.closing) .pt-box,
+#profMdl.open:not(.closing) .sheet-b,
+#setMdl.open:not(.closing) .ios-set,
+#verChMdl.open:not(.closing) .sheet-b,
+#lgM.open:not(.closing) .cm-b,
+#cm.open:not(.closing) .cm-b,
+#mPick.open:not(.closing) .cm-b,
+#bnDocsMdl.open:not(.closing) .ob-pk-box,
+#noCrewMdl.open:not(.closing) .nc-box,
+#prevMonthMdl.open:not(.closing) .nc-box,
+#kzMdl.open:not(.closing) .kz-box,
+#ocrSrcMdl.open:not(.closing) .ocr-src-box,
+#ocrBonMdl.open:not(.closing) .ob-box,
+#ocrCatMdl.open:not(.closing) .ob-pk-box{
+  animation:shUp .34s cubic-bezier(.22,1,.36,1)!important;
+  will-change:transform;
+}
+#bnSm.closing,
+#dmMdl.closing,
+#ptAddMdl.closing,
+#histMdl.closing,
+#profMdl.closing,
+#setMdl.closing,
+#verChMdl.closing,
+#lgM.closing,
+#cm.closing,
+#mPick.closing,
+#bnDocsMdl.closing,
+#noCrewMdl.closing,
+#prevMonthMdl.closing,
+#kzMdl.closing,
+#ocrSrcMdl.closing,
+#ocrBonMdl.closing,
+#ocrCatMdl.closing{
+  pointer-events:none!important;
+  opacity:0!important;
+  transition:opacity .28s ease!important;
+}
+#bnSm.closing:not(.drag-closing) .bn-b,
+#dmMdl.closing:not(.drag-closing) .ch-box,
+#ptAddMdl.closing:not(.drag-closing) .pt-box,
+#histMdl.closing:not(.drag-closing) .pt-box,
+#profMdl.closing:not(.drag-closing) .sheet-b,
+#setMdl.closing:not(.drag-closing) .ios-set,
+#verChMdl.closing:not(.drag-closing) .sheet-b,
+#lgM.closing:not(.drag-closing) .cm-b,
+#cm.closing:not(.drag-closing) .cm-b,
+#mPick.closing:not(.drag-closing) .cm-b,
+#bnDocsMdl.closing:not(.drag-closing) .ob-pk-box,
+#noCrewMdl.closing:not(.drag-closing) .nc-box,
+#prevMonthMdl.closing:not(.drag-closing) .nc-box,
+#kzMdl.closing:not(.drag-closing) .kz-box,
+#ocrSrcMdl.closing:not(.drag-closing) .ocr-src-box,
+#ocrBonMdl.closing:not(.drag-closing) .ob-box,
+#ocrCatMdl.closing:not(.drag-closing) .ob-pk-box{
+  animation:shDown .28s cubic-bezier(.32,0,.2,1) forwards!important;
+}
+#bnSm .bn-hd,
+#dmMdl .ch-hd,
+#ptAddMdl .pt-hd,
+#histMdl .pt-hd,
+#setMdl .ios-set-hd,
+#verChMdl .ios-set-hd,
+#bnDocsMdl .ob-pk-hd,
+#ocrCatMdl .ob-pk-hd,
+#ocrBonMdl .pt-hd,
+#profMdl .sh-head,
+#profMdl .sheet-grab{
+  touch-action:none!important;
+}
+body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open) .fab,
+html.eb-liquid-svg body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open) .fab{
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:none!important;
+}
+body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open)::after{
+  opacity:1!important;
+}

@@ -533,7 +533,7 @@ test('Плавное закрытие шторок (Бонусы, Чат, Точ
   assert.ok(uiSrc.includes("!el.classList.contains('closing')"), 'isOpen должен учитывать класс closing');
   assert.ok(st.includes('z-index:96!important'), 'у .fab должен быть z-index:96 (под шторками, над дымкой)');
   assert.ok(st.includes('body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open) .fab'), 'док должен оставаться видимым под шторками Бонусы/Чат/Точки');
-  assert.ok(uiSrc.includes("el.id === 'bnMdl' || el.id === 'chatMdl' || el.id === 'ptMdl'"), 'syncDockNow не должен ставить dock-hide для Бонусов/Чата/Точек');
+  assert.ok(uiSrc.includes('KEEP_DOCK.has(el.id)'), 'syncDockNow не должен ставить dock-hide для Бонусов/Чата/Точек');
 });
 
 test('Оптимизация открытия чата: без blur/msgPop, кэш сигнатуры и дебаунс перерисовки', () => {
@@ -545,4 +545,14 @@ test('Оптимизация открытия чата: без blur/msgPop, кэ
   assert.ok(authSrc.includes('_chatRenderSig'), 'в auth.js должен быть кэш сигнатуры рендера чата');
   assert.ok(authSrc.includes('function scheduleChatRender'), 'в auth.js должен быть дебаунс scheduleChatRender');
   assert.ok(/#chatMdl \.ch-box::before,\s*#dmMdl \.ch-box::before\{[^}]*display:block!important/.test(st), 'в чате должна отображаться ручка-чёлка сверху');
+});
+
+test('Единые плавные шторки для всех остальных окон (KEEP_DOCK, shUp/shDown)', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
+  assert.ok(uiSrc.includes('const KEEP_DOCK = new Set('), 'в ui.js должен быть набор KEEP_DOCK');
+  ['#bnSm', '#dmMdl', '#ptAddMdl', '#histMdl', '#profMdl', '#setMdl', '#verChMdl', '#lgM', '#cm', '#mPick', '#bnDocsMdl', '#noCrewMdl', '#prevMonthMdl', '#kzMdl', '#ocrSrcMdl', '#ocrBonMdl', '#ocrCatMdl'].forEach(sel => {
+    assert.ok(st.includes(sel + '.open:not(.closing)'), 'должна быть плавная анимация открытия для ' + sel);
+    assert.ok(st.includes(sel + '.closing'), 'должна быть плавная анимация закрытия для ' + sel);
+  });
 });

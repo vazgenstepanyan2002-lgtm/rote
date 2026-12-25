@@ -145,10 +145,12 @@ async function delSpec(i){
 function openAddSpec(){
  if(window.checkUserPerm&&!checkUserPerm('route_pts_add'))return;
  $('pn').value='';$('pc').value='';$('ptMsg').textContent='';
- $('ptAddMdl').classList.add('open');
+ const m=$('ptAddMdl');if(!m)return;
+ if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.pt-box'),m.querySelector('.pt-hd'),()=>closeAddSpec(true));
+ if(window.openSheet)window.openSheet(m);else m.classList.add('open');
 }
-function closeAddSpec(){
- $('ptAddMdl').classList.remove('open');
+function closeAddSpec(instant){
+ const m=$('ptAddMdl');if(m){if(!instant&&window.closeSheet)window.closeSheet(m);else m.classList.remove('open','closing','drag-closing');}
  $('ptMsg').textContent='';
 }
 let _addSpecBusy=false;
@@ -686,9 +688,11 @@ function askC(text,ok,icon,noText){return new Promise(res=>{
  const icKey=icon||'🗑️',icDef=_ASKC_ICONS[icKey],icEl=g('cmI');
  if(icEl){if(icDef)icEl.innerHTML=icDef.svg;else icEl.textContent=icKey}
  m.dataset.tone=icDef?icDef.tone:'danger';
- y.textContent=ok||'OK';n.textContent=noText||'Отмена';m.classList.add('open');
+ y.textContent=ok||'OK';n.textContent=noText||'Отмена';
+ if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.cm-b'),m.querySelector('.cm-b'),()=>done(false,true));
+ if(window.openSheet)window.openSheet(m);else m.classList.add('open');
  let finished=false;
- const done=v=>{if(finished)return;finished=true;if(_askCPrevDone===done)_askCPrevDone=null;m.classList.remove('open');g('cmT').style.whiteSpace="";n.textContent='Отмена';y.onclick=n.onclick=m.onclick=null;res(v)};
+ const done=(v,instant)=>{if(finished)return;finished=true;if(_askCPrevDone===done)_askCPrevDone=null;if(!instant&&window.closeSheet)window.closeSheet(m);else m.classList.remove('open','closing','drag-closing');g('cmT').style.whiteSpace="";n.textContent='Отмена';y.onclick=n.onclick=m.onclick=null;res(v)};
  _askCPrevDone=done;
  y.onclick=()=>done(true);n.onclick=()=>done(false);m.onclick=e=>{if(e.target===m)done(false)};
 })}
@@ -715,8 +719,9 @@ function askKentron(list){
       +'</div></div>';
     document.body.appendChild(m);
     let finished=false;
-    const done=v=>{if(finished)return;finished=true;if(_askKzPrevDone===done)_askKzPrevDone=null;m.remove();res(v)};
+    const done=(v,instant)=>{if(finished)return;finished=true;if(_askKzPrevDone===done)_askKzPrevDone=null;if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove();res(v)};
     _askKzPrevDone=done;
+    if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.kz-box'),m.querySelector('.kz-box'),()=>done(null,true));
     $("kzX").onclick=()=>done(null);
     $("kzDel").onclick=()=>done("del");
     $("kzGo").onclick=()=>done("keep");
@@ -984,11 +989,17 @@ function askKentron(list){
       }
     }catch(e){}
   }
+  function closeAddrHist(instant){
+    const m=$('histMdl');if(!m)return;
+    if(!instant&&window.closeSheet)window.closeSheet(m);else m.classList.remove('open','closing','drag-closing');
+  }
+  window.closeAddrHist=closeAddrHist;
   function openAddrHist(){
     if(window.checkUserPerm&&!checkUserPerm('hist_open'))return;
     const m=$('histMdl');if(!m)return;
     renderAddrHist();
-    m.classList.add('open');
+    if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.pt-box'),m.querySelector('.pt-hd'),()=>closeAddrHist(true));
+    if(window.openSheet)window.openSheet(m);else m.classList.add('open');
     syncAddrHistFromServer();
   }
   async function addFromHist(day,idx){

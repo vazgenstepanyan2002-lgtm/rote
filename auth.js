@@ -520,9 +520,10 @@
       + '</div>';
     document.body.appendChild(m);
 
-    const close = () => { _dmOpen = false; m.classList.remove("open"); };
+    const close = () => { _dmOpen = false; if (window.closeSheet) window.closeSheet(m, () => m.remove()); else m.remove(); };
     g("dmClose").onclick = close;
     m.onclick = e => { if (e.target === m) close(); };
+    if (window.bindSheetDrag) window.bindSheetDrag(m, m.querySelector('.ch-box'), m.querySelector('.ch-hd'), () => { _dmOpen = false; m.remove(); });
 
     const tabAdm = g("dmTabAdm"), tabDlv = g("dmTabDlv"), titleEl = g("dmHdTitle"), inp = g("dmInp"), snd = g("dmSend");
     const loadDraft = () => {
@@ -722,10 +723,11 @@
       + '</div></div>';
     document.body.appendChild(m);
 
-    const close = () => m.remove();
+    const close = (instant) => { if (!instant && window.closeSheet) window.closeSheet(m, () => m.remove()); else m.remove(); };
     m.addEventListener("touchmove", ev => { if (!ev.target.closest(".ios-set-body")) ev.preventDefault(); }, { passive: false });
-    g("stX").onclick = close;
+    g("stX").onclick = () => close();
     m.onclick = ev => { if (ev.target === m) close(); };
+    if (window.bindSheetDrag) window.bindSheetDrag(m, m.querySelector('.ios-set'), m.querySelector('.ios-set-hd'), () => close(true));
 
     m.querySelectorAll("#stNav button").forEach(b => b.onclick = () => {
       lsSet("NAV", b.dataset.v);
@@ -846,11 +848,12 @@ function openProfileMenu(){
     +'<button type="button" class="sh-row sh-danger" id="pmOut"><span class="sh-ico" style="background:rgba(239,68,68,.15);color:#f87171"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg></span><span class="sh-lbl">Выйти из аккаунта</span></button>'
     +'</div><div id="pmVer" class="sh-ver"></div></div>';
   document.body.appendChild(m);
-  const close=()=>m.remove();
-  m.onclick=ev=>{if(ev.target===m)close()};g("pmX").onclick=close;
+  const close=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};
+  m.onclick=ev=>{if(ev.target===m)close()};g("pmX").onclick=()=>close();
+  if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.sheet-b'),m.querySelector('.sh-head')||m.querySelector('.sheet-b'),()=>close(true));
   g("pmAvBtn").onclick=async()=>{const d=await pickLocalAvatar();if(!d)return;lsSet("USER_AVATAR",d);const b=g("pmAvBox");if(b)b.innerHTML='<img src="'+esc(d)+'">';window.toast&&toast("Фото сохранено")};
-  g("pmDm").onclick=()=>{close();openDmChat()};
-  g("pmSet").onclick=()=>{close();openUserSettings()};
+  g("pmDm").onclick=()=>{close(true);openDmChat()};
+  g("pmSet").onclick=()=>{close(true);openUserSettings()};
   g("pmAdm").onclick=()=>{if(window.NavBack&&window.NavBack.suspend)window.NavBack.suspend();location.href="admin.html"};
   if(window.getVerText)window.getVerText(v=>{const ve=g("pmVer");if(!ve)return;ve.innerHTML='<span>'+esc(v)+'</span> <span style="opacity:.65">›</span>';ve.style.cursor='pointer';ve.onclick=()=>{if(window.openChangelogModal)window.openChangelogModal(ls('APP_V')||'')}});
   g("pmOut").onclick=async()=>{close();if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");lsDel("USER_PERMS");lsDel("DEV_TOKEN");window._userPerms={};if(window.NavBack&&window.NavBack.suspend)window.NavBack.suspend();location.replace(location.pathname)};

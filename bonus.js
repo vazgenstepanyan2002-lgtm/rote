@@ -235,12 +235,13 @@
     +'<button type="button" class="nc-ok" id="ncOk">'+esc(T.ok)+'</button>'
     +'</div></div>';
   document.body.appendChild(m);
-  const close=()=>m.remove();
-  g('ncX').onclick=close;
-  g('ncOk').onclick=close;
+  const close=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};
+  g('ncX').onclick=()=>close();
+  g('ncOk').onclick=()=>close();
   m.onclick=ev=>{if(ev.target===m)close()};
+  if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.nc-box'),m.querySelector('.nc-box'),()=>close(true));
   g('ncChat').onclick=()=>{
-   close();
+   close(true);
    if(window.openDmChat)window.openDmChat();
    else if(window.toast)toast(T.text);
   };
@@ -407,7 +408,8 @@
    +'<div class="bn-pkr"><select id="pkM">'+opts+'</select><input id="pkY" type="number" inputmode="numeric" min="2000" max="2100" value="'+defY+'"></div>'
    +'<div class="cm-r"><button id="pkNo">Отмена</button><button id="pkOk" class="cm-ok">Сохранить</button></div></div>';
   document.body.appendChild(m);
-  const done=v=>{m.remove();res(v)};
+  const done=(v,instant)=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove();res(v)};
+  if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.cm-b'),m.querySelector('.cm-b'),()=>done(null,true));
   g('pkNo').onclick=()=>done(null);
   g('pkOk').onclick=()=>{
    const mo=+g('pkM').value,y=+g('pkY').value;
@@ -703,12 +705,14 @@
  function openSum(){
   if(window.checkUserPerm&&!checkUserPerm('bon_sum'))return;
   histView();
-  g('bnSm').classList.add('open');
+  const o=g('bnSm');
+  if(window.bindSheetDrag)window.bindSheetDrag(o,o.querySelector('.bn-b'),o.querySelector('.bn-hd'),()=>closeSum(true));
+  if(window.openSheet)window.openSheet(o);else o.classList.add('open');
  }
- function closeSum(){
-  const o=g('bnSm');if(!o||!o.classList.contains('open'))return;
+ function closeSum(instant){
+  const o=g('bnSm');if(!o||(!instant&&(!o.classList.contains('open')||o.classList.contains('closing'))))return;
   if(window.NavBack)window.NavBack.remove('bon:detail');
-  o.classList.remove('open');
+  if(!instant&&window.closeSheet)window.closeSheet(o);else o.classList.remove('open','closing','drag-closing');
  }
  function downloadBonusCsv(filename,rows){
   if(!rows||!rows.length){tst('Нет данных для выгрузки','err');return}
@@ -819,7 +823,7 @@
   let m=g('bnDocsMdl');if(m)m.remove();m=document.createElement('div');m.id='bnDocsMdl';m.className='cm open';
   const subTitle='<span>Экипаж</span> <span data-no-i18n="1">'+esc(CAR_CODE)+'</span>'+(histTitle?' · <span data-no-i18n="1">'+esc(histTitle)+'</span>':'');
   m.innerHTML='<div class="cm-b ob-pk-box" style="max-width:420px;height:min(82dvh,580px);display:flex;flex-direction:column;padding:0;overflow:hidden"><div class="ob-pk-hd" style="padding:14px 16px;flex-shrink:0"><div><b>История накладных</b><small>'+subTitle+'</small></div><button type="button" class="pt-x" id="bdX">✕</button></div><div style="padding:8px 12px;background:rgba(0,0,0,.18);border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0"><input id="bdSearch" type="search" placeholder="Поиск по имени, накладной или товару..." style="width:100%;height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#f8fafc;font-size:12.5px;outline:none;box-sizing:border-box"></div><div class="ob-pk-list" id="bdList" style="flex:1;overflow:auto;padding:12px"><div class="pt-empty">Загрузка...</div></div></div>';
-  document.body.appendChild(m);const cl=()=>m.remove();g('bdX').onclick=cl;m.onclick=ev=>{if(ev.target===m)cl()};
+  document.body.appendChild(m);const cl=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};g('bdX').onclick=()=>cl();m.onclick=ev=>{if(ev.target===m)cl()};if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.ob-pk-box'),m.querySelector('.ob-pk-hd'),()=>cl(true));
   try{
    if(!fbReady()&&window._fbAuthReady){await Promise.race([window._fbAuthReady,new Promise((_,rej)=>setTimeout(()=>rej(new Error('auth')),6000))])}
    if(!fbReady())throw new Error('offline');
@@ -995,12 +999,13 @@
    +'<button type="button" class="nc-ok" id="pmWarnOk">'+esc(T.ok)+'</button>'
    +'</div></div>';
   document.body.appendChild(m);
-  const close=()=>m.remove();
-  g('pmWarnX').onclick=close;
-  g('pmWarnOk').onclick=close;
+  const close=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};
+  g('pmWarnX').onclick=()=>close();
+  g('pmWarnOk').onclick=()=>close();
   m.onclick=ev=>{if(ev.target===m)close()};
+  if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.nc-box'),m.querySelector('.nc-box'),()=>close(true));
   g('pmWarnSave').onclick=()=>{
-   close();
+   close(true);
    openSum();
    saveMonth(prevMK);
   };
