@@ -535,3 +535,13 @@ test('Плавное закрытие шторок (Бонусы, Чат, Точ
   assert.ok(st.includes('body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open) .fab'), 'док должен оставаться видимым под шторками Бонусы/Чат/Точки');
   assert.ok(uiSrc.includes("el.id === 'bnMdl' || el.id === 'chatMdl' || el.id === 'ptMdl'"), 'syncDockNow не должен ставить dock-hide для Бонусов/Чата/Точек');
 });
+
+test('Оптимизация открытия чата: без blur/msgPop, кэш сигнатуры и дебаунс перерисовки', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(st.includes('#chatMdl .ch-hd') && st.includes('#chatMdl .ch-msg'), 'должны быть правила оптимизации для #chatMdl');
+  assert.ok(/#chatMdl \.ch-msg,\s*#dmMdl \.ch-msg\{\s*animation:none!important/.test(st), 'массовая анимация msgPop должна быть отключена в чате');
+
+  const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
+  assert.ok(authSrc.includes('_chatRenderSig'), 'в auth.js должен быть кэш сигнатуры рендера чата');
+  assert.ok(authSrc.includes('function scheduleChatRender'), 'в auth.js должен быть дебаунс scheduleChatRender');
+});

@@ -350,14 +350,24 @@
       firebase.database().ref("users/" + m.uid + "/car").once("value").then(s => {
         const c = String(s.val() || "").trim().toUpperCase();
         _crewCache[m.uid] = c;
-        if (_chatOpen) renderChatRows();
+        if (_chatOpen) scheduleChatRender();
       }).catch(() => { _crewLoading[m.uid] = false; });
     }
     const mc = String(m.car || "").trim().toUpperCase();
     return mc === "ADMIN" ? "" : mc;
   }
-  function renderChatRows(){
+  let _chatRenderSig = "", _crewRenderQueued = false;
+  function scheduleChatRender(){
+    if (_crewRenderQueued) return;
+    _crewRenderQueued = true;
+    Promise.resolve().then(() => { _crewRenderQueued = false; if (_chatOpen) renderChatRows(true); });
+  }
+  function renderChatRows(force){
     const box=g("chatMsgs");if(!box)return;const my=ls("ADM_UID")||"";
+    const last=_chatList.length?_chatList[_chatList.length-1]:null;
+    const sig=_chatList.length+":"+(last?(last.id||last.t||""):"")+":"+my;
+    if(!force&&sig===_chatRenderSig&&box.childElementCount>0){box.scrollTop=box.scrollHeight;return;}
+    _chatRenderSig=sig;
     if(!_chatList.length){box.innerHTML='<div class="ch-empty">Сообщений пока нет</div>';return}
     let ld="",h="";
     _chatList.forEach(m=>{
