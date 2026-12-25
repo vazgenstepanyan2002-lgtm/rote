@@ -204,8 +204,13 @@ test('bonus.js: openDocsLog читает histDocs/<key> для архива и d
 test('admin-bonuses.js и admin-main.js: атомарная работа с histDocs', () => {
   const admBon = fs.readFileSync(path.join(ROOT, 'admin-bonuses.js'), 'utf8');
   const admMain = fs.readFileSync(path.join(ROOT, 'admin-main.js'), 'utf8');
+  const bonusJs = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
   assert.match(admBon, /patch\["histDocs\/"\+id\]=freshDocs/);
   assert.match(admBon, /patch\["hist\/"\+hk\]=null;patch\["histDocs\/"\+hk\]=null/);
   assert.match(admBon, /out\.docsCount\+=\+r\.docsCount\|\|0/);
   assert.match(admMain, /\['hist\/'\+hk\]:null,\['histDocs\/'\+hk\]:null/);
+  assert.match(admBon, /<div class=\\"sum-dash\\"><div class=\\"sum-lbl\\">/);
+  assert.match(bonusJs, /<div class="sum-dash"><div class="sum-lbl">/);
+  assert.match(bonusJs, /bnHistDocsBox/);
+  assert.match(bonusJs, /#bnCats \.sum-cat/);
 });

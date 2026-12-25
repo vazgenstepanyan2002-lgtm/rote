@@ -648,7 +648,7 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   +'<div class="mut ah-empty" data-addr-empty="1" style="display:none">Ничего не найдено</div></div></div>':'';
  const headLbl=isCur?'<span>Текущий месяц</span> · <span>не сохранён</span>':('<span>'+esc(title)+'</span> · <span>сохранено</span> <span>'+esc(ago(rec.t))+'</span>');
  const prevBanner=(isCur&&prevMK)?'<div style="margin:0 0 10px;padding:9px 12px;border-radius:12px;background:rgba(245,158,11,.13);border:1px solid rgba(251,191,36,.38);color:#fde047;font-size:12.5px;line-height:1.4">⚠️ <b>Бонусы с прошлого месяца (<span data-no-i18n="1">'+esc(monthName(prevMK))+'</span>).</b> Проверьте накладные и сохраните итоги.</div>':'';
- const head="<div class=\"sum-dash\"><div class=\"sum-top\"><div><div class=\"sum-lbl\">"+headLbl+"</div><div class=\"sum-val\" id=\"admTotVal\">"+fm(totS)+" <span>"+CUR+"</span></div></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b id=\"admTotQty\">"+fm(totQ)+"</b><span>штук</span></div><div class=\"sum-kpi\"><b id=\"admTotCat\">"+rows.length+"</b><span>катег.</span></div></div></div></div>";
+ const head="<div class=\"sum-dash\"><div class=\"sum-lbl\">"+headLbl+"</div><div class=\"sum-top\"><div class=\"sum-val\" id=\"admTotVal\">"+fm(totS)+" <span>"+CUR+"</span></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b id=\"admTotQty\">"+fm(totQ)+"</b><span>штук</span></div><div class=\"sum-kpi\"><b id=\"admTotCat\">"+rows.length+"</b><span>катег.</span></div></div></div></div>";
   return head+prevBanner+docsHtml+addrHtml+detail(rows);
  };
  const subHdHtml=c.crew.length?('<span>Экипаж</span>: <span data-no-i18n="1">'+esc(c.crew.join(", "))+'</span>'):'<span>Экипаж не назначен</span>';
