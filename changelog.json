@@ -1,7 +1,12 @@
 [
   {
-    "v": "20261225123806",
+    "v": "20261225124636",
     "items": [
+      {
+        "ru": "Исправлено открытие админ-панели (NavBack.suspend и DOMContentLoaded)",
+        "hy": "Ուղղվել է ադմինիստրատորի վահանակի բացումը (NavBack.suspend և DOMContentLoaded)",
+        "en": "Fixed opening the admin panel (NavBack.suspend and DOMContentLoaded)"
+      },
       {
         "ru": "Переводы hy/en в changelog.json для версии 20261225122701",
         "hy": "hy/en-ի թարգմանությունները changelog.json-ում 20261225122701 տարբերակի համար",
@@ -21,11 +26,6 @@
         "ru": "Исправлен перенос подписи в карточке архива итогов (.bn-mq)",
         "hy": "Ուղղվել է ստորագրության տողադարձը ամփոփումների արխիվի քարտում (.bn-mq)",
         "en": "Fixed label line wrapping in the monthly totals archive card (.bn-mq)"
-      },
-      {
-        "ru": "Сохранение накладных вместе с итогами месяца (histDocs)",
-        "hy": "Ապրանքագրերի պահպանումը ամսվա ամփոփումների հետ միասին (histDocs)",
-        "en": "Save invoices together with monthly totals (histDocs)"
       }
     ]
   },
