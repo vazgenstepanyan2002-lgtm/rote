@@ -318,11 +318,24 @@
     setB("dmTabAdmBdg", nAdm);
     setB("dmTabDlvBdg", nDlv);
   }
+  const _dayLblCache = {};
   function dayLabel(ms){
     if(!ms)return"";const d=new Date(ms),n=new Date();
-    const sd=(x,y)=>x.getFullYear()===y.getFullYear()&&x.getMonth()===y.getMonth()&&x.getDate()===y.getDate();
-    if(sd(d,n))return"Сегодня";const y=new Date(n);y.setDate(n.getDate()-1);if(sd(d,y))return"Вчера";
-    const lg=(window.getLang&&window.getLang())||ls("LANG")||"ru";const loc=lg==="hy"?"hy-AM":(lg==="en"?"en-US":"ru-RU");return d.toLocaleDateString(loc,{day:"numeric",month:"long"});
+    const dy=d.getFullYear(),dm=d.getMonth(),dd=d.getDate();
+    if(dy===n.getFullYear()&&dm===n.getMonth()&&dd===n.getDate())return"Сегодня";
+    const y=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1);
+    if(dy===y.getFullYear()&&dm===y.getMonth()&&dd===y.getDate())return"Вчера";
+    const lg=(window.getLang&&window.getLang())||ls("LANG")||"ru";
+    const ck=lg+"|"+dy+"-"+dm+"-"+dd;
+    if(_dayLblCache[ck])return _dayLblCache[ck];
+    const loc=lg==="hy"?"hy-AM":(lg==="en"?"en-US":"ru-RU");
+    return (_dayLblCache[ck]=d.toLocaleDateString(loc,{day:"numeric",month:"long"}));
+  }
+  function scrollChatBottom(box){
+    if(!box)return;
+    const go=()=>{box.scrollTop=box.scrollHeight;};
+    if(typeof requestAnimationFrame==="function")requestAnimationFrame(go);
+    else go();
   }
   function avColor(s){
     const c=["#2563eb","#0891b2","#059669","#7c3aed","#db2777","#d97706","#4f46e5"];let h=0;
@@ -366,7 +379,7 @@
     const box=g("chatMsgs");if(!box)return;const my=ls("ADM_UID")||"";
     const last=_chatList.length?_chatList[_chatList.length-1]:null;
     const sig=_chatList.length+":"+(last?(last.id||last.t||""):"")+":"+my;
-    if(!force&&sig===_chatRenderSig&&box.childElementCount>0){box.scrollTop=box.scrollHeight;return;}
+    if(!force&&sig===_chatRenderSig&&box.childElementCount>0){scrollChatBottom(box);return;}
     _chatRenderSig=sig;
     if(!_chatList.length){box.innerHTML='<div class="ch-empty">Сообщений пока нет</div>';return}
     let ld="",h="";
@@ -385,7 +398,7 @@
       const msgCls='ch-msg'+(mine?" mine":"")+(dlv?" dlv":(isMainAdm?(mine?" adm-crew":" adm adm-crew"):""));
       h+='<div class="ch-row'+(mine?" mine":"")+'">'+av+'<div class="'+msgCls+'">'+au+'<div class="ch-body"><span class="ch-txt" data-no-i18n="1">'+esc(m.txt||"")+'</span><span class="ch-tm">'+fmtTime(m.t)+'</span></div></div></div>';
     });
-    box.innerHTML=h;box.scrollTop=box.scrollHeight;
+    box.innerHTML=h;scrollChatBottom(box);
   }
   function openChat(){
     if (window.checkUserPerm && !window.checkUserPerm("chat")) return;
@@ -430,7 +443,7 @@
       snd.onclick = sendMsg;
       inp.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); if (!sending && !snd.disabled) sendMsg(); } };
     }
-    if (window.openSheet) window.openSheet(m); else m.classList.add("open"); renderChatRows();
+    renderChatRows(); if (window.openSheet) window.openSheet(m); else m.classList.add("open");
     
   }
   window.openChat = openChat;
@@ -484,7 +497,7 @@
       const au=adm?(isDeliv?'<div class="ch-au" style="color:#7dd3fc">👩‍💼 Доставка</div>':'<div class="ch-au" style="color:#fde047">👑 Администратор</div>'):(myCb?'<div class="ch-au">'+myCb+'<span data-no-i18n="1">'+esc(ls("USER_NAME")||m.name||"Водитель")+'</span></div>':'');
       h+='<div class="ch-row'+(!adm?" mine":"")+'"><div class="ch-msg'+(!adm?" mine":(isDeliv?" dlv":" adm"))+'">'+au+'<div class="ch-body"><span class="ch-txt" data-no-i18n="1">'+esc(m.txt||"")+'</span><span class="ch-tm">'+fmtTime(m.t)+'</span></div></div></div>';
     });
-    box.innerHTML=h;box.scrollTop=box.scrollHeight;
+    box.innerHTML=h;scrollChatBottom(box);
   }
   function openDmChat(targetCh){
     if (window.checkUserPerm && !window.checkUserPerm("dm")) return;

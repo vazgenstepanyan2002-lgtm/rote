@@ -684,3 +684,11 @@ test('style.css: пустой контейнер маршрута #o не рис
   assert.match(css, /ol#l:not\(:empty\),\s*#o:not\(:empty\)\s*\{/, 'в блоке ol#l:not(:empty) селектор #o должен иметь :not(:empty)');
   assert.equal(/\n#o\{/.test(css), false, 'голый селектор #o{ без :not(:empty) рисует тонкую полоску при пустом маршруте');
 });
+
+test('ui.js и style.css: TAPVIB игнорирует программный click (NavBack) и чат оптимизирован для плавного открытия', () => {
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.match(uiSrc, /TAPVIB[\s\S]{0,120}if\s*\(\s*!e\.isTrusted\s*\)\s*return/, 'TAPVIB должен игнорировать программные click');
+  assert.match(css, /#chatMdl\s+\.ch-row,\s*#dmMdl\s+\.ch-row\s*\{[^}]*content-visibility\s*:\s*auto/, 'строки чата должны использовать content-visibility:auto');
+  assert.equal(/#chatMdl\s+\.ch-box,#dmMdl\s+\.ch-box\{[^}]*animation:shUp\s+\.2s/.test(css), false, 'на #chatMdl .ch-box не должно быть старой animation:shUp .2s');
+});
