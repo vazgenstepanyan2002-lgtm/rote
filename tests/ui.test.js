@@ -678,3 +678,9 @@ test('bindSheetDrag: обновление onClose, закрытие свайпо
   assert.equal(secondClosed, 1, 'должен вызываться обновлённый onClose');
   assert.equal(ov.classList.contains('open'), false);
 });
+
+test('style.css: пустой контейнер маршрута #o не рисует рамку-полоску под кнопкой «История адресов»', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.match(css, /ol#l:not\(:empty\),\s*#o:not\(:empty\)\s*\{/, 'в блоке ol#l:not(:empty) селектор #o должен иметь :not(:empty)');
+  assert.equal(/\n#o\{/.test(css), false, 'голый селектор #o{ без :not(:empty) рисует тонкую полоску при пустом маршруте');
+});
