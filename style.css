@@ -3323,3 +3323,22 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
 #dmMdl .ch-list{
   contain:layout paint;
 }
+#chatMdl .ch-box::before,
+#dmMdl .ch-box::before{
+  content:""!important;
+  display:block!important;
+  position:absolute!important;
+  top:10px!important;
+  left:50%!important;
+  right:auto!important;
+  width:38px!important;
+  height:4px!important;
+  transform:translateX(-50%)!important;
+  border-radius:99px!important;
+  background:rgba(255,255,255,.22)!important;
+  z-index:3!important;
+}
+#chatMdl .ch-hd,
+#dmMdl .ch-hd{
+  padding-top:22px!important;
+}

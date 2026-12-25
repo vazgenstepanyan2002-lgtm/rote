@@ -544,4 +544,5 @@ test('Оптимизация открытия чата: без blur/msgPop, кэ
   const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
   assert.ok(authSrc.includes('_chatRenderSig'), 'в auth.js должен быть кэш сигнатуры рендера чата');
   assert.ok(authSrc.includes('function scheduleChatRender'), 'в auth.js должен быть дебаунс scheduleChatRender');
+  assert.ok(/#chatMdl \.ch-box::before,\s*#dmMdl \.ch-box::before\{[^}]*display:block!important/.test(st), 'в чате должна отображаться ручка-чёлка сверху');
 });
