@@ -541,8 +541,8 @@ async function cancelAdmDoc(code,dk,btn){
  }catch(e){if(btn)btn.disabled=false;toast('Ошибка отмены',true)}
 }
 function mergeHistRecs(recs){
- const cats={},out={m:recs[0].m,sum:0,qty:0,t:0,rows:[]};
- recs.forEach(r=>{out.sum+=+r.sum||0;out.qty+=+r.qty||0;out.t=Math.max(out.t,+r.t||0);
+ const cats={},out={m:recs[0].m,sum:0,qty:0,t:0,docsCount:0,rows:[]};
+ recs.forEach(r=>{out.sum+=+r.sum||0;out.qty+=+r.qty||0;out.t=Math.max(out.t,+r.t||0);out.docsCount+=+r.docsCount||0;
   (r.rows||[]).forEach(c=>{const ck=c.name,cat=cats[ck]||(cats[ck]={name:c.name,sum:0,items:[],_im:{}});cat.sum+=+c.sum||0;
    (c.items||[]).forEach(it=>{const im=cat._im[it.name]||(cat._im[it.name]={name:it.name,parts:[],_pm:{}});im.name=it.name;
     (it.parts||[]).forEach(z=>{const zp=+z.p||0,lk=(z.l||"")+"|"+zp,pm=im._pm[lk];if(pm){pm.n=r3(pm.n+(+z.n||0));pm.v+=+z.v||0}else{const np={l:z.l,n:+z.n||0,p:zp,v:+z.v||0};im._pm[lk]=np;im.parts.push(np)}})})})});
@@ -557,13 +557,31 @@ function openAdmSumModal(code,subKey,openDocs,opts){
  const rec=isCur?null:(grpKeys.length>1?mergeHistRecs(grpKeys.map(k=>c.hist[k])):rec0);
  const title=isCur?"Текущий месяц":monthName(rec.m||subKey),sub=isCur?"не сохранён":("сохранено "+ago(rec.t));
  let docQ="",addrQ="",docsOpenState=!!openDocs,ahOpenState=false;
+ let histDocsState="idle",histDocsObj={};
+ const syncHistDocsFromCache=()=>{
+  if(isCur)return false;
+  const cache=(S.CARS[code]&&S.CARS[code].histDocs)||{};
+  if(!grpKeys.every(hk=>Object.prototype.hasOwnProperty.call(cache,hk)))return false;
+  const merged={};
+  grpKeys.forEach(hk=>{
+   const hd=cache[hk];
+   if(hd&&typeof hd==="object"){
+    Object.keys(hd).forEach(dk=>{if(hd[dk])merged[grpKeys.length>1?(hk+"_"+dk):dk]=hd[dk]});
+   }
+  });
+  histDocsObj=merged;
+  histDocsState="loaded";
+  return true;
+ };
+ if(!isCur)syncHistDocsFromCache();
  const build=(op)=>{
   const c=parseCar(code);
   const prevMK=isCur?carPrevMonth(code,c.qty>0||c.sum>0):"";
   const rows=isCur?c.rows:(rec.rows||[]),totS=isCur?c.sum:(+rec.sum||0),totQ=isCur?c.qty:(+rec.qty||0);
- const dObj=(S.CARS[code]&&S.CARS[code].docs)||{},dList=isCur?Object.keys(dObj).map(k=>dObj[k]?Object.assign({_k:k},dObj[k]):null).filter(Boolean).sort((a,b)=>(+b.t||0)-(+a.t||0)):[];
+ const dObj=isCur?((S.CARS[code]&&S.CARS[code].docs)||{}):histDocsObj;
+ const dList=Object.keys(dObj).map(k=>dObj[k]?Object.assign({_k:k},dObj[k]):null).filter(Boolean).sort((a,b)=>(+b.t||0)-(+a.t||0));
  const dTotS=dList.reduce((a,x)=>a+(+x.sum||0),0),dTotQ=dList.reduce((a,x)=>a+(+x.qty||0),0);
- const canDel=!isSubAdm();
+ const canDel=isCur&&!isSubAdm();
  const admDocDayKey=ts=>{if(!ts)return "unknown";const d=new Date(ts),p=n=>n<10?"0"+n:String(n);return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())};
  const fmtAdmDocDay=dk=>{if(dk==="unknown")return "Без даты";const now=Date.now(),t=admDocDayKey(now),y=admDocDayKey(now-86400000);if(dk===t)return "Сегодня";if(dk===y)return "Вчера";const ps=dk.split("-");return ps.length===3?ps[2]+"."+ps[1]+"."+ps[0]:dk};
  const renderAdmDocCard=x=>{
@@ -606,9 +624,10 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const dR=(gr.qty||gr.sum)?'<span class="adm-doc-day-r"><span>'+fm(gr.qty)+' шт</span> · <b style="color:'+dCol+'">'+fm(gr.sum)+' '+CUR+'</b></span>':'';
   return '<div class="adm-doc-day col"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">▸</span><span>'+esc(fmtAdmDocDay(gr.dk))+'</span><span class="adm-doc-day-cnt">'+gr.items.length+'</span></span>'+dR+'</div><div class="adm-doc-day-b">'+gr.items.map(renderAdmDocCard).join('')+'</div></div>';
  }).join('');
- const docsHtml=(isCur&&dList.length)?'<div class="sum-cat'+(op?' open':'')+'" data-docs-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(op?'▾':'\u25b8')+'</span><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
+ const docsHtml=dList.length?'<div class="sum-cat'+(op?' open':'')+'" data-docs-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(op?'▾':'\u25b8')+'</span><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
   +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" value="'+esc(docQ)+'" placeholder="🔍 Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
-  +docsDaysHtml+'<div class="mut" data-doc-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>':'';
+  +docsDaysHtml+'<div class="mut" data-doc-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>'
+  :((!isCur&&histDocsState==="loading")?'<div class="sum-cat"><div class="sum-cat-h" style="cursor:default"><div class="sum-cat-l"><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Загрузка...</div></div></div></div></div>':'');
  const ahMap=(isCur&&code!=="ADMIN")?collectCarAddrHist(code):{};
  const ahDays=Object.keys(ahMap).sort().reverse();
  const ahTotPts=ahDays.reduce((a,d)=>a+((ahMap[d]||[]).length),0);
@@ -663,12 +682,21 @@ function openAdmSumModal(code,subKey,openDocs,opts){
    }
    const cNow=parseCar(code);
    if(!cNow.rows.length){_savingSum=false;saveBtn.disabled=false;toast("Нет данных для сохранения",true);return}
+   const freshDocs=(freshCar&&freshCar.docs&&typeof freshCar.docs==="object")?freshCar.docs:null;
+   const docsCount=freshDocs?Object.keys(freshDocs).filter(k=>freshDocs[k]).length:0;
    const nowMs=Date.now(),id=nowMs.toString(36);
    const rec={m:mk,t:nowMs,sum:cNow.sum,qty:cNow.qty,rows:cNow.rows};
-   await db.ref("cars/"+code).update({["hist/"+id]:rec,qty:null,docs:null,t:nowMs});
+   if(docsCount>0)rec.docsCount=docsCount;
+   const patch={["hist/"+id]:rec,qty:null,docs:null,t:nowMs};
+   if(docsCount>0)patch["histDocs/"+id]=freshDocs;
+   await db.ref("cars/"+code).update(patch);
    if(!S.CARS[code])S.CARS[code]={qty:{},t:0,docs:{},hist:{}};
    if(!S.CARS[code].hist)S.CARS[code].hist={};
    S.CARS[code].hist[id]=rec;
+   if(docsCount>0){
+    if(!S.CARS[code].histDocs)S.CARS[code].histDocs={};
+    S.CARS[code].histDocs[id]=freshDocs;
+   }
    S.CARS[code].qty={};
    S.CARS[code].docs={};
    S.CARS[code].t=nowMs;
@@ -695,9 +723,10 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   if(!await ask(delMsg,{title:"Удаление итога",okText:"Удалить",danger:true}))return;
   try{
    const patch={};
-   keysToDel.forEach(hk=>{patch[hk]=null});
-   await db.ref("cars/"+code+"/hist").update(patch);
+   keysToDel.forEach(hk=>{patch["hist/"+hk]=null;patch["histDocs/"+hk]=null});
+   await db.ref("cars/"+code).update(patch);
    if(S.CARS[code]&&S.CARS[code].hist)keysToDel.forEach(hk=>{delete S.CARS[code].hist[hk]});
+   if(S.CARS[code]&&S.CARS[code].histDocs)keysToDel.forEach(hk=>{delete S.CARS[code].histDocs[hk]});
    close();
    if(typeof Adm.draw==="function")Adm.draw();
    toast("Итог удалён");
@@ -810,7 +839,7 @@ function openAdmSumModal(code,subKey,openDocs,opts){
    }catch(err){toast("Ошибка удаления",true)}
    return;
   }
-  const dTog=e.target.closest("[data-doc-day-tog]");if(dTog){const d=dTog.closest(".adm-doc-day");if(d){d.classList.toggle("col");const ch=d.querySelector(".adm-doc-day-chv");if(ch)ch.textContent=d.classList.contains("col")?"▸":"▾"}return}const ed=e.target.closest("[data-doc-edit]");if(ed){openAdmDocEditModal(code,ed.dataset.docEdit);return}const dl=e.target.closest("[data-doc-del]");if(dl){cancelAdmDoc(code,dl.dataset.docDel,dl);return}const fb=e.target.closest("[data-aseg] button");if(fb){flt=fb.dataset.f;root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b===fb));apply();return}const tg=e.target.closest("[data-atog]");if(tg){const card=tg.closest(".sum-cat");if(card){card.classList.toggle("open");if(card.hasAttribute("data-docs-cat"))docsOpenState=card.classList.contains("open");if(card.hasAttribute("data-addr-cat"))ahOpenState=card.classList.contains("open");const ch=card.querySelector(".sum-chv");if(ch)ch.textContent=card.classList.contains("open")?"▾":"▸"}}});
+  const dTog=e.target.closest("[data-doc-day-tog]");if(dTog){const d=dTog.closest(".adm-doc-day");if(d){d.classList.toggle("col");const ch=d.querySelector(".adm-doc-day-chv");if(ch)ch.textContent=d.classList.contains("col")?"▸":"▾"}return}const ed=e.target.closest("[data-doc-edit]");if(ed){if(!isCur)return;openAdmDocEditModal(code,ed.dataset.docEdit);return}const dl=e.target.closest("[data-doc-del]");if(dl){if(!isCur)return;cancelAdmDoc(code,dl.dataset.docDel,dl);return}const fb=e.target.closest("[data-aseg] button");if(fb){flt=fb.dataset.f;root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b===fb));apply();return}const tg=e.target.closest("[data-atog]");if(tg){const card=tg.closest(".sum-cat");if(card){card.classList.toggle("open");if(card.hasAttribute("data-docs-cat"))docsOpenState=card.classList.contains("open");if(card.hasAttribute("data-addr-cat"))ahOpenState=card.classList.contains("open");const ch=card.querySelector(".sum-chv");if(ch)ch.textContent=card.classList.contains("open")?"▾":"▸"}}});
  root.addEventListener("input",e=>{if(e.target&&e.target.matches("[data-addrsrch]")){addrQ=e.target.value;applyAddrFilter();return}if(e.target&&e.target.matches("[data-docsrch]")){docQ=e.target.value;applyDocFilter();return}if(e.target&&e.target.matches("[data-asrch]")){q=e.target.value.trim().toLowerCase();apply()}});
  ov._refresh=()=>{const st=root.scrollTop;root.innerHTML=build(docsOpenState);
   if(saveBtn&&isCur){const cNow=parseCar(code);saveBtn.hidden=!(cNow.qty>0||cNow.sum>0)}
@@ -820,6 +849,22 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   if(docQ)applyDocFilter();
   if(addrQ)applyAddrFilter();
   root.scrollTop=st};
+ if(!isCur&&histDocsState!=="loaded"&&(+rec.docsCount||0)>0){
+  histDocsState="loading";
+  if(ov._refresh)ov._refresh();
+  Promise.all(grpKeys.map(hk=>db.ref("cars/"+code+"/histDocs/"+hk).once("value").then(s=>{
+   const val=s&&s.val?s.val():null;
+   if(!S.CARS[code])S.CARS[code]={qty:{},t:0,docs:{},hist:{}};
+   if(!S.CARS[code].histDocs)S.CARS[code].histDocs={};
+   S.CARS[code].histDocs[hk]=(val&&typeof val==="object")?val:{};
+  }))).then(()=>{
+   syncHistDocsFromCache();
+   if(ov.isConnected&&ov._refresh)ov._refresh();
+  }).catch(()=>{
+   histDocsState="error";
+   if(ov.isConnected&&ov._refresh)ov._refresh();
+  });
+ }
  if(isCur&&code!=="ADMIN"){
   try{
    db.ref("cars/"+code+"/addrHistory").once("value").then(snap=>{
@@ -863,7 +908,7 @@ function drawTotals(){
   h+="<div class=\"sum-dash sum-dash-btn\" data-act=\"subopen\" data-sub=\"cur\"><div class=\"sum-lbl\">Текущий месяц · открыть ›</div><div class=\"sum-top\"><div><div class=\"sum-val\">"+fm(c.sum)+" <span>"+CUR+"</span></div><div style=\"font-size:12px;color:#8b9bb4;margin-top:4px\">"+(c.crew.length?"<span>Экипаж</span>: <span data-no-i18n=\"1\">"+esc(c.crew.join(", "))+"</span>":"<span>Экипаж не назначен</span>")+"</div></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b>"+fm(c.qty)+"</b><span>штук</span></div>"+(curDocsCount?"<div class=\"sum-kpi\"><b style=\"color:#fde047\">"+curDocsCount+"</b><span>записей</span></div>":"")+"</div></div>"+(c.qty>0||c.sum>0||curDocsCount>0?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:12px;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csv-single-cur\" data-car=\""+esc(S.SEL)+"\">"+icDl+"<span>Открыть таблицу / Excel</span></button>":"")+"</div><div class=\"sec\">Сохранённые итоги</div>";
   const ks=Object.keys(c.hist).filter(k=>c.hist[k]).sort((a,b)=>{const x=c.hist[a],y=c.hist[b];return(y.m||"")<(x.m||"")?-1:(y.m||"")>(x.m||"")?1:(y.t||0)-(x.t||0)});
   if(!ks.length)h+="<div class=\"empty-box\">"+(S._carsHistLoading?"Загрузка архивов...":("У экипажа "+esc(S.SEL)+" нет сохранённых итогов."))+"</div>";
-  h+=ks.map(k=>{const x=c.hist[k];const dBtn=!isSubAdm()?"<button type=\"button\" class=\"xb\" data-act=\"del-car-hist\" data-car=\""+esc(S.SEL)+"\" data-hk=\""+esc(k)+"\" aria-label=\"Удалить\">✕</button>":"";return"<div class=\"mr\" style=\"cursor:pointer\" data-act=\"subopen\" data-sub=\""+esc(k)+"\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span> · <span>сохранено</span> <span>"+esc(ago(x.t))+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div>"+dBtn+"<span class=\"ar\">›</span></div>"}).join("");
+  h+=ks.map(k=>{const x=c.hist[k];const dc=+x.docsCount||0;const dBtn=!isSubAdm()?"<button type=\"button\" class=\"xb\" data-act=\"del-car-hist\" data-car=\""+esc(S.SEL)+"\" data-hk=\""+esc(k)+"\" aria-label=\"Удалить\">✕</button>":"";return"<div class=\"mr\" style=\"cursor:pointer\" data-act=\"subopen\" data-sub=\""+esc(k)+"\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span>"+(dc?" · "+dc+" док.":"")+" · <span>сохранено</span> <span>"+esc(ago(x.t))+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div>"+dBtn+"<span class=\"ar\">›</span></div>"}).join("");
  }
  g("view").innerHTML=h;
 }

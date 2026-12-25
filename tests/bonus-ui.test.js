@@ -204,6 +204,7 @@ function createRichBonusEnv(opts = {}) {
         ref: p => ({
           on: () => () => {},
           off: noop,
+          once: () => Promise.resolve({ val: () => null }),
           update: obj => {
             fbUpdates.push({ path: p, obj });
             return opts.failUpdate ? Promise.reject(new Error('offline')) : Promise.resolve();

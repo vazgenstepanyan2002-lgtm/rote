@@ -436,7 +436,7 @@
   const saveBtn=g('bnSave');if(saveBtn)saveBtn.disabled=true;
   const targetCar=CAR_CODE;
   try{
-   await firebase.database().ref('cars/'+targetCar+'/hist/'+k).remove();
+   await firebase.database().ref('cars/'+targetCar).update({['hist/'+k]:null,['histDocs/'+k]:null});
    if(CAR_CODE===targetCar){
     const h=HIST();delete h[k];
     histView();
@@ -538,15 +538,23 @@
   const cr=sumRows(),cs=sumOf(cr),cq=qtyOf(cr);
   let html='<div class="sum-dash sum-dash-btn" data-m="cur"><div class="sum-top"><div><div class="sum-lbl">Текущий месяц · открыть ›</div><div class="sum-val">'+fm(cs)+' <span>'+CUR+'</span></div></div><div class="sum-kpis"><div class="sum-kpi"><b>'+fm(cq)+'</b><span>штук</span></div></div></div></div>';
   html+='<div class="bn-sec">Архив по месяцам ('+ks.length+')</div>';
-  ks.forEach(k=>{const d=h[k];if(!d)return;html+=rowHtml(k,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'short'}),d.sum,d.qty,false)});
+  ks.forEach(k=>{const d=h[k];if(!d)return;const dc=+d.docsCount||0;const sub=new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'short'})+(dc>0?' · '+dc+' док.':'');html+=rowHtml(k,monthName(d.m||k),sub,d.sum,d.qty,false)});
   if(!ks.length)html+='<div class="bn-tip">Нажмите «💾 Сохранить», когда захотите зафиксировать итоги. Количества тогда обнулятся.</div>';
   const box=g('bnSmList');box.innerHTML=html;bindSumTools(box);
   g('bnSmTot').textContent=fm(cs)+' '+CUR;g('bnSmQty').textContent=fm(cq);
  }
- function detailView(rows,title,sub){
+ function detailView(rows,title,sub,histKey,docsCount){
   rows=Array.isArray(rows)?rows:[];
   const q=qtyOf(rows),box=g('bnSmList');
-  box.innerHTML=buildModernDetail(rows,title,sub,true);bindSumTools(box);
+  let html=buildModernDetail(rows,title,sub,true);
+  if(histKey&&docsCount>0){
+   const btn='<button type="button" class="bn-hist-docs-btn" data-hist-docs="'+esc(histKey)+'" data-hist-title="'+esc(title)+'" style="width:100%;margin:0 0 10px;padding:10px 14px;border-radius:12px;background:rgba(245,158,11,.14);border:1px solid rgba(251,191,36,.38);color:#fde047;font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">📜 <span>История накладных</span> (<span data-no-i18n="1">'+docsCount+'</span>)</button>';
+   const idx=html.indexOf('<div class="sum-tools">');
+   html=idx>=0?(html.slice(0,idx)+btn+html.slice(idx)):(html+btn);
+  }
+  box.innerHTML=html;bindSumTools(box);
+  const hBtn=box.querySelector('[data-hist-docs]');
+  if(hBtn)hBtn.onclick=()=>openDocsLog({histKey:hBtn.dataset.histDocs,title:hBtn.dataset.histTitle});
   g('bnSmTot').textContent=fm(sumOf(rows))+' '+CUR;g('bnSmQty').textContent=fm(q);
  }
  function showMonth(k){
@@ -555,7 +563,7 @@
   const d=HIST()[k];if(!d)return;
   const safeRows=Array.isArray(d.rows)?d.rows:[];
   CUR_VIEW={k:k,m:d.m||k,title:monthName(d.m||k),rows:safeRows};
-  setFoot(k);detailView(safeRows,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'long'}));
+  setFoot(k);detailView(safeRows,monthName(d.m||k),new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'long'}),k,+d.docsCount||0);
  }
  async function saveMonth(defaultMK){
   if(window.checkUserPerm&&!checkUserPerm('bon_save'))return;
@@ -575,10 +583,17 @@
   clearTimeout(_qtyTimer);_qtyTimer=null;
   clearTimeout(_manTimer);_manTimer=null;
   const now=new Date(),ts=now.getTime(),id=ts.toString(36);
-  const rec={m:mk,t:ts,sum:sumOf(rows),qty:qtyOf(rows),rows:rows};
   const targetCar=CAR_CODE;
   try{
-   await firebase.database().ref('cars/'+targetCar).update({['hist/'+id]:rec,qty:null,docs:null,t:ts});
+   const docsSnap=await firebase.database().ref('cars/'+targetCar+'/docs').once('value');
+   const rawDocs=docsSnap&&typeof docsSnap.val==='function'?docsSnap.val():null;
+   const hasDocs=!!(rawDocs&&typeof rawDocs==='object'&&Object.keys(rawDocs).length>0);
+   const docsCount=hasDocs?Object.keys(rawDocs).length:0;
+   const rec={m:mk,t:ts,sum:sumOf(rows),qty:qtyOf(rows),rows:rows};
+   if(docsCount>0)rec.docsCount=docsCount;
+   const patch={['hist/'+id]:rec,qty:null,docs:null,t:ts};
+   if(hasDocs)patch['histDocs/'+id]=rawDocs;
+   await firebase.database().ref('cars/'+targetCar).update(patch);
    if(CAR_CODE===targetCar){
     _qtyBuf={};_qtyCar='';
     _manBuf={};_manCar='';
@@ -706,20 +721,28 @@
   const c=PRE.find(x=>x.pk===pk),s=c&&c.subs.find(x=>x.sk===sk);
   return s?(is2?num(s.price2):num(s.price)):0;
  }
- async function openDocsLog(){
+ async function openDocsLog(opts){
   if(window.checkUserPerm&&!checkUserPerm('bon_docs'))return;
   if(!CAR_CODE){showNoCrewAlert();return}
-  flushQty();
-  flushManualLog();
+  const histKey=(opts&&typeof opts==='object'&&typeof opts.histKey==='string'&&opts.histKey)?opts.histKey:'';
+  const histTitle=(histKey&&typeof opts.title==='string')?opts.title:'';
+  if(!histKey){
+   flushQty();
+   flushManualLog();
+  }
   let m=g('bnDocsMdl');if(m)m.remove();m=document.createElement('div');m.id='bnDocsMdl';m.className='cm open';
-  m.innerHTML='<div class="cm-b ob-pk-box" style="max-width:420px;height:min(82dvh,580px);display:flex;flex-direction:column;padding:0;overflow:hidden"><div class="ob-pk-hd" style="padding:14px 16px;flex-shrink:0"><div><b>📜 История накладных</b><small><span>Экипаж</span> <span data-no-i18n="1">'+esc(CAR_CODE)+'</span></small></div><button type="button" class="pt-x" id="bdX">✕</button></div><div style="padding:8px 12px;background:rgba(0,0,0,.18);border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0"><input id="bdSearch" type="search" placeholder="🔍 Поиск по имени, накладной или товару..." style="width:100%;height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#f8fafc;font-size:12.5px;outline:none;box-sizing:border-box"></div><div class="ob-pk-list" id="bdList" style="flex:1;overflow:auto;padding:12px"><div class="pt-empty">Загрузка...</div></div></div>';
+  const subTitle='<span>Экипаж</span> <span data-no-i18n="1">'+esc(CAR_CODE)+'</span>'+(histTitle?' · <span data-no-i18n="1">'+esc(histTitle)+'</span>':'');
+  m.innerHTML='<div class="cm-b ob-pk-box" style="max-width:420px;height:min(82dvh,580px);display:flex;flex-direction:column;padding:0;overflow:hidden"><div class="ob-pk-hd" style="padding:14px 16px;flex-shrink:0"><div><b>📜 История накладных</b><small>'+subTitle+'</small></div><button type="button" class="pt-x" id="bdX">✕</button></div><div style="padding:8px 12px;background:rgba(0,0,0,.18);border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0"><input id="bdSearch" type="search" placeholder="🔍 Поиск по имени, накладной или товару..." style="width:100%;height:36px;padding:0 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#f8fafc;font-size:12.5px;outline:none;box-sizing:border-box"></div><div class="ob-pk-list" id="bdList" style="flex:1;overflow:auto;padding:12px"><div class="pt-empty">Загрузка...</div></div></div>';
   document.body.appendChild(m);const cl=()=>m.remove();g('bdX').onclick=cl;m.onclick=ev=>{if(ev.target===m)cl()};
   try{
    if(!fbReady()&&window._fbAuthReady){await Promise.race([window._fbAuthReady,new Promise((_,rej)=>setTimeout(()=>rej(new Error('auth')),6000))])}
    if(!fbReady())throw new Error('offline');
-   const val=(await firebase.database().ref('cars/'+CAR_CODE+'/docs').limitToLast(150).once('value')).val()||{};
+   const ref=histKey
+    ?firebase.database().ref('cars/'+CAR_CODE+'/histDocs/'+histKey)
+    :firebase.database().ref('cars/'+CAR_CODE+'/docs').limitToLast(150);
+   const val=(await ref.once('value')).val()||{};
    const allList=Object.keys(val).map(k=>val[k]).filter(Boolean).sort((a,b)=>(+b.t||0)-(+a.t||0)),box=g('bdList');if(!box)return;
-   if(!allList.length){box.innerHTML='<div class="pt-empty">Изменений пока нет.</div>';return}
+   if(!allList.length){box.innerHTML='<div class="pt-empty">'+(histKey?'Накладных за этот месяц нет.':'Изменений пока нет.')+'</div>';return}
 
    const normDocIt=v=>Array.isArray(v)?v.filter(Boolean):(v&&typeof v==='object'?Object.values(v).filter(Boolean):[]);
    const bonItemKey=(cd,z)=>{
@@ -997,7 +1020,7 @@
  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 
  window.openBon=openBon;window.closeBon=closeBon;
- window._bonusUi={num,r3,fm,sumRows,monthName,capName,rowHtml,buildModernDetail,exportBonusMonthCsv,saveMonth,resetQty,deleteMonth,bindCarPool,save,flushQty,queueManualLog,flushManualLog,openBon,pickMonth,copySum,getB:()=>B,getHist:HIST};
+ window._bonusUi={num,r3,fm,sumRows,monthName,capName,rowHtml,buildModernDetail,exportBonusMonthCsv,saveMonth,resetQty,deleteMonth,openDocsLog,bindCarPool,save,flushQty,queueManualLog,flushManualLog,openBon,pickMonth,copySum,getB:()=>B,getHist:HIST};
 
  const f=document.createElement('button');
  f.className='fab fab-l';f.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg><span>Бонусы</span>';f.onclick=()=>openBon(false);
