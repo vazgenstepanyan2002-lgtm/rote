@@ -533,4 +533,5 @@ test('Плавное закрытие шторок (Бонусы, Чат, Точ
   assert.ok(uiSrc.includes("!el.classList.contains('closing')"), 'isOpen должен учитывать класс closing');
   assert.ok(st.includes('z-index:96!important'), 'у .fab должен быть z-index:96 (под шторками, над дымкой)');
   assert.ok(st.includes('body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open) .fab'), 'док должен оставаться видимым под шторками Бонусы/Чат/Точки');
+  assert.ok(uiSrc.includes("el.id === 'bnMdl' || el.id === 'chatMdl' || el.id === 'ptMdl'"), 'syncDockNow не должен ставить dock-hide для Бонусов/Чата/Точек');
 });

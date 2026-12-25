@@ -320,7 +320,7 @@ document.addEventListener('click',e=>{
     let hasModal = false;
     for (let i = 0; i < els.length; i++) {
       const el = els[i];
-      if (el.hidden || el.id === 'permDenyMdl') continue;
+      if (el.hidden || el.id === 'permDenyMdl' || el.id === 'bnMdl' || el.id === 'chatMdl' || el.id === 'ptMdl') continue;
       if (el.classList.contains("open") || el.classList.contains("show")) { hasModal = true; break; }
       const st = getComputedStyle(el);
       if (st.display !== "none" && st.visibility !== "hidden" && parseFloat(st.opacity || "1") > 0.05) {
