@@ -3316,11 +3316,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
   animation:none!important;
 }
 #chatMdl .ch-row,
-#dmMdl .ch-row{
-  contain:layout paint;
-  content-visibility:auto;
-  contain-intrinsic-size:auto 64px;
-}
+#dmMdl .ch-row,
 #chatMdl .ch-list,
 #dmMdl .ch-list{
   contain:layout paint;

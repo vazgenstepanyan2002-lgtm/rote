@@ -689,6 +689,7 @@ test('ui.js и style.css: TAPVIB игнорирует программный cli
   const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
   const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.match(uiSrc, /TAPVIB[\s\S]{0,120}if\s*\(\s*!e\.isTrusted\s*\)\s*return/, 'TAPVIB должен игнорировать программные click');
-  assert.match(css, /#chatMdl\s+\.ch-row,\s*#dmMdl\s+\.ch-row\s*\{[^}]*content-visibility\s*:\s*auto/, 'строки чата должны использовать content-visibility:auto');
+  assert.match(css, /#chatMdl\s+\.ch-row,\s*#dmMdl\s+\.ch-row,\s*#chatMdl\s+\.ch-list,\s*#dmMdl\s+\.ch-list\s*\{[^}]*contain\s*:\s*layout paint/, 'строки чата должны использовать contain:layout paint');
+  assert.equal(/#chatMdl\s+\.ch-row[\s\S]{0,120}content-visibility\s*:\s*auto/.test(css), false, 'content-visibility:auto на .ch-row ломает scrollTop=scrollHeight при открытии шторки');
   assert.equal(/#chatMdl\s+\.ch-box,#dmMdl\s+\.ch-box\{[^}]*animation:shUp\s+\.2s/.test(css), false, 'на #chatMdl .ch-box не должно быть старой animation:shUp .2s');
 });

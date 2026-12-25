@@ -334,8 +334,9 @@
   function scrollChatBottom(box){
     if(!box)return;
     const go=()=>{box.scrollTop=box.scrollHeight;};
-    if(typeof requestAnimationFrame==="function")requestAnimationFrame(go);
-    else go();
+    if(typeof requestAnimationFrame==="function"){
+      requestAnimationFrame(()=>{go();requestAnimationFrame(go);});
+    }else go();
   }
   function avColor(s){
     const c=["#2563eb","#0891b2","#059669","#7c3aed","#db2777","#d97706","#4f46e5"];let h=0;
