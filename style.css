@@ -3258,7 +3258,8 @@ html.eb-liquid-svg .fab{
 
 /* ===== ПЛАВНОЕ ЗАКРЫТИЕ ШТОРОК (Бонусы, Чат, Точки) ===== */
 @keyframes shBgIn{from{opacity:0}to{opacity:1}}
-@keyframes shDown{from{transform:translateY(0)}to{transform:translateY(100%)}}
+@keyframes shUp{from{transform:translate3d(0,100%,0)}to{transform:translate3d(0,0,0)}}
+@keyframes shDown{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,100%,0)}}
 #bnMdl.open:not(.closing),
 #chatMdl.open:not(.closing),
 #ptMdl.open:not(.closing){
@@ -3478,4 +3479,7 @@ body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open)::after{
 .drag-closing .ocr-src-box{
   animation:none!important;
   will-change:transform;
+  backface-visibility:hidden!important;
+  -webkit-backface-visibility:hidden!important;
+  box-shadow:0 -6px 18px rgba(0,0,0,.55)!important;
 }

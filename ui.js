@@ -615,8 +615,11 @@ document.addEventListener('click',e=>{
   window.bindSheetDrag = function(overlay, box, handle, onClose) {
     if (!overlay || !box || !handle || handle._sheetDragBound) return;
     handle._sheetDragBound = true;
-    let startY = 0, startX = 0, startT = 0, dy = 0, dragging = false, snapTimer = null;
+    let startY = 0, startX = 0, startT = 0, dy = 0, boxH = 400, touchId = null;
+    let vY = 0, vT = 0, instVel = 0, dragging = false, snapTimer = null, dragRaf = 0;
+    const cancelRaf = () => { if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; } };
     const resetStyles = () => {
+      cancelRaf();
       box.style.transform = '';
       box.style.transition = '';
       box.style.removeProperty('animation');
@@ -625,67 +628,101 @@ document.addEventListener('click',e=>{
       overlay.style.pointerEvents = '';
       overlay.classList.remove('sheet-dragging');
     };
+    const paintDrag = () => {
+      dragRaf = 0;
+      box.style.transform = 'translate3d(0,' + dy + 'px,0)';
+      const ratio = Math.min(1, dy / boxH);
+      overlay.style.opacity = String(Math.max(0.15, 1 - ratio * 0.85));
+    };
+    const findTouch = list => {
+      for (let i = 0; i < list.length; i++) if (list[i].identifier === touchId) return list[i];
+      return null;
+    };
     handle.addEventListener('touchstart', e => {
       if (e.touches.length !== 1 || overlay.classList.contains('closing')) return;
       if (handle === box && e.target && e.target.closest && e.target.closest('.ios-set-body, #bnList, #bnSmList, .pt-list, .ch-list, .ob-pk-list')) return;
       if (e.target && e.target.closest && e.target.closest('button, a, input, select')) return;
       if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
-      startY = e.touches[0].clientY;
-      startX = e.touches[0].clientX;
-      startT = Date.now();
+      cancelRaf();
+      const t = e.touches[0];
+      touchId = t.identifier;
+      startY = vY = t.clientY;
+      startX = t.clientX;
+      startT = vT = Date.now();
+      instVel = 0;
       dy = 0;
+      boxH = box.offsetHeight || 400;
       dragging = false;
     }, { passive: true });
     handle.addEventListener('touchmove', e => {
-      if (e.touches.length !== 1 || !startT) return;
-      const curY = e.touches[0].clientY - startY;
-      const curX = e.touches[0].clientX - startX;
+      if (touchId === null || !startT) return;
+      const t = findTouch(e.touches);
+      if (!t) return;
+      const now = Date.now();
+      const curY = t.clientY - startY;
+      const curX = t.clientX - startX;
       if (!dragging) {
-        if (curY > 8 && Math.abs(curY) > Math.abs(curX)) dragging = true;
-        else if (Math.abs(curX) > 12 || curY < -8) { startT = 0; return; }
-        else return;
+        if (curY > 7 && Math.abs(curY) > Math.abs(curX)) {
+          dragging = true;
+          overlay.classList.add('sheet-dragging');
+          box.style.setProperty('animation', 'none', 'important');
+          box.style.transition = 'none';
+          overlay.style.transition = 'none';
+        } else if (Math.abs(curX) > 12 || curY < -8) {
+          startT = 0; touchId = null; return;
+        } else return;
       }
       if (e.cancelable) e.preventDefault();
       dy = Math.max(0, curY);
-      box.style.setProperty('animation', 'none', 'important');
-      box.style.transition = 'none';
-      box.style.transform = 'translateY(' + dy + 'px)';
-      const h = box.offsetHeight || 400;
-      const ratio = Math.min(1, dy / h);
-      overlay.classList.add('sheet-dragging');
-      overlay.style.transition = 'none';
-      overlay.style.opacity = String(Math.max(0.15, 1 - ratio * 0.85));
+      const dtV = now - vT;
+      if (dtV >= 40) {
+        instVel = (t.clientY - vY) / dtV;
+        vY = t.clientY;
+        vT = now;
+      }
+      if (!dragRaf) dragRaf = requestAnimationFrame(paintDrag);
     }, { passive: false });
     const finish = e => {
-      if (!dragging) { startT = 0; return; }
-      const dt = Math.max(1, Date.now() - startT);
-      const vel = dy / dt;
-      const h = box.offsetHeight || 400;
+      if (!dragging) { startT = 0; touchId = null; return; }
+      cancelRaf();
+      const now = Date.now();
+      const dtV = now - vT;
+      if (dtV > 0 && e.changedTouches) {
+        const ct = findTouch(e.changedTouches);
+        if (ct) instVel = (ct.clientY - vY) / Math.max(1, dtV);
+      }
+      const distClose = dy > Math.min(120, boxH * 0.25);
+      const flickClose = dy > 28 && instVel > 0.35;
+      const pulledBack = instVel < -0.25;
+      const shouldClose = e.type !== 'touchcancel' && !pulledBack && (distClose || flickClose);
       dragging = false;
       startT = 0;
+      touchId = null;
       overlay.classList.remove('sheet-dragging');
-      const shouldClose = e.type !== 'touchcancel' && (dy > Math.min(120, h * 0.25) || (dy > 35 && vel > 0.45));
       if (shouldClose) {
         if (overlay._closeTimer) { clearTimeout(overlay._closeTimer); overlay._closeTimer = null; }
+        const rem = Math.max(0, boxH - dy);
+        const dur = Math.max(150, Math.min(260, Math.round(rem / Math.max(1.2, instVel || 1.2))));
         overlay.classList.add('closing', 'drag-closing');
         overlay.style.pointerEvents = 'none';
+        box.style.transform = 'translate3d(0,' + dy + 'px,0)';
         void box.offsetWidth;
-        box.style.transition = 'transform .28s cubic-bezier(.32,0,.2,1)';
-        box.style.transform = 'translateY(100%)';
-        overlay.style.transition = 'opacity .28s ease';
+        box.style.transition = 'transform ' + dur + 'ms cubic-bezier(.32,0,.2,1)';
+        box.style.transform = 'translate3d(0,100%,0)';
+        overlay.style.transition = 'opacity ' + dur + 'ms ease';
         overlay.style.opacity = '0';
         overlay._closeTimer = setTimeout(() => {
           overlay._closeTimer = null;
           overlay.classList.remove('open', 'closing', 'drag-closing');
           resetStyles();
           if (typeof onClose === 'function') onClose(true);
-        }, 290);
+        }, dur + 25);
       } else {
-        box.style.transition = 'transform .32s cubic-bezier(.22,1,.36,1)';
-        box.style.transform = 'translateY(0)';
-        overlay.style.transition = 'opacity .28s ease';
+        box.style.transition = 'transform 260ms cubic-bezier(.22,1,.36,1)';
+        box.style.transform = 'translate3d(0,0,0)';
+        overlay.style.transition = 'opacity 240ms ease';
         overlay.style.opacity = '';
-        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 330);
+        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 280);
       }
     };
     handle.addEventListener('touchend', finish, { passive: true });

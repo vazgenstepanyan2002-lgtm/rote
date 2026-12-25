@@ -569,6 +569,9 @@ test('Окно Профиль не закрывается при открыти�
 test('Свайп настроек #setMdl и плавное закрытие шторок без перезапуска shUp', () => {
   const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
   assert.ok(uiSrc.includes("overlay.classList.add('sheet-dragging')"), 'bindSheetDrag должен добавлять sheet-dragging');
+  assert.ok(uiSrc.includes('requestAnimationFrame(paintDrag)'), 'bindSheetDrag должен батчить кадры через requestAnimationFrame');
+  assert.ok(uiSrc.includes("translate3d(0,"), 'bindSheetDrag должен использовать GPU translate3d');
+  assert.ok(uiSrc.includes('boxH = box.offsetHeight || 400'), 'высота шторки должна кешироваться один раз в touchstart');
   assert.ok(!uiSrc.includes('sheet-ready-close'), 'цветная подсветка порога sheet-ready-close должна быть убрана');
   assert.ok(uiSrc.includes('.ios-set-body'), 'bindSheetDrag должен пропускать скролл внутри .ios-set-body');
 
@@ -578,5 +581,7 @@ test('Свайп настроек #setMdl и плавное закрытие ш�
   const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.ok(!st.includes('animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;'), 'не должно быть базовых shUp .2s!important, перезапускающих анимацию при drag-closing');
   assert.ok(!st.includes('.sheet-ready-close'), 'цвета чёлки .sheet-ready-close должны быть убраны');
+  assert.ok(st.includes('@keyframes shDown{from{transform:translate3d(0,0,0)}to{transform:translate3d(0,100%,0)}}'), 'shDown должен использовать GPU translate3d');
+  assert.ok(st.includes('backface-visibility:hidden!important'), 'при свайпе должна быть оптимизация слоя GPU');
   assert.ok(st.includes('.drag-closing .bn-b'), 'на .drag-closing .bn-b должно быть animation:none!important');
 });
