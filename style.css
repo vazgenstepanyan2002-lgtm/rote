@@ -3489,3 +3489,6 @@ body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open)::after{
   -webkit-backface-visibility:hidden!important;
   box-shadow:0 -6px 18px rgba(0,0,0,.55)!important;
 }
+body::after{
+  background:linear-gradient(180deg,rgba(5,9,18,0) 0%,rgba(5,9,18,.28) 100%)!important;
+}

@@ -1,31 +1,31 @@
 [
   {
-    "v": "20261225232524",
+    "v": "20261225233737",
     "items": [
       {
-        "ru": "Починить свайп Профиля и дёргание при откате свайпа (v20261225232017)",
-        "hy": "Ուղղել պրոֆիլի սահումը և ցնցումները սահումը հետ գլորելիս (v20261225232017)",
-        "en": "Fix Profile swipe and jerking when rolling back the swipe (v20261225232017)"
+        "ru": "Обновлён дизайн главного экрана, бонусов, точек, истории и всех окон в едином тёмном стиле",
+        "hy": "Թարմացվել է գլխավոր էկրանի, բոնուսների, կետերի, պատմության և բոլոր պատուհանների դիզայնը միասնական մուգ ոճով",
+        "en": "Updated the design of the home screen, bonuses, points, history, and all sheets in a unified dark style"
       },
       {
-        "ru": "Сделать закрытие всех шторок мягче и спокойнее (380мс) (v20261225231345)",
-        "hy": "Դարձրեք բոլոր վարագույրների փակումը ավելի մեղմ և հանգիստ (380 մս) (v20261225231345)",
-        "en": "Make closing all curtains softer and quieter (380ms) (v20261225231345)"
+        "ru": "Добавлено плавное открытие, закрытие и закрытие окон свайпом вниз за верхнюю часть",
+        "hy": "Ավելացվել է պատուհանների սահուն բացում, փակում և փակում վերևից ներքև սահեցնելով",
+        "en": "Added smooth opening, closing, and swipe-down gesture to dismiss sheets"
       },
       {
-        "ru": "Оптимизация свайпов шторок под 60+ FPS (rAF, translate3d, мгновенная скорость) (v20261225231034)",
-        "hy": "Վարագույրների սահեցման օպտիմիզացում 60+ FPS-ի համար (rAF, translate3d, ակնթարթային արագություն) (v20261225231034)",
-        "en": "Optimization of curtain swipes for 60+ FPS (rAF, translate3d, instant speed) (v20261225231034)"
+        "ru": "Ускорено открытие общего и личного чата, улучшена плавность на всех телефонах",
+        "hy": "Արագացվել է ընդհանուր և անձնական չատերի բացումը, բարելավվել է սահունությունը բոլոր հեռախոսներում",
+        "en": "Faster opening of group and direct chats with smoother animations on all phones"
       },
       {
-        "ru": "Убрать цвета чёлки и исправить прыжок shUp при свайпе шторок (v20261225230556)",
-        "hy": "Հեռացրեք խոպոպի գույները և շտկեք shUp jump-ը վարագույրները սահեցնելիս (v20261225230556)",
-        "en": "Remove bang colors and fix shUp jump when swiping curtains (v20261225230556)"
+        "ru": "Окно выбора языка и Профиль больше не закрываются при переключении языка или переходе в настройки и сообщения",
+        "hy": "Լեզվի ընտրության և Պրոֆիլի պատուհաններն այլևս չեն փակվում լեզուն փոխելիս կամ կարգավորումներ ու հաղորդագրություններ բացելիս",
+        "en": "Language picker and Profile no longer close when switching language or opening settings and messages"
       },
       {
-        "ru": "Починить свайп в Настройках и цвет чёлки при перетягивании (v20261225230051)",
-        "hy": "Կարգավորումների մեջ շտկել սահեցրածը և քաշելիս հարվածել գույնը (v20261225230051)",
-        "en": "Fix swipe in Settings and bang color when dragging (v20261225230051)"
+        "ru": "Улучшен калькулятор бонусов: аккуратные кнопки подсчёта, чистые иконки и удобный итог",
+        "hy": "Բարելավվել է բոնուսների հաշվիչը՝ կոկիկ հաշվարկի կոճակներ, մաքուր պատկերակներ և հարմար ամփոփում",
+        "en": "Improved the bonus calculator with cleaner steppers, icons, and summary card"
       }
     ]
   },
@@ -33,29 +33,19 @@
     "v": "20261225125705",
     "items": [
       {
-        "ru": "Убраны тестовые фоны, оставлено только фото с машиной (bg.webp)",
-        "hy": "Հեռացվել է թեստային ֆոնը՝ թողնելով միայն մեքենայի լուսանկարը (bg.webp)",
-        "en": "Removed test backgrounds, leaving only the photo with the car (bg.webp)"
+        "ru": "Статус «В сети» в профиле теперь обновляется в реальном времени",
+        "hy": "«Առցանց» կարգավիճակը պրոֆիլում այժմ թարմացվում է իրական ժամանակում",
+        "en": "Online status in the profile now updates in real time"
       },
       {
-        "ru": "Исправлено открытие админ-панели (NavBack.suspend и DOMContentLoaded)",
-        "hy": "Ուղղվել է ադմինիստրատորի վահանակի բացումը (NavBack.suspend և DOMContentLoaded)",
-        "en": "Fixed opening the admin panel (NavBack.suspend and DOMContentLoaded)"
+        "ru": "Накладные теперь сохраняются вместе с итогами месяца в архиве",
+        "hy": "Ապրանքագրերն այժմ պահպանվում են ամսվա ամփոփման հետ միասին արխիվում",
+        "en": "Invoices are now saved together with monthly totals in the archive"
       },
       {
-        "ru": "Переводы hy/en в changelog.json для версии 20261225122701",
-        "hy": "hy/en-ի թարգմանությունները changelog.json-ում 20261225122701 տարբերակի համար",
-        "en": "Translations of hy/en in changelog.json for version 20261225122701"
-      },
-      {
-        "ru": "Единый стек кнопки Назад (NavBack) для всех окон приложения и админки",
-        "hy": "Հետադարձ կոճակների մեկ փաթեթ (NavBack) բոլոր հավելվածների և ադմինիստրատորների պատուհանների համար",
-        "en": "A single stack of Back buttons (NavBack) for all application and admin windows"
-      },
-      {
-        "ru": "Единая навигация системной кнопкой «Назад» по всем окнам приложения и админки",
-        "hy": "Համակարգային «Հետ» կոճակի միասնական նավիգացիա հավելվածի և ադմինի բոլոր պատուհանների համար",
-        "en": "Unified Android Back button navigation stack across all app and admin windows"
+        "ru": "Улучшена работа кнопки «Назад» во всех окнах приложения",
+        "hy": "Բարելավվել է «Հետ» կոճակի աշխատանքը հավելվածի բոլոր պատուհաններում",
+        "en": "Improved Back button navigation across all screens"
       }
     ]
   },
@@ -78,9 +68,9 @@
     "v": "20261219012354",
     "items": [
       {
-        "ru": "Офлайн-очередь, миграция истории адресов, классы стилей, UX и автотесты",
-        "hy": "Օֆլայն հերթ, հասցեների պատմության տեղափոխում, ոճի դասեր, UX և ավտոթեստեր",
-        "en": "Offline queue, address history migration, CSS classes, UX polish, and tests"
+        "ru": "Улучшена работа истории адресов и сохранение данных при слабом интернете",
+        "hy": "Բարելավվել է հասցեների պատմության աշխատանքը և տվյալների պահպանումը թույլ ինտերնետի դեպքում",
+        "en": "Improved address history and data saving on weak internet connections"
       },
       {
         "ru": "История накладных свёрнута по умолчанию при открытии и обновлении",

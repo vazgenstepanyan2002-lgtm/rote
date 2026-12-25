@@ -225,10 +225,10 @@ window.openChangelogModal=async function(curVer){
     +'</div>';
   }).join('');
  }
- m.innerHTML='<div class="sheet-b"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="verChX">✕</button>'
+ m.innerHTML='<div class="sheet-b" style="padding-bottom:0"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="verChX">✕</button>'
   +'<div style="font-size:18px;font-weight:800;color:#f8fafc;margin-bottom:4px">История обновлений</div>'
   +(v?'<div style="font-size:12.5px;color:#94a3b8;margin-bottom:14px" data-no-i18n="1">'+_e(fmtV(v))+'</div>':'<div style="margin-bottom:12px"></div>')
-  +'<div class="ver-ch-list" style="max-height:60vh;overflow-y:auto;padding-right:2px">'+body+'</div></div>';
+  +'<div class="ver-ch-list" style="max-height:60vh;overflow-y:auto;padding-right:2px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))">'+body+'</div></div>';
  document.body.appendChild(m);
  const close=instant=>{if(!instant&&window.closeSheet)window.closeSheet(m,()=>m.remove());else m.remove()};
  m.onclick=ev=>{if(ev.target===m)close()};
