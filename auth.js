@@ -727,7 +727,7 @@
     m.addEventListener("touchmove", ev => { if (!ev.target.closest(".ios-set-body")) ev.preventDefault(); }, { passive: false });
     g("stX").onclick = () => close();
     m.onclick = ev => { if (ev.target === m) close(); };
-    if (window.bindSheetDrag) window.bindSheetDrag(m, m.querySelector('.ios-set'), m.querySelector('.ios-set-hd'), () => close(true));
+    if (window.bindSheetDrag) window.bindSheetDrag(m, m.querySelector('.ios-set'), m.querySelector('.ios-set'), () => close(true));
 
     m.querySelectorAll("#stNav button").forEach(b => b.onclick = () => {
       lsSet("NAV", b.dataset.v);

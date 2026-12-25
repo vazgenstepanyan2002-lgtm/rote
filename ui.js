@@ -587,7 +587,7 @@ document.addEventListener('click',e=>{
   window.openSheet = function(el) {
     if (!el) return;
     if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
-    el.classList.remove('closing', 'drag-closing');
+    el.classList.remove('closing', 'drag-closing', 'sheet-dragging', 'sheet-ready-close');
     el.style.opacity = '';
     el.style.transition = '';
     el.style.pointerEvents = '';
@@ -615,7 +615,7 @@ document.addEventListener('click',e=>{
   window.bindSheetDrag = function(overlay, box, handle, onClose) {
     if (!overlay || !box || !handle || handle._sheetDragBound) return;
     handle._sheetDragBound = true;
-    let startY = 0, startX = 0, startT = 0, dy = 0, dragging = false, snapTimer = null;
+    let startY = 0, startX = 0, startT = 0, dy = 0, dragging = false, readyHaptic = false, snapTimer = null;
     const resetStyles = () => {
       box.style.transform = '';
       box.style.transition = '';
@@ -623,9 +623,11 @@ document.addEventListener('click',e=>{
       overlay.style.opacity = '';
       overlay.style.transition = '';
       overlay.style.pointerEvents = '';
+      overlay.classList.remove('sheet-dragging', 'sheet-ready-close');
     };
     handle.addEventListener('touchstart', e => {
       if (e.touches.length !== 1 || overlay.classList.contains('closing')) return;
+      if (handle === box && e.target && e.target.closest && e.target.closest('.ios-set-body, #bnList, #bnSmList, .pt-list, .ch-list, .ob-pk-list')) return;
       if (e.target && e.target.closest && e.target.closest('button, a, input, select')) return;
       if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
       startY = e.touches[0].clientY;
@@ -633,6 +635,7 @@ document.addEventListener('click',e=>{
       startT = Date.now();
       dy = 0;
       dragging = false;
+      readyHaptic = false;
     }, { passive: true });
     handle.addEventListener('touchmove', e => {
       if (e.touches.length !== 1 || !startT) return;
@@ -650,6 +653,15 @@ document.addEventListener('click',e=>{
       box.style.transform = 'translateY(' + dy + 'px)';
       const h = box.offsetHeight || 400;
       const ratio = Math.min(1, dy / h);
+      overlay.classList.add('sheet-dragging');
+      const isReady = dy > Math.min(120, h * 0.25);
+      overlay.classList.toggle('sheet-ready-close', isReady);
+      if (isReady && !readyHaptic) {
+        readyHaptic = true;
+        if (window.vib) try { window.vib(10); } catch (err) {}
+      } else if (!isReady) {
+        readyHaptic = false;
+      }
       overlay.style.transition = 'none';
       overlay.style.opacity = String(Math.max(0.15, 1 - ratio * 0.85));
     }, { passive: false });
@@ -660,6 +672,8 @@ document.addEventListener('click',e=>{
       const h = box.offsetHeight || 400;
       dragging = false;
       startT = 0;
+      readyHaptic = false;
+      overlay.classList.remove('sheet-dragging', 'sheet-ready-close');
       const shouldClose = e.type !== 'touchcancel' && (dy > Math.min(120, h * 0.25) || (dy > 35 && vel > 0.45));
       if (shouldClose) {
         if (overlay._closeTimer) { clearTimeout(overlay._closeTimer); overlay._closeTimer = null; }

@@ -3454,3 +3454,73 @@ body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open)::after{
 #verChMdl{
   z-index:270!important;
 }
+
+/* ===== ЦВЕТ ЧЁЛКИ ПРИ СВАЙПЕ ВНИЗ ===== */
+#setMdl .sheet-grab,
+#verChMdl .sheet-grab{
+  touch-action:none!important;
+}
+.sheet-grab,
+#bnMdl .bn-b::before,
+#bnSm .bn-b::before,
+#chatMdl .ch-box::before,
+#dmMdl .ch-box::before,
+#ptMdl .pt-box::before,
+#ptAddMdl .pt-box::before,
+#histMdl .pt-box::before,
+#lgM .cm-b::before,
+#cm .cm-b::before,
+#mPick .cm-b::before,
+#bnDocsMdl .ob-pk-box::before,
+#ocrCatMdl .ob-pk-box::before,
+#ocrBonMdl .ob-box::before,
+#ocrSrcMdl .ocr-src-box::before,
+#kzMdl .kz-box::before,
+#noCrewMdl .nc-box::before,
+#prevMonthMdl .nc-box::before{
+  transition:background .16s ease,width .16s ease,box-shadow .16s ease!important;
+}
+.sheet-dragging .sheet-grab,
+#bnMdl.sheet-dragging .bn-b::before,
+#bnSm.sheet-dragging .bn-b::before,
+#chatMdl.sheet-dragging .ch-box::before,
+#dmMdl.sheet-dragging .ch-box::before,
+#ptMdl.sheet-dragging .pt-box::before,
+#ptAddMdl.sheet-dragging .pt-box::before,
+#histMdl.sheet-dragging .pt-box::before,
+#lgM.sheet-dragging .cm-b::before,
+#cm.sheet-dragging .cm-b::before,
+#mPick.sheet-dragging .cm-b::before,
+#bnDocsMdl.sheet-dragging .ob-pk-box::before,
+#ocrCatMdl.sheet-dragging .ob-pk-box::before,
+#ocrBonMdl.sheet-dragging .ob-box::before,
+#ocrSrcMdl.sheet-dragging .ocr-src-box::before,
+#kzMdl.sheet-dragging .kz-box::before,
+#noCrewMdl.sheet-dragging .nc-box::before,
+#prevMonthMdl.sheet-dragging .nc-box::before{
+  width:48px!important;
+  background:#38bdf8!important;
+  box-shadow:0 0 12px rgba(56,189,248,.55)!important;
+}
+.sheet-ready-close .sheet-grab,
+#bnMdl.sheet-ready-close .bn-b::before,
+#bnSm.sheet-ready-close .bn-b::before,
+#chatMdl.sheet-ready-close .ch-box::before,
+#dmMdl.sheet-ready-close .ch-box::before,
+#ptMdl.sheet-ready-close .pt-box::before,
+#ptAddMdl.sheet-ready-close .pt-box::before,
+#histMdl.sheet-ready-close .pt-box::before,
+#lgM.sheet-ready-close .cm-b::before,
+#cm.sheet-ready-close .cm-b::before,
+#mPick.sheet-ready-close .cm-b::before,
+#bnDocsMdl.sheet-ready-close .ob-pk-box::before,
+#ocrCatMdl.sheet-ready-close .ob-pk-box::before,
+#ocrBonMdl.sheet-ready-close .ob-box::before,
+#ocrSrcMdl.sheet-ready-close .ocr-src-box::before,
+#kzMdl.sheet-ready-close .kz-box::before,
+#noCrewMdl.sheet-ready-close .nc-box::before,
+#prevMonthMdl.sheet-ready-close .nc-box::before{
+  width:54px!important;
+  background:#fb7185!important;
+  box-shadow:0 0 14px rgba(251,113,133,.6)!important;
+}
