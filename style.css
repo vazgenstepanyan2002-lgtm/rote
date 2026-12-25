@@ -3293,3 +3293,18 @@ html.eb-liquid-svg .fab{
 #ptMdl .pt-hd{
   touch-action:none!important;
 }
+.fab,
+.fab-l,
+.fab-c,
+.fab-r{
+  z-index:96!important;
+}
+body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open) .fab,
+html.eb-liquid-svg body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open) .fab{
+  opacity:1!important;
+  visibility:visible!important;
+  pointer-events:none!important;
+}
+body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
+  opacity:1!important;
+}

@@ -531,4 +531,6 @@ test('Плавное закрытие шторок (Бонусы, Чат, Точ
   assert.ok(uiSrc.includes('window.closeSheet = function'), 'ui.js должен экспортировать window.closeSheet');
   assert.ok(uiSrc.includes('window.bindSheetDrag = function'), 'ui.js должен экспортировать window.bindSheetDrag');
   assert.ok(uiSrc.includes("!el.classList.contains('closing')"), 'isOpen должен учитывать класс closing');
+  assert.ok(st.includes('z-index:96!important'), 'у .fab должен быть z-index:96 (под шторками, над дымкой)');
+  assert.ok(st.includes('body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open) .fab'), 'док должен оставаться видимым под шторками Бонусы/Чат/Точки');
 });
