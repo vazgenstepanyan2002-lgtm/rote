@@ -426,3 +426,13 @@ test('Выбор языка в #lgM не закрывает окно и обно
   assert.ok(!m[1].includes("m.classList.remove('open')"), 'окно #lgM не должно закрываться при выборе языка');
   assert.ok(m[1].includes("classList.toggle('on',x.dataset.l===L)"), 'класс on должен обновляться по текущему языку L');
 });
+
+test('Telegram / iOS Dark стиль главного экрана: сохранён bg.webp, матовые карточки и .fab без blur', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(st.includes('TELEGRAM / iOS DARK — ГЛАВНЫЙ ЭКРАН'), 'должна быть секция темы главного экрана');
+  const sec = st.slice(st.indexOf('TELEGRAM / iOS DARK — ГЛАВНЫЙ ЭКРАН'));
+  assert.ok(sec.includes('url(bg.webp)'), 'фоновое фото bg.webp должно сохраняться');
+  assert.ok(sec.includes('#182234') && sec.includes('rgba(17,24,39,.92)'), 'должны использоваться матовые цвета Telegram/iOS Dark');
+  assert.ok(sec.includes('html.eb-liquid-svg .fab'), 'должен переопределяться стиль .fab при включённой SVG-линзе');
+  assert.ok(sec.includes('backdrop-filter:none!important'), 'на .fab и карточках должен отключаться тяжёлый backdrop-filter');
+});

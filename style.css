@@ -2077,3 +2077,222 @@ body:has(.cm.open) a.nav::after{
   animation:none!important;
   opacity:0!important;
 }
+
+/* ===== TELEGRAM / iOS DARK — ГЛАВНЫЙ ЭКРАН ===== */
+body::before{
+  background:
+    linear-gradient(180deg, rgba(7,12,24,.64) 0%, rgba(10,16,30,.58) 45%, rgba(6,10,20,.82) 100%),
+    url(bg.webp) center/cover no-repeat!important;
+}
+
+.inst-bar{
+  background:rgba(17,24,39,.94)!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  border-radius:14px!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.45)!important;
+}
+
+h2{
+  background:rgba(17,24,39,.92)!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  border-radius:18px!important;
+  box-shadow:0 10px 28px rgba(0,0,0,.45)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.hdr-l>span{text-shadow:none!important}
+.badge,.online-badge,#onlineBadge,.hdr-usr,.hdr-lg{
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  box-shadow:none!important;
+  color:#f1f5f9!important;
+}
+.badge svg{color:#facc15!important}
+
+.grp{
+  background:rgba(17,24,39,.92)!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:18px!important;
+  box-shadow:0 12px 30px rgba(0,0,0,.44)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+
+.inp-w input{
+  background:#0d1320!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:12px!important;
+  color:#f8fafc!important;
+  box-shadow:none!important;
+}
+.inp-w input:focus{
+  border-color:#38bdf8!important;
+  background:#0d1320!important;
+  box-shadow:0 0 0 3px rgba(56,189,248,.16)!important;
+}
+.grp.top #sg{
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.08)!important;
+  border-radius:14px!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  box-shadow:0 12px 28px rgba(0,0,0,.5)!important;
+}
+
+button[onclick="add()"],
+button[onclick="go()"],
+#histBtn,
+#clrBtn,
+#clrRouteBtn,
+#mapBtn,
+a.nav{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  border-radius:13px!important;
+  text-shadow:none!important;
+}
+button[onclick="add()"]::before,
+button[onclick="go()"]::before,
+#histBtn::before,
+#clrBtn::before,
+#clrRouteBtn::before,
+#mapBtn::before,
+a.nav::before,
+button[onclick="add()"]::after,
+button[onclick="go()"]::after,
+#histBtn::after,
+#clrBtn::after,
+#clrRouteBtn::after,
+#mapBtn::after,
+a.nav::after{
+  content:none!important;
+  animation:none!important;
+  opacity:0!important;
+}
+
+button[onclick="add()"],
+button[onclick="go()"]{
+  background:#132929!important;
+  background-color:#132929!important;
+  border:1px solid rgba(16,185,129,.42)!important;
+  color:#6ee7b7!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.28)!important;
+}
+#histBtn,
+#mapBtn{
+  background:#182234!important;
+  border:1px solid rgba(56,189,248,.22)!important;
+  color:#7dd3fc!important;
+  box-shadow:none!important;
+}
+#clrBtn,
+#clrRouteBtn{
+  background:#182234!important;
+  border:1px solid rgba(239,68,68,.24)!important;
+  color:#f87171!important;
+  box-shadow:none!important;
+}
+a.nav{
+  background:#23221a!important;
+  border:1px solid rgba(250,204,21,.36)!important;
+  color:#fde047!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.28)!important;
+}
+
+.sh-seg{
+  background:#0d1320!important;
+  border:1px solid rgba(255,255,255,.08)!important;
+  border-radius:12px!important;
+  padding:3px!important;
+  box-shadow:none!important;
+}
+.sh-seg button{
+  border-radius:9px!important;
+  color:#94a3b8!important;
+}
+.sh-seg button#shDay.on,
+.sh-seg button#shNight.on{
+  background:#263349!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  color:#ffffff!important;
+  box-shadow:0 2px 6px rgba(0,0,0,.35)!important;
+  text-shadow:none!important;
+}
+.sh-seg button#shDay.on svg{color:#facc15!important}
+.sh-seg button#shNight.on svg{color:#818cf8!important}
+
+.grp .ret-box{
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.07)!important;
+  border-radius:14px!important;
+  box-shadow:none!important;
+}
+.ret-box:has(input:checked){
+  background:#182732!important;
+  border-color:rgba(16,185,129,.35)!important;
+}
+.ret-sw{
+  background:#263349!important;
+  border:none!important;
+  box-shadow:none!important;
+}
+.ret-box input:checked+.ret-sw{
+  background:#10b981!important;
+  border:none!important;
+}
+
+ol#l:not(:empty),
+#o{
+  background:rgba(17,24,39,.92)!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  border-radius:18px!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  box-shadow:0 12px 30px rgba(0,0,0,.44)!important;
+}
+.l-tog{
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.08)!important;
+  border-radius:14px!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  box-shadow:none!important;
+}
+ol#l li,
+#o ol li{
+  background:#182234!important;
+  border:1px solid rgba(255,255,255,.07)!important;
+  border-radius:13px!important;
+  box-shadow:none!important;
+  color:#f1f5f9!important;
+  text-shadow:none!important;
+}
+ol#l li::before,
+#o ol li::before{
+  background:rgba(16,185,129,.22)!important;
+  border:1px solid rgba(16,185,129,.42)!important;
+  color:#6ee7b7!important;
+  box-shadow:none!important;
+}
+
+.fab,
+.fab-l,
+.fab-c,
+.fab-r,
+html.eb-liquid-svg .fab{
+  background:rgba(17,24,39,.95)!important;
+  border:1px solid rgba(255,255,255,.12)!important;
+  border-radius:16px!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.55)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  color:#f1f5f9!important;
+}
+.fab::before{content:none!important}
+.fab span{text-shadow:none!important}
+.fab-l svg{color:#facc15!important;filter:none!important}
+.fab-c svg{color:#34d399!important;filter:none!important}
+.fab-r svg{color:#38bdf8!important;filter:none!important}
+.fab:active{background:#182234!important}
