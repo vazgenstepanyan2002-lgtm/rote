@@ -2315,7 +2315,6 @@ html.eb-liquid-svg .fab{
   border-top:1px solid rgba(255,255,255,.12)!important;
   border-radius:26px 26px 0 0!important;
   box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;
-  animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
 }
 #bnMdl .bn-b::before{
   top:10px!important;
@@ -2478,7 +2477,6 @@ html.eb-liquid-svg .fab{
   border-top:1px solid rgba(255,255,255,.12)!important;
   border-radius:26px 26px 0 0!important;
   box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;
-  animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
 }
 #histMdl .pt-box::before{
   top:10px!important;
@@ -2548,7 +2546,6 @@ html.eb-liquid-svg .fab{
   border-top:1px solid rgba(255,255,255,.12)!important;
   border-radius:26px 26px 0 0!important;
   box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;
-  animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
 }
 #ptMdl .pt-box::before,
 #ptAddMdl .pt-box::before{
@@ -2798,7 +2795,6 @@ html.eb-liquid-svg .fab{
   border-top:1px solid rgba(255,255,255,.12)!important;
   border-radius:26px 26px 0 0!important;
   box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;
-  animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
 }
 #bnDocsMdl .ob-pk-box,
 #ocrCatMdl .ob-pk-box{
@@ -3056,7 +3052,6 @@ html.eb-liquid-svg .fab{
   box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;
   backdrop-filter:none!important;
   -webkit-backdrop-filter:none!important;
-  animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
 }
 #cm .cm-b::before,
 #lgM .cm-b::before,
@@ -3162,7 +3157,6 @@ html.eb-liquid-svg .fab{
   border-radius:26px 26px 0 0!important;
   padding:26px 18px calc(22px + env(safe-area-inset-bottom,0px))!important;
   box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;
-  animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;
 }
 #kzMdl .kz-box::before,
 #noCrewMdl .nc-box::before,
@@ -3455,72 +3449,33 @@ body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open)::after{
   z-index:270!important;
 }
 
-/* ===== ЦВЕТ ЧЁЛКИ ПРИ СВАЙПЕ ВНИЗ ===== */
+/* ===== СВАЙП БЕЗ ПРЫЖКА АНИМАЦИИ ===== */
 #setMdl .sheet-grab,
 #verChMdl .sheet-grab{
   touch-action:none!important;
 }
-.sheet-grab,
-#bnMdl .bn-b::before,
-#bnSm .bn-b::before,
-#chatMdl .ch-box::before,
-#dmMdl .ch-box::before,
-#ptMdl .pt-box::before,
-#ptAddMdl .pt-box::before,
-#histMdl .pt-box::before,
-#lgM .cm-b::before,
-#cm .cm-b::before,
-#mPick .cm-b::before,
-#bnDocsMdl .ob-pk-box::before,
-#ocrCatMdl .ob-pk-box::before,
-#ocrBonMdl .ob-box::before,
-#ocrSrcMdl .ocr-src-box::before,
-#kzMdl .kz-box::before,
-#noCrewMdl .nc-box::before,
-#prevMonthMdl .nc-box::before{
-  transition:background .16s ease,width .16s ease,box-shadow .16s ease!important;
-}
-.sheet-dragging .sheet-grab,
-#bnMdl.sheet-dragging .bn-b::before,
-#bnSm.sheet-dragging .bn-b::before,
-#chatMdl.sheet-dragging .ch-box::before,
-#dmMdl.sheet-dragging .ch-box::before,
-#ptMdl.sheet-dragging .pt-box::before,
-#ptAddMdl.sheet-dragging .pt-box::before,
-#histMdl.sheet-dragging .pt-box::before,
-#lgM.sheet-dragging .cm-b::before,
-#cm.sheet-dragging .cm-b::before,
-#mPick.sheet-dragging .cm-b::before,
-#bnDocsMdl.sheet-dragging .ob-pk-box::before,
-#ocrCatMdl.sheet-dragging .ob-pk-box::before,
-#ocrBonMdl.sheet-dragging .ob-box::before,
-#ocrSrcMdl.sheet-dragging .ocr-src-box::before,
-#kzMdl.sheet-dragging .kz-box::before,
-#noCrewMdl.sheet-dragging .nc-box::before,
-#prevMonthMdl.sheet-dragging .nc-box::before{
-  width:48px!important;
-  background:#38bdf8!important;
-  box-shadow:0 0 12px rgba(56,189,248,.55)!important;
-}
-.sheet-ready-close .sheet-grab,
-#bnMdl.sheet-ready-close .bn-b::before,
-#bnSm.sheet-ready-close .bn-b::before,
-#chatMdl.sheet-ready-close .ch-box::before,
-#dmMdl.sheet-ready-close .ch-box::before,
-#ptMdl.sheet-ready-close .pt-box::before,
-#ptAddMdl.sheet-ready-close .pt-box::before,
-#histMdl.sheet-ready-close .pt-box::before,
-#lgM.sheet-ready-close .cm-b::before,
-#cm.sheet-ready-close .cm-b::before,
-#mPick.sheet-ready-close .cm-b::before,
-#bnDocsMdl.sheet-ready-close .ob-pk-box::before,
-#ocrCatMdl.sheet-ready-close .ob-pk-box::before,
-#ocrBonMdl.sheet-ready-close .ob-box::before,
-#ocrSrcMdl.sheet-ready-close .ocr-src-box::before,
-#kzMdl.sheet-ready-close .kz-box::before,
-#noCrewMdl.sheet-ready-close .nc-box::before,
-#prevMonthMdl.sheet-ready-close .nc-box::before{
-  width:54px!important;
-  background:#fb7185!important;
-  box-shadow:0 0 14px rgba(251,113,133,.6)!important;
+.sheet-dragging .bn-b,
+.sheet-dragging .ch-box,
+.sheet-dragging .pt-box,
+.sheet-dragging .sheet-b,
+.sheet-dragging .ios-set,
+.sheet-dragging .cm-b,
+.sheet-dragging .ob-pk-box,
+.sheet-dragging .ob-box,
+.sheet-dragging .nc-box,
+.sheet-dragging .kz-box,
+.sheet-dragging .ocr-src-box,
+.drag-closing .bn-b,
+.drag-closing .ch-box,
+.drag-closing .pt-box,
+.drag-closing .sheet-b,
+.drag-closing .ios-set,
+.drag-closing .cm-b,
+.drag-closing .ob-pk-box,
+.drag-closing .ob-box,
+.drag-closing .nc-box,
+.drag-closing .kz-box,
+.drag-closing .ocr-src-box{
+  animation:none!important;
+  will-change:transform;
 }

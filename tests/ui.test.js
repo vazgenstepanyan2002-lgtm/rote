@@ -566,15 +566,17 @@ test('Окно Профиль не закрывается при открыти�
   assert.ok(st.includes(':not(#tvMdl):not(#dmMdl)'), '#dmMdl должен быть исключён из body:has(.cm.open)>*:not(...)');
 });
 
-test('Свайп настроек #setMdl и смена цвета чёлки при перетягивании', () => {
+test('Свайп настроек #setMdl и плавное закрытие шторок без перезапуска shUp', () => {
   const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
   assert.ok(uiSrc.includes("overlay.classList.add('sheet-dragging')"), 'bindSheetDrag должен добавлять sheet-dragging');
-  assert.ok(uiSrc.includes("overlay.classList.toggle('sheet-ready-close', isReady)"), 'bindSheetDrag должен переключать sheet-ready-close');
+  assert.ok(!uiSrc.includes('sheet-ready-close'), 'цветная подсветка порога sheet-ready-close должна быть убрана');
   assert.ok(uiSrc.includes('.ios-set-body'), 'bindSheetDrag должен пропускать скролл внутри .ios-set-body');
 
   const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
   assert.ok(authSrc.includes("m.querySelector('.ios-set'), m.querySelector('.ios-set')"), '#setMdl должен ловить свайп за всю верхнюю область .ios-set');
 
   const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
-  assert.ok(st.includes('.sheet-dragging .sheet-grab') && st.includes('.sheet-ready-close .sheet-grab'), 'должны быть стили цвета чёлки при свайпе');
+  assert.ok(!st.includes('animation:shUp .2s cubic-bezier(.16,1,.3,1)!important;'), 'не должно быть базовых shUp .2s!important, перезапускающих анимацию при drag-closing');
+  assert.ok(!st.includes('.sheet-ready-close'), 'цвета чёлки .sheet-ready-close должны быть убраны');
+  assert.ok(st.includes('.drag-closing .bn-b'), 'на .drag-closing .bn-b должно быть animation:none!important');
 });
