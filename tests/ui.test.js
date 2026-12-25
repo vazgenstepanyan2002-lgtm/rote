@@ -472,3 +472,22 @@ test('Бонусы #bnMdl: без жёлтой полосы слева, скры
   assert.ok(!bnSrc.includes('id="bnSumB">📋'), 'в #bnSumB не должно быть эмодзи планшета');
   assert.ok(!bnSrc.includes('id="bnRst">🔄'), 'в #bnRst не должно быть эмодзи стрелок');
 });
+
+test('Telegram / iOS Dark стиль Истории накладных и OCR/Камеры', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  const marker = 'TELEGRAM / iOS DARK — ИСТОРИЯ НАКЛАДНЫХ И OCR/КАМЕРА';
+  assert.ok(st.includes(marker), 'должна быть секция темы для Истории накладных и OCR/Камеры');
+  const sec = st.slice(st.indexOf(marker));
+  ['#bnDocsMdl', '#ocrSrcMdl', '#ocrBonMdl', '#ocrCatMdl', '#ocrLiveCam'].forEach(sel => {
+    assert.ok(sec.includes(sel), 'должен быть стиль для ' + sel);
+  });
+  assert.ok(sec.includes('26px 26px 0 0'), 'должно быть верхнее скругление шторок 26px');
+
+  const bnSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.ok(!bnSrc.includes('<b>📜 История накладных</b>'), 'в заголовке #bnDocsMdl не должно быть эмодзи свитка');
+
+  const ocrSrc = fs.readFileSync(path.join(ROOT, 'ocr.js'), 'utf8');
+  assert.ok(!ocrSrc.includes('<div class="ocr-src-in">📷</div>'), 'в #ocrSrcMdl не должно быть эмодзи камеры');
+  assert.ok(!ocrSrc.includes('<span class="pm-ic">📸</span>'), 'в #ocrPickCam не должно быть эмодзи камеры');
+  assert.ok(!ocrSrc.includes('<span class="pm-ic">🖼️</span>'), 'в #ocrPickGal не должно быть эмодзи галереи');
+});
