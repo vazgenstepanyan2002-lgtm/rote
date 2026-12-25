@@ -3129,8 +3129,14 @@ html.eb-liquid-svg .fab{
   box-shadow:none!important;
   padding:13px 14px!important;
 }
-#lgM .lg-r button:last-child{border-bottom:none!important}
-#lgM .lg-r button.on{background:rgba(56,189,248,.10)!important}
+#lgM .lg-r button.on{
+  background:rgba(56,189,248,.12)!important;
+  border:none!important;
+  border-bottom:1px solid rgba(255,255,255,.06)!important;
+  box-shadow:none!important;
+}
+#lgM .lg-r button:last-child,
+#lgM .lg-r button.on:last-child{border-bottom:none!important}
 #lgM .lg-r button .lg-code{
   background:#0d1320!important;
   border:1px solid rgba(255,255,255,.09)!important;

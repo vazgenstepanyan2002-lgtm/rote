@@ -693,3 +693,9 @@ test('ui.js и style.css: TAPVIB игнорирует программный cli
   assert.equal(/#chatMdl\s+\.ch-row[\s\S]{0,120}content-visibility\s*:\s*auto/.test(css), false, 'content-visibility:auto на .ch-row ломает scrollTop=scrollHeight при открытии шторки');
   assert.equal(/#chatMdl\s+\.ch-box,#dmMdl\s+\.ch-box\{[^}]*animation:shUp\s+\.2s/.test(css), false, 'на #chatMdl .ch-box не должно быть старой animation:shUp .2s');
 });
+
+test('style.css: в #lgM у выбранного языка сброшены старая рамка и тень', () => {
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.match(css, /#lgM\s+\.lg-r\s+button\.on\s*\{[^}]*border\s*:\s*none\s*!important[^}]*box-shadow\s*:\s*none\s*!important/, 'у #lgM .lg-r button.on должны быть сброшены border и box-shadow');
+  assert.match(css, /#lgM\s+\.lg-r\s+button\.on:last-child\s*\{\s*border-bottom\s*:\s*none\s*!important/, 'у последнего выбранного языка border-bottom должен быть none');
+});
