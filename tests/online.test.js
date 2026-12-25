@@ -393,3 +393,18 @@ test('online.js: граничные случаи тихого обновлени
   await wrongUid.win._fbAuthReady;
   assert.equal(wrongUid.win._fbSessionMissing, true, 'при несовпадении uid в /auth/refresh _fbSessionMissing должен быть true');
 });
+
+test('auth.js + online.js: статус «В сети» в шторке профиля обновляется в реальном времени', () => {
+  const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
+  assert.ok(authSrc.includes('function syncProfStatus()'), 'в auth.js должна быть функция syncProfStatus');
+  assert.ok(authSrc.includes('window._syncProfileStatus=syncProfStatus'), 'syncProfStatus должна экспортироваться в window');
+  assert.ok(authSrc.includes('window.addEventListener("online",syncProfStatus)'), 'должна быть подписка на online');
+  assert.ok(authSrc.includes('window.addEventListener("offline",syncProfStatus)'), 'должна быть подписка на offline');
+  assert.ok(authSrc.includes('id="pmStDot"') && authSrc.includes('id="pmStTxt"'), 'в разметке profMdl должны быть pmStDot и pmStTxt');
+
+  const onlineSrc = fs.readFileSync(path.join(ROOT, 'online.js'), 'utf8');
+  const syncIdx = onlineSrc.indexOf('window._firebaseConnected = connected;');
+  const callIdx = onlineSrc.indexOf("if (typeof window._syncProfileStatus === 'function') window._syncProfileStatus();");
+  const badgeIdx = onlineSrc.indexOf("const b = g('onlineBadge');", syncIdx);
+  assert.ok(syncIdx !== -1 && callIdx > syncIdx && callIdx < badgeIdx, 'syncConnStatus должен вызывать _syncProfileStatus до проверки onlineBadge');
+});

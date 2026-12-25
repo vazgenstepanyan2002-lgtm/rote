@@ -797,16 +797,36 @@
     };i.click();
   });
 }
+function syncProfStatus(){
+  const m=g("profMdl");if(!m)return;
+  const dot=g("pmStDot"),txt=g("pmStTxt");if(!dot||!txt)return;
+  const net=typeof navigator==="undefined"||navigator.onLine!==false;
+  const isOn=net&&window._firebaseConnected===true;
+  const nextState=isOn?"on":(net?"conn":"off");
+  if(m.dataset.connState===nextState)return;
+  m.dataset.connState=nextState;
+  if(isOn){
+    dot.style.background="";dot.style.boxShadow="";txt.textContent="В сети";
+  }else if(net){
+    dot.style.background="#facc15";dot.style.boxShadow="0 0 8px #facc15";txt.textContent="Подключение...";
+  }else{
+    dot.style.background="#ef4444";dot.style.boxShadow="0 0 8px #ef4444";txt.textContent="Офлайн";
+  }
+}
+window._syncProfileStatus=syncProfStatus;
+window.addEventListener("online",syncProfStatus);
+window.addEventListener("offline",syncProfStatus);
 function openProfileMenu(){
   reqNotifyPerm();
   let m=g("profMdl");if(m)m.remove();
   const nm=ls("USER_NAME")||"Водитель",car=(ls("USER_CAR")||"").toUpperCase(),av=ls("USER_AVATAR")||"";
   m=document.createElement("div");m.id="profMdl";m.className="cm sheet-ov open";
     const isOn = navigator.onLine && window._firebaseConnected === true;
+    m.dataset.connState = isOn ? "on" : (navigator.onLine ? "conn" : "off");
     m.innerHTML='<div class="sheet-b"><div class="sheet-grab"></div><button type="button" class="sheet-x" id="pmX">✕</button>'
     +'<div class="sh-head"><div class="sh-av-wrap" id="pmAvBtn"><div class="sh-av" id="pmAvBox" data-no-i18n="1">'+(av?'<img src="'+esc(av)+'">':esc(nm.trim().slice(0,2).toUpperCase()))+'</div><span class="sh-cam">📷</span></div>'
     +'<div class="sh-name" data-no-i18n="1">'+esc(nm)+'</div>'
-    +'<div class="sh-meta"><span class="sh-dot"'+(isOn?'':' style="background:'+(navigator.onLine?'#facc15':'#ef4444')+';box-shadow:0 0 8px '+(navigator.onLine?'#facc15':'#ef4444')+'"')+'></span><span>'+(isOn?'В сети':(navigator.onLine?'Подключение...':'Офлайн'))+'</span>'+(car&&car!=="ADMIN"?' · <b style="color:#6ee7b7"><span>Экипаж</span> <span data-no-i18n="1">'+esc(car)+'</span></b>':'')+'</div></div>'
+    +'<div class="sh-meta"><span class="sh-dot" id="pmStDot"'+(isOn?'':' style="background:'+(navigator.onLine?'#facc15':'#ef4444')+';box-shadow:0 0 8px '+(navigator.onLine?'#facc15':'#ef4444')+'"')+'></span><span id="pmStTxt">'+(isOn?'В сети':(navigator.onLine?'Подключение...':'Офлайн'))+'</span>'+(car&&car!=="ADMIN"?' · <b style="color:#6ee7b7"><span>Экипаж</span> <span data-no-i18n="1">'+esc(car)+'</span></b>':'')+'</div></div>'
     +'<div class="sh-group">'
     +'<button type="button" class="sh-row" id="pmDm"><span class="sh-ico" style="background:rgba(56,189,248,.16);color:#38bdf8">✉️</span><span class="sh-lbl">Личные сообщения</span><span id="pmDmBadge" class="pm-bdg" hidden>0</span><span class="sh-chev">›</span></button>'
     +'<button type="button" class="sh-row" id="pmSet"><span class="sh-ico" style="background:rgba(148,163,184,.16);color:#e2e8f0">⚙️</span><span class="sh-lbl">Настройки</span><span class="sh-chev">›</span></button>'

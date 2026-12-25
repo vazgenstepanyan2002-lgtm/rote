@@ -243,6 +243,7 @@
 
   function syncConnStatus(connected){
     window._firebaseConnected = connected;
+    if (typeof window._syncProfileStatus === 'function') window._syncProfileStatus();
     const b = g('onlineBadge');
     if (!b) return;
     const dot = b.querySelector('.on-dot');
