@@ -366,3 +366,11 @@ test('bonus.js (B-30): XSS-экранирование, защита без items
   const picked = await pPick;
   assert.equal(picked, null, 'Отмена mPick должна резолвить pickMonth(null)');
 });
+
+test('bonus.js и style.css: в футере окна Итоги (#bnSm) нет дублирующего блока bnSmTot/bnSmQty', () => {
+  const bonSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  const cssSrc = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.equal(bonSrc.includes('bnSmTot'), false, 'bonus.js не должен рендерить или обновлять bnSmTot');
+  assert.equal(bonSrc.includes('bnSmQty'), false, 'bonus.js не должен рендерить или обновлять bnSmQty');
+  assert.match(cssSrc, /#bnSm\s+\.bn-btns\s*\{[^}]*margin-top\s*:\s*0\s*!important/, 'для #bnSm .bn-btns должен быть задан margin-top:0!important');
+});

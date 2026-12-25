@@ -2773,6 +2773,9 @@ html.eb-liquid-svg .fab{
   justify-content:center!important;
   gap:7px!important;
 }
+#bnSm .bn-btns{
+  margin-top:0!important;
+}
 
 /* ===== TELEGRAM / iOS DARK — ИСТОРИЯ НАКЛАДНЫХ И OCR/КАМЕРА ===== */
 #bnDocsMdl,
