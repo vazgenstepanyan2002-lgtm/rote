@@ -1048,7 +1048,8 @@
   }
   if(!_carRef&&window.firebase&&firebase.apps&&firebase.apps.length&&window._fbAuthDone)bindCarPool(CAR_CODE);
   const m=ensure();updCarBadge();render();
-  m.classList.add('open');lock(true);
+  if(window.openSheet)window.openSheet(m);else m.classList.add('open');
+  lock(true);
   try{sessionStorage.setItem('BON_WAS_OPEN','1')}catch(e){}
   loadOcr().catch(()=>{});
   checkPrevMonthWarning();
@@ -1056,9 +1057,10 @@
  function closeBon(){
   flushQty();
   flushManualLog();
-  const m=g('bnMdl');if(!m||!m.classList.contains('open'))return;
+  const m=g('bnMdl');if(!m||!m.classList.contains('open')||m.classList.contains('closing'))return;
   if(window.NavBack)window.NavBack.remove('bon:detail');
-  const ov=g('bnSm');if(ov)ov.classList.remove('open');m.classList.remove('open');lock(false);
+  const ov=g('bnSm');if(ov)ov.classList.remove('open');
+  if(window.closeSheet)window.closeSheet(m,()=>lock(false));else{m.classList.remove('open');lock(false);}
   try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
  }
  const restoreBon=()=>{try{if(sessionStorage.getItem('BON_WAS_OPEN')==='1'&&(!g('bnMdl')||!g('bnMdl').classList.contains('open')))openBon(true)}catch(e){}};setTimeout(restoreBon,120);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(restoreBon,150)});

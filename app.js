@@ -181,10 +181,15 @@ async function fillPos(){
  try{const me=await pos();$('pc').value=me.lat.toFixed(6)+', '+me.lon.toFixed(6);m.textContent='Координаты подставлены. Введите название и нажмите «Сохранить»'}
  catch(e){m.textContent='Нет доступа к геолокации. Разрешите её для Chrome'}
 }
+function closePts(instant){
+ const m=$('ptMdl');if(!m)return;
+ if(!instant&&window.closeSheet)window.closeSheet(m);else m.classList.remove('open','closing');
+}
+window.closePts=closePts;
 async function openPts(){
  if(window.checkUserPerm&&!checkUserPerm('route_pts'))return;
  const tok=++_spTok;
- $('ptMdl').classList.add('open');
+ if(window.openSheet)window.openSheet($('ptMdl'));else $('ptMdl').classList.add('open');
  drawSpec(null,null,null);
  if(!SPEC_PTS.length)return;
  let me;

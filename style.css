@@ -3261,3 +3261,18 @@ html.eb-liquid-svg .fab{
   border:1px solid rgba(255,255,255,.09)!important;
   border-radius:11px!important;
 }
+
+/* ===== ПЛАВНОЕ ЗАКРЫТИЕ ШТОРОК (Бонусы, Чат, Точки) ===== */
+@keyframes shDown{from{transform:translateY(0)}to{transform:translateY(100%)}}
+#bnMdl.closing,
+#chatMdl.closing,
+#ptMdl.closing{
+  pointer-events:none!important;
+  opacity:0!important;
+  transition:opacity .2s ease!important;
+}
+#bnMdl.closing .bn-b,
+#chatMdl.closing .ch-box,
+#ptMdl.closing .pt-box{
+  animation:shDown .2s cubic-bezier(.32,0,.67,0) forwards!important;
+}

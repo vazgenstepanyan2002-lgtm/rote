@@ -1,7 +1,12 @@
 [
   {
-    "v": "20261225220522",
+    "v": "20261225221033",
     "items": [
+      {
+        "ru": "Шторка выбора месяца #mPick в стиле Telegram / iOS Dark (v20261225220522)",
+        "hy": "Ամսվա ընտրության վարագույր #mPick in Telegram / iOS Dark ոճով (v20261225220522)",
+        "en": "Month selection curtain #mPick in Telegram / iOS Dark style (v20261225220522)"
+      },
       {
         "ru": "Telegram / iOS Dark для карты, #cm, #lgM, #tvMdl и диалогов (v20261225214009)",
         "hy": "Telegram / iOS Dark քարտեզի, #cm, #lgM, #tvMdl և երկխոսությունների համար (v20261225214009)",
@@ -21,11 +26,6 @@
         "ru": "Шторки Точек (#ptMdl и #ptAddMdl) в стиле Telegram / iOS Dark (v20261225210550)",
         "hy": "Կետային վարագույրներ (#ptMdl և #ptAddMdl) Telegram / iOS մուգ ոճով (v20261225210550)",
         "en": "Dot Curtains (#ptMdl and #ptAddMdl) in Telegram / iOS Dark style (v20261225210550)"
-      },
-      {
-        "ru": "Шторки Бонусов и Истории адресов в стиле Telegram / iOS Dark (v20261225210122)",
-        "hy": "Շերտավարագույրներ բոնուսների և հասցեների պատմության համար Telegram / iOS մուգ ոճով (v20261225210122)",
-        "en": "Blinds for Bonuses and Address History in Telegram / iOS Dark style (v20261225210122)"
       }
     ]
   },

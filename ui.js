@@ -582,6 +582,29 @@ document.addEventListener('click',e=>{
 (function(){
   if (!window.NavBack || typeof MutationObserver === 'undefined') return;
   const g = id => document.getElementById(id);
+  window.openSheet = function(el) {
+    if (!el) return;
+    if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
+    el.classList.remove('closing');
+    el.classList.add('open');
+  };
+  window.closeSheet = function(el, onDone) {
+    if (!el) return;
+    if (el.classList.contains('closing')) return;
+    const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !el.classList.contains('open')) {
+      if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
+      el.classList.remove('open', 'closing');
+      if (typeof onDone === 'function') onDone();
+      return;
+    }
+    el.classList.add('closing');
+    el._closeTimer = setTimeout(() => {
+      el._closeTimer = null;
+      el.classList.remove('open', 'closing');
+      if (typeof onDone === 'function') onDone();
+    }, 210);
+  };
   const PERSISTENT_IDS = ['ptMdl', 'ptAddMdl', 'histMdl', 'mapM', 'bnMdl', 'bnSm', 'chatMdl', 'dmMdl', 'lgM', 'cm'];
   const DYNAMIC_IDS = ['kzMdl', 'noCrewMdl', 'mPick', 'bnDocsMdl', 'prevMonthMdl', 'ocrBonMdl', 'ocrSrcMdl', 'ocrCatMdl', 'ocrLiveCam', 'setMdl', 'profMdl', 'verChMdl', 'permDenyMdl'];
   const ALL_IDS = PERSISTENT_IDS.concat(DYNAMIC_IDS);
@@ -590,7 +613,7 @@ document.addEventListener('click',e=>{
   const isOpen = id => {
     const el = g(id);
     if (!el || el.hidden) return false;
-    if (PERSISTENT_SET.has(id)) return el.classList.contains('open');
+    if (PERSISTENT_SET.has(id)) return el.classList.contains('open') && !el.classList.contains('closing');
     if (id === 'ocrLiveCam' || id === 'setMdl' || id === 'permDenyMdl') return true;
     return el.classList.contains('open') || !el.classList.contains('mdl');
   };
@@ -620,7 +643,8 @@ document.addEventListener('click',e=>{
     if (id === 'dmMdl') { clickOr('dmClose', () => el.classList.remove('open')); return; }
     if (id === 'setMdl') { clickOr('stX', () => el.remove()); return; }
     if (id === 'profMdl') { clickOr('pmX', () => el.remove()); return; }
-    if (id === 'ptMdl' || id === 'histMdl' || id === 'lgM') { el.classList.remove('open'); return; }
+    if (id === 'ptMdl') { if (window.closePts) window.closePts(true); else el.classList.remove('open'); return; }
+    if (id === 'histMdl' || id === 'lgM') { el.classList.remove('open'); return; }
     const btn = el.querySelector('.sheet-x, .pm-x, .pt-x, [aria-label="Закрыть"]');
     if (btn) btn.click();
     else el.remove();

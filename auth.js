@@ -386,7 +386,7 @@
       m = document.createElement("div"); m.id = "chatMdl"; m.className = "mdl";
       m.innerHTML = '<div class="mdl-b ch-box"><div class="ch-hd"><div class="ch-hd-l"><div class="ch-hd-ic">💬</div><div><div class="ch-hd-t">Общий чат</div><div class="ch-hd-s">Канал водителей EuroBaza</div></div></div><button type="button" class="ch-x" id="chClose" aria-label="Закрыть">✕</button></div><div id="chatMsgs" class="ch-list"></div><div class="ch-bar"><input id="chInp" maxlength="300" placeholder="Сообщение..."><button type="button" id="chSend" aria-label="Отправить"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg></button></div></div>';
       document.body.appendChild(m);
-      const close = () => { _chatOpen = false; m.classList.remove("open"); };
+      const close = () => { _chatOpen = false; if (window.closeSheet) window.closeSheet(m); else m.classList.remove("open"); };
       g("chClose").onclick = close;
       m.onclick = e => { if (e.target === m) close(); };
       const inp = g("chInp"), snd = g("chSend");
@@ -419,7 +419,7 @@
       snd.onclick = sendMsg;
       inp.onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); if (!sending && !snd.disabled) sendMsg(); } };
     }
-    m.classList.add("open"); renderChatRows();
+    if (window.openSheet) window.openSheet(m); else m.classList.add("open"); renderChatRows();
     
   }
   window.openChat = openChat;
