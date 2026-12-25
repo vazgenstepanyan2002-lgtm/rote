@@ -3276,12 +3276,12 @@ html.eb-liquid-svg .fab{
 #ptMdl.closing{
   pointer-events:none!important;
   opacity:0!important;
-  transition:opacity .28s ease!important;
+  transition:opacity .38s ease!important;
 }
 #bnMdl.closing:not(.drag-closing) .bn-b,
 #chatMdl.closing:not(.drag-closing) .ch-box,
 #ptMdl.closing:not(.drag-closing) .pt-box{
-  animation:shDown .28s cubic-bezier(.32,0,.2,1) forwards!important;
+  animation:shDown .38s cubic-bezier(.22,1,.36,1) forwards!important;
 }
 #bnMdl .bn-hd,
 #chatMdl .ch-hd,
@@ -3397,7 +3397,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
 #ocrCatMdl.closing{
   pointer-events:none!important;
   opacity:0!important;
-  transition:opacity .28s ease!important;
+  transition:opacity .38s ease!important;
 }
 #bnSm.closing:not(.drag-closing) .bn-b,
 #dmMdl.closing:not(.drag-closing) .ch-box,
@@ -3416,7 +3416,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
 #ocrSrcMdl.closing:not(.drag-closing) .ocr-src-box,
 #ocrBonMdl.closing:not(.drag-closing) .ob-box,
 #ocrCatMdl.closing:not(.drag-closing) .ob-pk-box{
-  animation:shDown .28s cubic-bezier(.32,0,.2,1) forwards!important;
+  animation:shDown .38s cubic-bezier(.22,1,.36,1) forwards!important;
 }
 #bnSm .bn-hd,
 #dmMdl .ch-hd,

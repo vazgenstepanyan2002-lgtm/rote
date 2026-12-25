@@ -610,7 +610,7 @@ document.addEventListener('click',e=>{
       el._closeTimer = null;
       el.classList.remove('open', 'closing', 'drag-closing');
       if (typeof onDone === 'function') onDone();
-    }, 290);
+    }, 395);
   };
   window.bindSheetDrag = function(overlay, box, handle, onClose) {
     if (!overlay || !box || !handle || handle._sheetDragBound) return;
@@ -702,12 +702,12 @@ document.addEventListener('click',e=>{
       if (shouldClose) {
         if (overlay._closeTimer) { clearTimeout(overlay._closeTimer); overlay._closeTimer = null; }
         const rem = Math.max(0, boxH - dy);
-        const dur = Math.max(150, Math.min(260, Math.round(rem / Math.max(1.2, instVel || 1.2))));
+        const dur = Math.max(260, Math.min(380, Math.round(rem / Math.max(0.85, (instVel || 0.85) * 0.75))));
         overlay.classList.add('closing', 'drag-closing');
         overlay.style.pointerEvents = 'none';
         box.style.transform = 'translate3d(0,' + dy + 'px,0)';
         void box.offsetWidth;
-        box.style.transition = 'transform ' + dur + 'ms cubic-bezier(.32,0,.2,1)';
+        box.style.transition = 'transform ' + dur + 'ms cubic-bezier(.22,1,.36,1)';
         box.style.transform = 'translate3d(0,100%,0)';
         overlay.style.transition = 'opacity ' + dur + 'ms ease';
         overlay.style.opacity = '0';
@@ -718,11 +718,11 @@ document.addEventListener('click',e=>{
           if (typeof onClose === 'function') onClose(true);
         }, dur + 25);
       } else {
-        box.style.transition = 'transform 260ms cubic-bezier(.22,1,.36,1)';
+        box.style.transition = 'transform 320ms cubic-bezier(.22,1,.36,1)';
         box.style.transform = 'translate3d(0,0,0)';
-        overlay.style.transition = 'opacity 240ms ease';
+        overlay.style.transition = 'opacity 280ms ease';
         overlay.style.opacity = '';
-        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 280);
+        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 340);
       }
     };
     handle.addEventListener('touchend', finish, { passive: true });
