@@ -618,7 +618,9 @@ document.addEventListener('click',e=>{
     }, 395);
   };
   window.bindSheetDrag = function(overlay, box, handle, onClose) {
-    if (!overlay || !box || !handle || handle._sheetDragBound) return;
+    if (!overlay || !box || !handle) return;
+    handle._sheetOnClose = onClose;
+    if (handle._sheetDragBound) return;
     handle._sheetDragBound = true;
     let startY = 0, startX = 0, startT = 0, dy = 0, boxH = 400, touchId = null;
     let vY = 0, vT = 0, instVel = 0, dragging = false, snapTimer = null, dragRaf = 0;
@@ -720,7 +722,7 @@ document.addEventListener('click',e=>{
           overlay._closeTimer = null;
           overlay.classList.remove('open', 'closing', 'drag-closing');
           resetStyles(false);
-          if (typeof onClose === 'function') onClose(true);
+          if (typeof handle._sheetOnClose === 'function') handle._sheetOnClose(true);
         }, dur + 25);
       } else {
         box.style.transform = 'translate3d(0,' + dy + 'px,0)';

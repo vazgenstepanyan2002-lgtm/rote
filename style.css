@@ -3452,7 +3452,13 @@ body:has(#histMdl.open, #ptAddMdl.open, #dmMdl.open, #ocrBonMdl.open)::after{
 
 /* ===== СВАЙП БЕЗ ПРЫЖКА АНИМАЦИИ ===== */
 #setMdl .sheet-grab,
-#verChMdl .sheet-grab{
+#verChMdl .sheet-grab,
+#lgM .cm-b,
+#cm .cm-b,
+#mPick .cm-b,
+#noCrewMdl .nc-box,
+#prevMonthMdl .nc-box,
+#ocrSrcMdl .ocr-src-box{
   touch-action:none!important;
 }
 .sheet-dragging .bn-b,

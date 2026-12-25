@@ -926,8 +926,9 @@ async function askGemini(b64){
       pm = document.createElement('div'); pm.id = 'ocrCatMdl'; pm.className = 'cm open';
       pm.innerHTML = '<div class="cm-b ob-pk-box"><div class="ob-pk-hd"><div><b>Категория бонусов</b><small data-no-i18n="1">' + esc(r.name) + '</small></div><button type="button" class="pt-x" id="obPkX">✕</button></div><div class="ob-pk-srch"><input id="obPkInp" type="search" placeholder="Поиск мебели..."></div><div class="ob-pk-chips" id="obPkChips"><button type="button" data-c="all" class="' + (selCat === 'all' ? 'on' : '') + '">Все</button>' + catsList.map(c => '<button type="button" data-c="' + esc(c) + '" class="' + (selCat === c ? 'on' : '') + '">' + (CAT_ICO[c] || '📦') + ' ' + esc(c) + '</button>').join('') + '</div><div class="ob-pk-list" id="obPkList"></div></div>';
       document.body.appendChild(pm);
-      const closePk = () => pm.remove();
-      g('obPkX').onclick = closePk; pm.onclick = ev => { if (ev.target === pm) closePk(); };
+      const closePk = instant => { if (!instant && window.closeSheet) window.closeSheet(pm, () => pm.remove()); else pm.remove(); };
+      g('obPkX').onclick = () => closePk(); pm.onclick = ev => { if (ev.target === pm) closePk(); };
+      if (window.bindSheetDrag) window.bindSheetDrag(pm, pm.querySelector('.ob-pk-box'), pm.querySelector('.ob-pk-hd'), () => closePk(true));
       const drawItems = () => {
         const box = g('obPkList');
         const qTokens = normSearch(q).split(' ').filter(Boolean);
@@ -956,11 +957,11 @@ async function askGemini(b64){
       + '<div class="pt-ft"><div class="ob-tot"><span>Будет начислено:</span><b id="obTotSum">0 ' + CUR + '</b></div><button type="button" class="pt-add" id="obSaveBtn"><span>➕ Добавить в бонусы</span></button></div></div>';
     document.body.appendChild(m);
     let _obDone = false, closed = false, saving = false, qtyCommitted = false, committedMeta = null;
-    const close = reason => {
+    const close = (reason, instant) => {
       if (closed) return;
       closed = true;
       saveOcrDraft(null);
-      m.remove();
+      if (!instant && reason !== 'replaced' && window.closeSheet) window.closeSheet(m, () => m.remove()); else m.remove();
       if (!_obDone && batchOpts && typeof batchOpts.onDone === 'function') {
         _obDone = true;
         batchOpts.onDone(reason || 'closed');
@@ -968,6 +969,7 @@ async function askGemini(b64){
     };
     m._obClose = close;
     g('obX').onclick = () => close('closed'); m.onclick = e => { if (e.target === m) close('closed'); };
+    if (window.bindSheetDrag) window.bindSheetDrag(m, m.querySelector('.ob-box'), m.querySelector('.pt-hd'), () => close('closed', true));
 
     const carCode = (() => { try { return (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) { return ''; } })();
     const docTag = cleanDoc ? ' · № <span data-no-i18n="1">' + esc(cleanDoc) + '</span>' : '';

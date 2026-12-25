@@ -587,3 +587,94 @@ test('Свайп настроек #setMdl и плавное закрытие ш�
   assert.ok(authSrc.includes("m.querySelector('.sheet-b'),m.querySelector('.sheet-b')"), '#profMdl должен ловить свайп за всю верхнюю область .sheet-b');
   assert.ok(st.includes('.drag-closing .bn-b'), 'на .drag-closing .bn-b должно быть animation:none!important');
 });
+
+test('bindSheetDrag: обновление onClose, закрытие свайпом, откат без shUp и игнор кнопок/скролла', () => {
+  const timers = [];
+  let rafQueue = [];
+  let nowMs = 1000;
+  const makeSheetEl = () => {
+    const classes = new Set();
+    const listeners = {};
+    const styles = {};
+    const el = {
+      offsetHeight: 400,
+      offsetWidth: 360,
+      style: {
+        setProperty(k, v) { styles[k] = v; },
+        removeProperty(k) { delete styles[k]; }
+      },
+      _styles: styles,
+      classList: {
+        add: (...cs) => cs.forEach(c => classes.add(c)),
+        remove: (...cs) => cs.forEach(c => classes.delete(c)),
+        contains: c => classes.has(c),
+        toggle: (c, f) => (f === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (f ? classes.add(c) : classes.delete(c)))
+      },
+      addEventListener: (ev, fn) => { listeners[ev] = listeners[ev] || []; listeners[ev].push(fn); },
+      emit: (ev, e) => (listeners[ev] || []).forEach(fn => fn(e)),
+      querySelector: () => null
+    };
+    return el;
+  };
+  const noop = () => {};
+  const win = {
+    console, Math,
+    Date: { now: () => nowMs },
+    document: { hidden: false, documentElement: { dataset: {} }, body: createEl('body'), createElement: createEl, getElementById: () => null, addEventListener: noop, removeEventListener: noop, querySelector: () => null, querySelectorAll: () => [] },
+    navigator: { userAgent: 'Linux Android', platform: 'Linux', maxTouchPoints: 0 },
+    localStorage: { getItem: () => null, setItem: noop, removeItem: noop },
+    fetch: async () => ({ ok: false }),
+    setTimeout: (fn) => { timers.push(fn); return timers.length; },
+    clearTimeout: noop,
+    history: { state: null, pushState: noop, replaceState: noop, back: noop, go: noop },
+    NavBack: { push: noop, remove: noop, clear: noop },
+    requestAnimationFrame: (fn) => { rafQueue.push(fn); return rafQueue.length; },
+    cancelAnimationFrame: () => { rafQueue = []; },
+    MutationObserver: function () { return { observe() {}, disconnect() {} }; },
+    addEventListener: noop,
+    open: noop
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8'), ctx, { filename: 'ui.js' });
+
+  const ov = makeSheetEl();
+  ov.classList.add('open');
+  const box = makeSheetEl();
+  let firstClosed = 0, secondClosed = 0;
+  win.bindSheetDrag(ov, box, box, () => { firstClosed++; });
+  // Повторный вызов (как #cm в askC) должен обновить onClose
+  win.bindSheetDrag(ov, box, box, () => { secondClosed++; });
+
+  // 1) Касание внутри .ios-set-body не должно запускать свайп
+  box.emit('touchstart', { touches: [{ identifier: 1, clientX: 50, clientY: 100 }], target: { closest: s => s.includes('.ios-set-body') } });
+  box.emit('touchmove', { touches: [{ identifier: 1, clientX: 50, clientY: 260 }], cancelable: true, preventDefault: noop });
+  box.emit('touchend', { type: 'touchend', changedTouches: [{ identifier: 1, clientX: 50, clientY: 260 }] });
+  assert.equal(secondClosed, 0);
+
+  // 2) Откат свайпа: потянул вниз на 40px и отпустил — остаётся открытым с animation:none
+  nowMs = 2000;
+  box.emit('touchstart', { touches: [{ identifier: 2, clientX: 50, clientY: 100 }], target: { closest: () => false } });
+  nowMs = 2060;
+  box.emit('touchmove', { touches: [{ identifier: 2, clientX: 50, clientY: 140 }], cancelable: true, preventDefault: noop });
+  while (rafQueue.length) rafQueue.shift()();
+  assert.equal(ov.classList.contains('sheet-dragging'), true);
+  nowMs = 2200;
+  box.emit('touchend', { type: 'touchend', changedTouches: [{ identifier: 2, clientX: 50, clientY: 140 }] });
+  while (timers.length) timers.shift()();
+  assert.equal(ov.classList.contains('open'), true);
+  assert.equal(box._styles.animation, 'none', 'после отката animation:none должен сохраняться, чтобы shUp не перезапускался');
+
+  // 3) Свайп вниз > порога закрывает и вызывает ИМЕННО НОВЫЙ onClose
+  nowMs = 3000;
+  box.emit('touchstart', { touches: [{ identifier: 3, clientX: 50, clientY: 100 }], target: { closest: () => false } });
+  nowMs = 3080;
+  box.emit('touchmove', { touches: [{ identifier: 3, clientX: 50, clientY: 260 }], cancelable: true, preventDefault: noop });
+  nowMs = 3120;
+  box.emit('touchend', { type: 'touchend', changedTouches: [{ identifier: 3, clientX: 50, clientY: 260 }] });
+  assert.equal(ov.classList.contains('closing'), true);
+  while (timers.length) timers.shift()();
+  assert.equal(firstClosed, 0, 'старый onClose не должен вызываться');
+  assert.equal(secondClosed, 1, 'должен вызываться обновлённый onClose');
+  assert.equal(ov.classList.contains('open'), false);
+});
