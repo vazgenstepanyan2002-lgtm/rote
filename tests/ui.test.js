@@ -417,3 +417,12 @@ test('Liquid Glass модалки #cm и #lgM: стили, SVG-иконки и �
   assert.ok(i18nSrc.includes("e.target.closest('.cm-x')"), 'клик по .cm-x должен закрывать #lgM');
   assert.ok(!i18nSrc.includes('<div class="cm-i">🌐</div>'), 'в #lgM не должно быть системного эмодзи глобуса');
 });
+
+test('Выбор языка в #lgM не закрывает окно и обновляет активную кнопку', () => {
+  const i18nSrc = fs.readFileSync(path.join(ROOT, 'i18n.js'), 'utf8');
+  const m = i18nSrc.match(/if\(b\)\{([^}]+)\}/);
+  assert.ok(m, 'в i18n.js должен быть обработчик if(b){...} для кнопки языка');
+  assert.ok(m[1].includes('setLang(b.dataset.l)'), 'должен вызываться setLang(b.dataset.l)');
+  assert.ok(!m[1].includes("m.classList.remove('open')"), 'окно #lgM не должно закрываться при выборе языка');
+  assert.ok(m[1].includes("classList.toggle('on',x.dataset.l===L)"), 'класс on должен обновляться по текущему языку L');
+});

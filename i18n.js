@@ -1448,7 +1448,7 @@
   document.body.appendChild(m);
   m.onclick=e=>{
    const b=e.target.closest('button[data-l]');
-   if(b){setLang(b.dataset.l);m.classList.remove('open');return}
+   if(b){setLang(b.dataset.l);m.querySelectorAll('button[data-l]').forEach(x=>x.classList.toggle('on',x.dataset.l===L));return}
    if(e.target.closest('.cm-x')||e.target===m)m.classList.remove('open');
   };
   return m;
