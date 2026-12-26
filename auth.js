@@ -597,7 +597,7 @@
           if (window.EuroPush) {
             EuroPush.send({
               type: ch === "dlv" ? "dm_to_dlv" : "dm_to_adm",
-              title: uname + (ch === "dlv" ? " · Доставка" : ""),
+              title: uname,
               body: txt.slice(0, 140),
               tag: "eurobaza-dm-" + myUid,
               action: "OPEN_DM",
@@ -652,7 +652,7 @@
             const msgDlv = isDlv || lastMsg.role === "subadmin" || lastMsg.role === "delivery" || lastMsg.name === "Доставка";
             alertNewDm(msgDlv);
             const dmCh = msgDlv ? "dlv" : "adm";
-            const rawDmTitle = msgDlv ? "👩‍💼 Доставка" : "👑 Админ";
+            const rawDmTitle = msgDlv ? "Доставка" : "Админ";
             const dmTitle = window.i18nTranslateText ? window.i18nTranslateText(rawDmTitle) : rawDmTitle;
             pushSysNotify(dmTitle, String(lastMsg.txt || "").slice(0, 140), { tag: "eurobaza-dm-" + dmCh, action: "OPEN_DM", uid: dmCh });
           }
@@ -1070,7 +1070,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
           _lastNotifiedT = +lastMsg.t || Date.now();
           lsSet("CHAT_NOTIF_T", String(_lastNotifiedT));
           if (!_chatOpen || document.hidden) {
-            const rawSender = lastMsg.adm === true ? ((lastMsg.role === "subadmin" || lastMsg.role === "delivery" || lastMsg.name === "Доставка") ? "👩‍💼 Доставка" : "👑 Админ") : (lastMsg.name || "Водитель");
+            const rawSender = lastMsg.adm === true ? ((lastMsg.role === "subadmin" || lastMsg.role === "delivery" || lastMsg.name === "Доставка") ? "Доставка" : "Админ") : (lastMsg.name || "Водитель");
             const sender = (lastMsg.adm === true || !lastMsg.name) && window.i18nTranslateText ? window.i18nTranslateText(rawSender) : rawSender;
             pushSysNotify(sender, String(lastMsg.txt || "").slice(0, 140));
           }

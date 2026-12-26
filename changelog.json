@@ -1,7 +1,12 @@
 [
   {
-    "v": "20261226224451",
+    "v": "20261226225025",
     "items": [
+      {
+        "ru": "Звёздочка badge-72.png для статус-бара и убран экипаж из push-заголовков",
+        "hy": "Asterisk badge-72.png կարգավիճակի տողի և անձնակազմի համար հեռացվել է հրումային վերնագրերից",
+        "en": "Asterisk badge-72.png for the status bar and the crew has been removed from push headers"
+      },
       {
         "ru": "Возвращена иконка push-уведомлений и укорочен текст обновления",
         "hy": "Push ծանուցման պատկերակը վերադարձվել է, իսկ թարմացման տեքստը կրճատվել է",
@@ -21,11 +26,6 @@
         "ru": "Исправлено управление Push в админке: синхронизация списка, без перерисовки фона и тостов",
         "hy": "Ադմինիստրատորի վահանակում ֆիքսվել է Push-ի կառավարումը. ցանկի համաժամացում՝ առանց ֆոնի և կենացների վերափոխման",
         "en": "Fixed Push control in the admin panel: synchronization of the list, without redrawing the background and toasts"
-      },
-      {
-        "ru": "Уведомление и Web Push при обновлении приложения у всех",
-        "hy": "Ծանուցում և Web Push հավելվածը բոլորի համար թարմացնելիս",
-        "en": "Notification and Web Push when updating the application for everyone"
       }
     ]
   },

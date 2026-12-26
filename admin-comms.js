@@ -292,7 +292,7 @@
     const cref=db.ref('chat');
     await cref.push({uid:admTag(),name:admRawName(),role:isSubAdm()?'subadmin':'admin',adm:true,txt:txt,t:firebase.database.ServerValue.TIMESTAMP});
     if(window.EuroPush){
-     EuroPush.send({type:'chat',title:admRawName(),body:txt.slice(0,140),tag:'eurobaza-chat',action:'OPEN_CHAT'});
+     EuroPush.send({type:'chat',title:isSubAdm()?'Доставка':'Админ',body:txt.slice(0,140),tag:'eurobaza-chat',action:'OPEN_CHAT'});
     }
     logSubAct('chat','chat_msg','Сообщение в общий чат',txt.slice(0,140));
     if(!isSubAdm()){
@@ -491,7 +491,7 @@
       type:'dm_to_drv',
       toUid:uid,
       channel:curCh,
-      title:isDlvCh?'👩‍💼 Доставка':'👑 Админ',
+      title:isDlvCh?'Доставка':'Админ',
       body:txt.slice(0,140),
       tag:'eurobaza-dm-'+curCh,
       action:'OPEN_DM',
