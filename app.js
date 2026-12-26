@@ -117,6 +117,7 @@ function voice(){
 }
 ;
 let SPEC_PTS=(()=>{try{const v=JSON.parse(localStorage.getItem('SPEC')||'null');if(Array.isArray(v))return v}catch(e){}return[{name:'Артак',lat:40.163019,lon:44.388218},{name:'Геворг Спайка',lat:40.127240,lon:44.490112}]})();
+window._reloadSpecPts=()=>{try{const v=JSON.parse(localStorage.getItem('SPEC')||'null');SPEC_PTS=Array.isArray(v)?v:[{name:'Артак',lat:40.163019,lon:44.388218},{name:'Геворг Спайка',lat:40.127240,lon:44.490112}]}catch(e){}};
 let _spTok=0;
 function saveSpec(){try{localStorage.setItem('SPEC',JSON.stringify(SPEC_PTS))}catch(e){}if(window._admPushNow)window._admPushNow()}
 function drawSpec(me,dists,durs){

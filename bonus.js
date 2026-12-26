@@ -32,6 +32,7 @@
  const ICO = CAT.ICO || {};
  let B=[];
  try{const v=window.StorageService?window.StorageService.getJSON('BON',[]):JSON.parse(localStorage.getItem('BON')||'[]');if(Array.isArray(v))B=v.filter(c=>c&&Array.isArray(c.subs))}catch(e){}
+ window._reloadBonState=()=>{try{const v=window.StorageService?window.StorageService.getJSON('BON',[]):JSON.parse(localStorage.getItem('BON')||'[]');B=Array.isArray(v)?v.filter(c=>c&&Array.isArray(c.subs)):[]}catch(e){B=[]}};
  const fbReady=()=>!!(window.firebase&&firebase.apps&&firebase.apps.length&&window._fbAuthDone);
  let _qtyBuf={},_qtyCar='',_qtyTimer=null,_qtyWaitAuth=false,_bonOpBusy=false;
  function flushQty(targetCar){

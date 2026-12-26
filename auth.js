@@ -29,24 +29,18 @@
     document.body.appendChild(m);
 
     const nm = g("auName"), pn = g("auPin"), btn = g("auGo"), err = g("auErr");
-    const finishAuthTransition = (withReload, afterDone) => {
+    const finishAuthTransition = afterDone => {
       if (btn) {
         btn.disabled = true;
         if (btn.classList) btn.classList.add("done");
         btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
       }
-      if (withReload) {
-        try { sessionStorage.setItem("EB_AUTH_ENTER", "1"); } catch(e) {}
-        setTimeout(() => { if (m && m.classList) m.classList.add("leaving-reload"); }, 240);
-        setTimeout(() => location.reload(), 560);
-      } else {
-        setTimeout(() => {
-          if (m && m.classList) m.classList.add("leaving");
-          const de = document.documentElement;
-          if (de && de.classList) { de.classList.add("eb-auth-in"); setTimeout(() => de.classList.remove("eb-auth-in"), 750); }
-        }, 240);
-        setTimeout(() => { if (m && m.remove) m.remove(); if (afterDone) afterDone(); }, 720);
-      }
+      setTimeout(() => {
+        if (m && m.classList) m.classList.add("leaving");
+        const b = document.body;
+        if (b && b.classList) { b.classList.add("eb-app-reveal"); setTimeout(() => b.classList.remove("eb-app-reveal"), 580); }
+      }, 220);
+      setTimeout(() => { if (m && m.remove) m.remove(); if (afterDone) afterDone(); }, 720);
     };
     let submitting = false;
     pn.addEventListener("input", () => { pn.value = pn.value.replace(/\D/g, "").slice(0, 4); });
@@ -231,11 +225,17 @@
             if (window._setDriverCar) window._setDriverCar("");
           }
           submitting = false;
+          renderUserBtn();
+          if (window._reloadSpecPts) window._reloadSpecPts();
+          if (window._reloadBonState) window._reloadBonState();
           if (window._syncOnlineWatchers) window._syncOnlineWatchers();
           if (window._onlineBeatNow) window._onlineBeatNow();
-          bindChat(); bindDm(); bindBlockWatch(true); if (window._admPushNow) window._admPushNow();
+          bindChat(); bindDm(); bindBlockWatch(true);
+          reqNotifyPerm();
+          if (window._admPushNow) window._admPushNow();
+          consumePendingPush();
           window.toast && toast("С возвращением, " + finalName + "!");
-          finishAuthTransition(true);
+          finishAuthTransition();
         } else {
           clearProfileData();
           window._fbSessionMissing = false;
@@ -247,6 +247,8 @@
           if (data.devToken) lsSet("DEV_TOKEN", String(data.devToken));
           submitting = false;
           renderUserBtn();
+          if (window._reloadSpecPts) window._reloadSpecPts();
+          if (window._reloadBonState) window._reloadBonState();
           if (window._syncOnlineWatchers) window._syncOnlineWatchers();
           bindChat();
           bindDm();
@@ -256,7 +258,7 @@
           if (window._onlineBeatNow) window._onlineBeatNow();
           if (window._admPushNow) window._admPushNow();
           consumePendingPush();
-          finishAuthTransition(false);
+          finishAuthTransition();
         }
       } catch(e) {
         err.textContent = "Ошибка соединения. Попробуйте ещё раз";

@@ -475,10 +475,10 @@ body.dock-hide .fab{
 }
 
 /* AUTH-LIGHT */
-#authMdl{background:#050811!important;overflow-y:auto;-webkit-overflow-scrolling:touch;transition:opacity .48s cubic-bezier(.22,1,.36,1)}
+#authMdl{background:#050811!important;overflow-y:auto;-webkit-overflow-scrolling:touch;transition:opacity .48s cubic-bezier(.22,1,.36,1) .08s}
 #authMdl::before{content:"";position:fixed;width:380px;height:380px;top:-90px;left:-80px;z-index:0;pointer-events:none;background:radial-gradient(circle,rgba(56,189,248,.24) 0%,rgba(37,99,235,.14) 42%,transparent 72%);filter:blur(48px)}
 #authMdl::after{content:"";position:fixed;width:340px;height:340px;bottom:-80px;right:-70px;z-index:0;pointer-events:none;background:radial-gradient(circle,rgba(6,182,212,.18) 0%,rgba(59,130,246,.08) 45%,transparent 72%);filter:blur(52px)}
-.auth-box{position:relative;z-index:1;max-width:390px!important;padding:26px 22px 24px!important;border-radius:30px!important;text-align:center!important;background:linear-gradient(160deg,rgba(20,30,50,.84) 0%,rgba(9,14,27,.94) 100%)!important;border:1px solid rgba(148,163,184,.16)!important;box-shadow:0 28px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.1)!important;overflow:hidden;animation:auCardIn .42s cubic-bezier(.22,1,.36,1) both;transition:transform .42s cubic-bezier(.22,1,.36,1),opacity .36s ease}
+.auth-box{position:relative;z-index:1;max-width:390px!important;padding:26px 22px 24px!important;border-radius:30px!important;text-align:center!important;background:linear-gradient(160deg,rgba(20,30,50,.84) 0%,rgba(9,14,27,.94) 100%)!important;border:1px solid rgba(148,163,184,.16)!important;box-shadow:0 28px 70px rgba(0,0,0,.78),inset 0 1px 0 rgba(255,255,255,.1)!important;overflow:hidden;animation:auCardIn .42s cubic-bezier(.22,1,.36,1) both;transition:transform .36s cubic-bezier(.22,1,.36,1),opacity .28s ease}
 .auth-box::before{content:"";position:absolute;top:0;left:28px;right:28px;height:1px;background:linear-gradient(90deg,transparent,rgba(56,189,248,.55),rgba(99,102,241,.4),transparent)}
 .au-logo{width:58px;height:58px;margin:0 auto 14px;border-radius:18px;background:linear-gradient(135deg,#38bdf8 0%,#2563eb 100%);display:flex;align-items:center;justify-content:center;color:#fff;box-shadow:0 10px 26px rgba(37,99,235,.4),inset 0 1px 1px rgba(255,255,255,.45)}
 .au-title{font-size:27px;font-weight:800;letter-spacing:-.6px;margin-bottom:6px;background:linear-gradient(135deg,#ffffff 30%,#bae6fd 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -502,13 +502,10 @@ body.dock-hide .fab{
 .au-langs button{width:auto!important;height:28px!important;margin:0!important;padding:0 10px!important;border-radius:9px!important;font-size:11px!important;font-weight:700!important;background:transparent!important;border:1px solid transparent!important;color:#94a3b8!important;box-shadow:none!important}
 .au-langs button.on{background:rgba(56,189,248,.22)!important;border-color:rgba(56,189,248,.45)!important;color:#7dd3fc!important}
 #authMdl.leaving{opacity:0!important;pointer-events:none}
-#authMdl.leaving .auth-box,#authMdl.leaving-reload .auth-box{opacity:0;transform:translateY(-22px) scale(.94)}
-html.eb-auth-in{background:#050811!important}
-html.eb-auth-in::after{content:"";position:fixed;inset:0;z-index:9998;pointer-events:none;background:#050811;animation:ebAuthCurtain .56s cubic-bezier(.22,1,.36,1) forwards}
-html.eb-auth-in body{animation:ebAppEnter .58s cubic-bezier(.22,1,.36,1) both}
+#authMdl.leaving .auth-box{opacity:0;transform:scale(1.06)}
 @keyframes auCardIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}
-@keyframes ebAuthCurtain{0%{opacity:1}100%{opacity:0}}
-@keyframes ebAppEnter{from{opacity:0;transform:translateY(16px) scale(.965)}to{opacity:1;transform:none}}
+@keyframes ebAppReveal{from{opacity:.35;transform:scale(.955)}to{opacity:1;transform:none}}
+body.eb-app-reveal{animation:ebAppReveal .52s cubic-bezier(.22,1,.36,1) both}
 
 /* PROFILE-HERO-BTN: крупная кнопка профиля по центру над навигатором и языком */
 #ft{justify-content:center;gap:10px}
