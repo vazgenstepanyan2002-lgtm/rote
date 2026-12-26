@@ -377,5 +377,5 @@ test('bonus.js и style.css: в футере окна Итоги (#bnSm) нет 
 
 test('bonus.js: closeSum при открытом месяце (.bn-back) возвращает в список архивов histView()', () => {
   const bonSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
-  assert.match(bonSrc, /function\s+closeSum\s*\(\s*instant\s*\)\s*\{[\s\S]{0,180}if\s*\(\s*!instant\s*&&\s*o\.querySelector\s*\(\s*'\.bn-back'\s*\)\s*\)\s*\{\s*histView\s*\(\s*\)\s*;\s*return\s*;\s*\}/, 'closeSum должен возвращать к списку архивов, если открыта детализация месяца');
+  assert.match(bonSrc, /function\s+closeSum\s*\(\s*instant\s*\)\s*\{[\s\S]{0,260}if\s*\(\s*o\.querySelector\s*\(\s*'\.bn-back'\s*\)\s*\)\s*\{[\s\S]{0,120}histView\s*\(\s*\)\s*;[\s\S]{0,120}if\s*\(\s*instant\s*\)\s*\{[\s\S]{0,100}openSheet\s*\(\s*o\s*\)/, 'closeSum должен возвращать к списку архивов и при свайпе вниз (instant)');
 });
