@@ -816,17 +816,19 @@
    +'<div class="sel-list" id="pmList" style="max-height:48vh"></div>'
    +'<div class="mut hint" style="margin-top:10px">Водители не могут сами отключать уведомления в приложении — управляет только админ.</div></div>';
   let subUids=new Set(),dirty=false,saving=false;
+  const isAllOff=(cfg,list)=>!cfg.enabled||(list.length>0&&list.every(d=>cfg.off[d.id]===true));
   const render=()=>{
    const cfg=getPushCfg();
    const list=devs();
-   const offCnt=list.filter(d=>!cfg.enabled||cfg.off[d.id]===true).length;
+   const effEnabled=!isAllOff(cfg,list);
+   const offCnt=list.filter(d=>!effEnabled||cfg.off[d.id]===true).length;
    const subCnt=list.filter(d=>subUids.has(d.id)).length;
-   const globBg=cfg.enabled?'background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.45)':'background:rgba(239,68,68,.14);border-color:rgba(248,113,113,.4)';
-   const globBdg=cfg.enabled
+   const globBg=effEnabled?'background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.45)':'background:rgba(239,68,68,.14);border-color:rgba(248,113,113,.4)';
+   const globBdg=effEnabled
     ?'<span style="padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:800;background:rgba(16,185,129,.22);color:#6ee7b7;border:1px solid rgba(52,211,153,.45)">Вкл</span>'
     :'<span style="padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:800;background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(248,113,113,.45)">Выкл</span>';
    const rows=list.length?list.map(d=>{
-    const effOff=!cfg.enabled||cfg.off[d.id]===true;
+    const effOff=!effEnabled||cfg.off[d.id]===true;
     const hasSub=subUids.has(d.id);
     const car=String(d.u.car||'').toUpperCase();
     const stTxt=(hasSub?'<span style="color:#6ee7b7">● Подписан</span>':'<span style="color:#64748b">○ Нет подписки</span>')+(car?' · <span data-no-i18n="1">'+esc(car)+'</span>':'');
@@ -838,7 +840,7 @@
    const pmGlob=ov.querySelector('#pmGlob');
    const pmList=ov.querySelector('#pmList');
    if(pmGlob){
-    pmGlob.innerHTML='<div class="sel-it" data-pm-glob="1" style="margin-bottom:10px;'+globBg+'"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">🔔</span><div><div class="sel-it-nm">Фоновые Push для всех</div><div class="sel-it-sb">'+(cfg.enabled?('Подписано: '+subCnt+' из '+list.length+(offCnt?' · откл: '+offCnt:'')):'Рассылка остановлена для всех')+'</div></div></div><div class="sel-it-r">'+globBdg+'</div></div>';
+    pmGlob.innerHTML='<div class="sel-it" data-pm-glob="1" style="margin-bottom:10px;'+globBg+'"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">🔔</span><div><div class="sel-it-nm">Фоновые Push для всех</div><div class="sel-it-sb">'+(effEnabled?('Подписано: '+subCnt+' из '+list.length+(offCnt?' · откл: '+offCnt:'')):'Рассылка остановлена для всех')+'</div></div></div><div class="sel-it-r">'+globBdg+'</div></div>';
    }
    if(pmList){
     const prevTop=pmList.scrollTop;
@@ -855,16 +857,16 @@
    const gRow=e.target.closest('[data-pm-glob]');
    if(gRow){
     const cur=getPushCfg();
-    const next=!cur.enabled;
+    const list=devs();
+    const next=isAllOff(cur,list);
     saving=true;
     try{
      if(next){
       await db.ref('labels/__push').set({enabled:true});
       S.LABELS.__push={enabled:true};
      }else{
-      await db.ref('labels/__push/enabled').set(false);
-      if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
-      S.LABELS.__push.enabled=false;
+      await db.ref('labels/__push').set({enabled:false});
+      S.LABELS.__push={enabled:false};
      }
      dirty=true;
      render();
@@ -877,21 +879,27 @@
     const uid=uRow.dataset.pmUid;
     if(!uid)return;
     const cur=getPushCfg();
+    const list=devs();
     saving=true;
     try{
-     if(!cur.enabled){
+     if(isAllOff(cur,list)){
       const nextOffMap={};
-      devs().forEach(d=>{if(d.id&&d.id!==uid)nextOffMap[d.id]=true;});
+      list.forEach(d=>{if(d.id&&d.id!==uid)nextOffMap[d.id]=true;});
       const nextCfg={enabled:true,off:nextOffMap};
       await db.ref('labels/__push').set(nextCfg);
       S.LABELS.__push=nextCfg;
      }else{
       const nextOff=!(cur.off[uid]===true);
-      await db.ref('labels/__push/off/'+uid).set(nextOff?true:null);
-      if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
-      if(!S.LABELS.__push.off||typeof S.LABELS.__push.off!=='object')S.LABELS.__push.off={};
-      if(nextOff)S.LABELS.__push.off[uid]=true;
-      else delete S.LABELS.__push.off[uid];
+      if(nextOff&&list.length>0&&list.every(d=>d.id===uid?true:cur.off[d.id]===true)){
+       await db.ref('labels/__push').set({enabled:false});
+       S.LABELS.__push={enabled:false};
+      }else{
+       await db.ref('labels/__push/off/'+uid).set(nextOff?true:null);
+       if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
+       if(!S.LABELS.__push.off||typeof S.LABELS.__push.off!=='object')S.LABELS.__push.off={};
+       if(nextOff)S.LABELS.__push.off[uid]=true;
+       else delete S.LABELS.__push.off[uid];
+      }
      }
      dirty=true;
      render();
@@ -921,8 +929,10 @@
   const lName=curL==='hy'?'Հայերեն':(curL==='en'?'English':'Русский');
   const ov=document.createElement('div');ov.className='ov';
   const pCfg=getPushCfg();
-  const offN=Object.keys(pCfg.off).filter(k=>pCfg.off[k]===true).length;
-  const mgrSub=!pCfg.enabled?'Отключены для всех':(offN?'Отключено у водителей: '+offN:'Включены для всех');
+  const list=devs();
+  const offN=list.filter(d=>pCfg.off[d.id]===true).length;
+  const allOff=!pCfg.enabled||(list.length>0&&offN>=list.length);
+  const mgrSub=allOff?'Отключены для всех':(offN?'Отключено у водителей: '+offN:'Включены для всех');
   const pushMgrItem=isSubAdm()?'':'<div class="sel-it" data-op="push-mgr"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">📢</span><div><div class="sel-it-nm">Управление Push</div><div class="sel-it-sb">'+mgrSub+'</div></div></div></div>';
   const items=pushMgrItem
    +'<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'

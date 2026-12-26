@@ -271,3 +271,100 @@ test('Cloudflare_Push_Worker.js: app_update выбирает только вод
   assert.match(src, /else if \(type === 'app_update'\)\s*\{\s*match = sub\.role === 'driver';\s*\}/, 'app_update должен отправляться только водителям');
   assert.ok(src.includes("'APP_UPDATE'"), 'defaultAction должен поддерживать APP_UPDATE');
 });
+
+test('admin-comms.js: openPushMgrModal синхронизирует общий тумблер при отключении всех водителей', async () => {
+  const src = fs.readFileSync(path.join(ROOT, 'admin-comms.js'), 'utf8');
+  const startIdx = src.indexOf(' function getPushCfg(){');
+  const endIdx = src.indexOf(' function openAdmMenu(){');
+  assert.ok(startIdx > 0 && endIdx > startIdx, 'getPushCfg/openPushMgrModal не найдены в admin-comms.js');
+  const snippet = src.slice(startIdx, endIdx);
+
+  const list = [
+    { id: 'u1', u: { car: 'AA1' } },
+    { id: 'u2', u: { car: 'BB2' } }
+  ];
+  const S = { LABELS: { __push: { enabled: false } } };
+  const pmGlob = { innerHTML: '' };
+  const pmList = { innerHTML: '', scrollTop: 0 };
+  const ov = {
+    id: '',
+    className: '',
+    innerHTML: '',
+    isConnected: true,
+    classList: { add() {}, remove() {} },
+    remove() {},
+    querySelector(sel) {
+      if (sel === '#pmGlob') return pmGlob;
+      if (sel === '#pmList') return pmList;
+      return null;
+    }
+  };
+  const dbWrites = [];
+  const db = {
+    ref(p) {
+      return {
+        set(v) {
+          dbWrites.push({ p, v: v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v });
+          return Promise.resolve();
+        },
+        once() {
+          return Promise.resolve({ val: () => ({}) });
+        }
+      };
+    }
+  };
+  const ctx = vm.createContext({
+    S,
+    db,
+    Set,
+    Object,
+    String,
+    isSubAdm: () => false,
+    g: () => null,
+    devs: () => list,
+    esc: s => String(s),
+    dispName: d => d.id,
+    toast: () => {},
+    Adm: { scheduleDraw() {} },
+    setTimeout,
+    requestAnimationFrame: fn => fn(),
+    document: {
+      createElement: () => ov,
+      body: { appendChild() {} }
+    }
+  });
+  vm.runInContext(snippet + '\nopenPushMgrModal();', ctx, { filename: 'admin-comms.js' });
+
+  const click = async target => {
+    await ov.onclick({
+      target: {
+        closest(sel) {
+          if (sel === '[data-pm-glob]' && target.glob) return {};
+          if (sel === '[data-pm-uid]' && target.uid) return { dataset: { pmUid: target.uid } };
+          return null;
+        }
+      }
+    });
+  };
+
+  const snapPush = () => JSON.parse(JSON.stringify(S.LABELS.__push));
+  // 1. При enabled:false клик по u1 включает только u1 (u2 в off)
+  assert.match(pmGlob.innerHTML, />Выкл</);
+  await click({ uid: 'u1' });
+  assert.deepEqual(snapPush(), { enabled: true, off: { u2: true } });
+  assert.match(pmGlob.innerHTML, />Вкл</);
+
+  // 2. Повторный клик по последнему активному u1 автоматически выключает общий тумблер
+  await click({ uid: 'u1' });
+  assert.deepEqual(snapPush(), { enabled: false });
+  assert.match(pmGlob.innerHTML, />Выкл</);
+  assert.match(pmGlob.innerHTML, /Рассылка остановлена для всех/);
+
+  // 3. Застрявшее состояние { enabled: true, off: { u1: true, u2: true } } показывается как Выкл, клик по общему включает всех
+  S.LABELS.__push = { enabled: true, off: { u1: true, u2: true } };
+  vm.runInContext('openPushMgrModal();', ctx, { filename: 'admin-comms.js' });
+  assert.match(pmGlob.innerHTML, />Выкл</);
+  await click({ glob: true });
+  assert.deepEqual(snapPush(), { enabled: true });
+  assert.match(pmGlob.innerHTML, />Вкл</);
+});
