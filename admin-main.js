@@ -332,7 +332,7 @@
    syncCrewsFromLabels();
    syncCarQtySubs();
    if(S.TAB==='totals')syncCarDocsSubs();
-   scheduleDraw(120);
+   if(!g('pushMgrOv'))scheduleDraw(120);
    refreshCrewsMgr();
   });
   if(!isSubAdm()){

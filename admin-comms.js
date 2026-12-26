@@ -810,49 +810,66 @@
   if(isSubAdm())return;
   const old=g('pushMgrOv');if(old)old.remove();
   const ov=document.createElement('div');ov.id='pushMgrOv';ov.className='ov';
-  let subUids=new Set();
+  ov.innerHTML='<div class="dlg sel-dlg" style="max-width:430px"><div class="sel-hd"><b>📢 Управление Push</b><button type="button" class="sel-x">✕</button></div>'
+   +'<div id="pmGlob"></div>'
+   +'<div class="sec" style="margin:6px 2px 8px">Водители (нажмите для вкл/выкл)</div>'
+   +'<div class="sel-list" id="pmList" style="max-height:48vh"></div>'
+   +'<div class="mut hint" style="margin-top:10px">Водители не могут сами отключать уведомления в приложении — управляет только админ.</div></div>';
+  let subUids=new Set(),dirty=false,saving=false;
   const render=()=>{
    const cfg=getPushCfg();
    const list=devs();
-   const offCnt=list.filter(d=>cfg.off[d.id]===true).length;
+   const offCnt=list.filter(d=>!cfg.enabled||cfg.off[d.id]===true).length;
    const subCnt=list.filter(d=>subUids.has(d.id)).length;
    const globBg=cfg.enabled?'background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.45)':'background:rgba(239,68,68,.14);border-color:rgba(248,113,113,.4)';
    const globBdg=cfg.enabled
     ?'<span style="padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:800;background:rgba(16,185,129,.22);color:#6ee7b7;border:1px solid rgba(52,211,153,.45)">Вкл</span>'
     :'<span style="padding:4px 10px;border-radius:99px;font-size:11.5px;font-weight:800;background:rgba(239,68,68,.2);color:#fca5a5;border:1px solid rgba(248,113,113,.45)">Выкл</span>';
    const rows=list.length?list.map(d=>{
-    const isOff=cfg.off[d.id]===true;
+    const effOff=!cfg.enabled||cfg.off[d.id]===true;
     const hasSub=subUids.has(d.id);
     const car=String(d.u.car||'').toUpperCase();
     const stTxt=(hasSub?'<span style="color:#6ee7b7">● Подписан</span>':'<span style="color:#64748b">○ Нет подписки</span>')+(car?' · <span data-no-i18n="1">'+esc(car)+'</span>':'');
-    const bdg=isOff
+    const bdg=effOff
      ?'<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(239,68,68,.18);color:#fca5a5;border:1px solid rgba(248,113,113,.4)">Выкл</span>'
      :'<span style="padding:3px 9px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(52,211,153,.4)">Вкл</span>';
-    return '<div class="sel-it" data-pm-uid="'+esc(d.id)+'" style="'+(isOff?'opacity:.72;border-color:rgba(239,68,68,.26)':'')+'"><div class="sel-it-l" style="min-width:0;flex:1"><div style="min-width:0"><div class="sel-it-nm" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="sel-it-sb">'+stTxt+'</div></div></div><div class="sel-it-r">'+bdg+'</div></div>';
+    return '<div class="sel-it" data-pm-uid="'+esc(d.id)+'" style="'+(effOff?'opacity:.65;border-color:rgba(239,68,68,.26)':'')+'"><div class="sel-it-l" style="min-width:0;flex:1"><div style="min-width:0"><div class="sel-it-nm" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="sel-it-sb">'+stTxt+'</div></div></div><div class="sel-it-r">'+bdg+'</div></div>';
    }).join(''):'<div class="empty-box">Водителей пока нет</div>';
-   ov.innerHTML='<div class="dlg sel-dlg" style="max-width:430px"><div class="sel-hd"><b>📢 Управление Push</b><button type="button" class="sel-x">✕</button></div>'
-    +'<div class="sel-it" data-pm-glob="1" style="margin-bottom:10px;'+globBg+'"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">🔔</span><div><div class="sel-it-nm">Фоновые Push для всех</div><div class="sel-it-sb">'+(cfg.enabled?('Подписано: '+subCnt+' из '+list.length+(offCnt?' · откл: '+offCnt:'')):'Рассылка остановлена для всех')+'</div></div></div><div class="sel-it-r">'+globBdg+'</div></div>'
-    +'<div class="sec" style="margin:6px 2px 8px">Водители (нажмите для вкл/выкл)</div>'
-    +'<div class="sel-list" style="max-height:48vh">'+rows+'</div>'
-    +'<div class="mut hint" style="margin-top:10px">Водители не могут сами отключать уведомления в приложении — управляет только админ.</div></div>';
+   const pmGlob=ov.querySelector('#pmGlob');
+   const pmList=ov.querySelector('#pmList');
+   if(pmGlob){
+    pmGlob.innerHTML='<div class="sel-it" data-pm-glob="1" style="margin-bottom:10px;'+globBg+'"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">🔔</span><div><div class="sel-it-nm">Фоновые Push для всех</div><div class="sel-it-sb">'+(cfg.enabled?('Подписано: '+subCnt+' из '+list.length+(offCnt?' · откл: '+offCnt:'')):'Рассылка остановлена для всех')+'</div></div></div><div class="sel-it-r">'+globBdg+'</div></div>';
+   }
+   if(pmList){
+    const prevTop=pmList.scrollTop;
+    pmList.innerHTML=rows;
+    pmList.scrollTop=prevTop;
+   }
   };
   render();
   document.body.appendChild(ov);
-  const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
+  const close=()=>{ov.classList.remove('show');setTimeout(()=>{ov.remove();if(dirty&&Adm.scheduleDraw)Adm.scheduleDraw(40);},180)};
   ov.onclick=async e=>{
    if(e.target===ov||e.target.closest('.sel-x')){close();return}
+   if(saving)return;
    const gRow=e.target.closest('[data-pm-glob]');
    if(gRow){
     const cur=getPushCfg();
     const next=!cur.enabled;
+    saving=true;
     try{
-     await db.ref('labels/__push/enabled').set(next);
-     if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
-     S.LABELS.__push.enabled=next;
+     if(next){
+      await db.ref('labels/__push').set({enabled:true});
+      S.LABELS.__push={enabled:true};
+     }else{
+      await db.ref('labels/__push/enabled').set(false);
+      if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
+      S.LABELS.__push.enabled=false;
+     }
+     dirty=true;
      render();
-     if(S.TAB==='online'&&Adm.drawOnline)Adm.drawOnline();
-     toast(next?'Фоновые Push включены для всех':'Фоновые Push отключены для всех');
     }catch(err){toast('Ошибка сохранения',true)}
+    finally{saving=false}
     return;
    }
    const uRow=e.target.closest('[data-pm-uid]');
@@ -860,17 +877,26 @@
     const uid=uRow.dataset.pmUid;
     if(!uid)return;
     const cur=getPushCfg();
-    const nextOff=!(cur.off[uid]===true);
+    saving=true;
     try{
-     await db.ref('labels/__push/off/'+uid).set(nextOff?true:null);
-     if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
-     if(!S.LABELS.__push.off||typeof S.LABELS.__push.off!=='object')S.LABELS.__push.off={};
-     if(nextOff)S.LABELS.__push.off[uid]=true;
-     else delete S.LABELS.__push.off[uid];
+     if(!cur.enabled){
+      const nextOffMap={};
+      devs().forEach(d=>{if(d.id&&d.id!==uid)nextOffMap[d.id]=true;});
+      const nextCfg={enabled:true,off:nextOffMap};
+      await db.ref('labels/__push').set(nextCfg);
+      S.LABELS.__push=nextCfg;
+     }else{
+      const nextOff=!(cur.off[uid]===true);
+      await db.ref('labels/__push/off/'+uid).set(nextOff?true:null);
+      if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
+      if(!S.LABELS.__push.off||typeof S.LABELS.__push.off!=='object')S.LABELS.__push.off={};
+      if(nextOff)S.LABELS.__push.off[uid]=true;
+      else delete S.LABELS.__push.off[uid];
+     }
+     dirty=true;
      render();
-     if(S.TAB==='online'&&Adm.drawOnline)Adm.drawOnline();
-     toast(nextOff?'Push для водителя отключены':'Push для водителя включены');
     }catch(err){toast('Ошибка сохранения',true)}
+    finally{saving=false}
    }
   };
   requestAnimationFrame(()=>ov.classList.add('show'));

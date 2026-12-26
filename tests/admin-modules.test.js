@@ -1003,3 +1003,13 @@ test('admin-comms.js: groupClientErrors группирует ошибки, сч�
   assert.deepEqual(Array.from(res.groups[0].vers).sort(), ['125930', '130800']);
   assert.equal(res.groups[0].paths.length, 3);
 });
+
+test('admin-comms.js + admin-main.js: openPushMgrModal синхронизирует список, не перерисовывает фон и без лишних тостов', () => {
+  const comms = fs.readFileSync(path.join(ROOT, 'admin-comms.js'), 'utf8');
+  const main = fs.readFileSync(path.join(ROOT, 'admin-main.js'), 'utf8');
+  assert.ok(comms.includes('const effOff=!cfg.enabled||cfg.off[d.id]===true;'), 'при выкл глобального Push все водители должны отображаться как Выкл');
+  assert.ok(comms.includes('id="pmGlob"') && comms.includes('id="pmList"'), 'openPushMgrModal должен обновлять только #pmGlob и #pmList');
+  assert.equal(comms.includes("toast(next?'Фоновые Push"), false, 'не должно быть тоста при переключении глобального Push');
+  assert.equal(comms.includes("toast(nextOff?'Push для водителя"), false, 'не должно быть тоста при переключении Push водителя');
+  assert.ok(main.includes("if(!g('pushMgrOv'))scheduleDraw(120);"), 'listen(labels) не должен перерисовывать фон при открытом pushMgrOv');
+});
