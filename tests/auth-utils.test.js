@@ -313,3 +313,9 @@ test('auth.js: бейдж 🛡️ Админ отображается при р�
   assert.ok(myRow.includes('🛡️ Админ'), 'Своё сообщение с USER_CAR=ADMIN должно показывать бейдж 🛡️ Админ');
   assert.ok(admRow.includes('🛡️ Админ'), 'Сообщение от пользователя с users/{uid}/car=ADMIN должно показывать бейдж 🛡️ Админ');
 });
+
+test('auth.js: в push-уведомлениях чата и ЛС не добавляется экипаж в заголовок', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
+  assert.equal(src.includes('uname + (ucar ? " · " + ucar : "")'), false, 'в заголовке push не должно быть экипажа');
+  assert.ok(src.includes('type: "chat", title: uname,'), 'в общем чате заголовок push должен содержать только имя');
+});

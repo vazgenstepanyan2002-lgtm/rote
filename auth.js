@@ -433,7 +433,7 @@
             const uname = ls("USER_NAME") || "Водитель", ucar = (ls("USER_CAR") || "").toUpperCase();
             await ref.push({ uid: ls("ADM_UID") || "", name: uname, car: ucar, txt: txt, t: firebase.database.ServerValue.TIMESTAMP });
             if (window.EuroPush) {
-              EuroPush.send({ type: "chat", title: uname + (ucar ? " · " + ucar : ""), body: txt.slice(0, 140), tag: "eurobaza-chat", action: "OPEN_CHAT" });
+              EuroPush.send({ type: "chat", title: uname, body: txt.slice(0, 140), tag: "eurobaza-chat", action: "OPEN_CHAT" });
             }
           } catch(e){ inp.value = txt; window.toast && toast("Не удалось отправить сообщение", "err"); }
           inp.blur();
@@ -597,7 +597,7 @@
           if (window.EuroPush) {
             EuroPush.send({
               type: ch === "dlv" ? "dm_to_dlv" : "dm_to_adm",
-              title: uname + (ucar ? " · " + ucar : "") + (ch === "dlv" ? " · Доставка" : ""),
+              title: uname + (ch === "dlv" ? " · Доставка" : ""),
               body: txt.slice(0, 140),
               tag: "eurobaza-dm-" + myUid,
               action: "OPEN_DM",
@@ -1036,7 +1036,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
             reg.showNotification(title, {
               body: body,
               icon: "icon-192.png",
-              badge: "icon-192.png",
+              badge: "badge-72.png",
               tag: opts.tag || "eurobaza-chat",
               renotify: true,
               vibrate: new Array(180, 90, 180),

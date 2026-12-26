@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261226223612';
+const CACHE_NAME = 'eurobaza-v20261226224451';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const MAP_CORE_CACHE = 'eurobaza-map-core-v1';
 const MAP_TILES_CACHE = 'eurobaza-map-tiles-v1';
@@ -40,9 +40,10 @@ const ASSETS = [
   'changelog.json',
   'bg.webp',
   'icon-192.png',
+  'badge-72.png',
   'icon-512.png'
 ];
-const OPTIONAL_ASSETS = new Set(['bg.webp', 'icon-192.png', 'icon-512.png', 'cameras.json', 'changelog.json', 'auto-translations.json']);
+const OPTIONAL_ASSETS = new Set(['bg.webp', 'icon-192.png', 'icon-512.png', 'badge-72.png', 'cameras.json', 'changelog.json', 'auto-translations.json']);
 
 function fetchTimed(req, ms, opts) {
   if (typeof AbortController === 'undefined') return fetch(req, opts);
@@ -227,7 +228,7 @@ function showEuroNotification(raw) {
   return self.registration.showNotification(title, {
     body: body,
     icon: src.icon || ntf.icon || 'icon-192.png',
-    badge: 'icon-192.png',
+    badge: 'badge-72.png',
     tag: tag,
     renotify: true,
     vibrate: [180, 90, 180],

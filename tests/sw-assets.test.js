@@ -204,6 +204,8 @@ test('sw.js: не показывает Web Push, если нужное прил�
   });
   await pNoIco;
   assert.equal(swNoIco.shown[0].opts.icon, 'icon-192.png', 'без явного icon должен подставляться icon-192.png вместо заглушки Chrome');
+  assert.equal(swNoIco.shown[0].opts.badge, 'badge-72.png', 'в статус-баре должен использоваться монохромный badge-72.png');
+  assert.ok(fs.existsSync(path.join(ROOT, 'badge-72.png')), 'файл badge-72.png должен существовать');
 
   const swIco = loadSw({ clients: [] });
   let pIco;
