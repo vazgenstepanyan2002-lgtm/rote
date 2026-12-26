@@ -16,9 +16,8 @@
     m.id = "authMdl";
     m.className = "cm open";
     m.innerHTML = '<div class="cm-b auth-box">'
-      + '<div class="au-langs"><button type="button" data-al="ru">RU</button><button type="button" data-al="hy">ՀԱՅ</button><button type="button" data-al="en">EN</button></div>'
-      + '<div class="au-ring"><div class="au-in"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div></div>'
-      + '<div class="au-pill"><i></i>Доступ водителя</div>'
+      + '<div class="au-top"><div class="au-logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>'
+      + '<div class="au-langs"><button type="button" data-al="ru">RU</button><button type="button" data-al="hy">ՀԱՅ</button><button type="button" data-al="en">EN</button></div></div>'
       + '<div class="au-title">EuroBaza</div>'
       + '<div class="auth-sub">Введите имя и 4-значный код.<br>Новый профиль создастся автоматически.</div>'
       + '<div class="au-fld"><input id="auName" maxlength="32" autocomplete="name" placeholder=" "><label for="auName">Ваше имя</label><svg class="au-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>'
@@ -26,7 +25,6 @@
       + '<div id="auErr" class="auth-err"></div>'
       + '<div id="auInst" class="au-inst" hidden><div class="au-inst-l"><span class="au-inst-ic">📲</span><span id="auInstTxt"></span></div><button type="button" id="auInstBtn" class="au-inst-btn" hidden>Установить</button></div>'
       + '<button id="auGo" class="auth-ok"><span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>'
-      + '<div class="au-foot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Защищённое соединение Firebase</div>'
       + '</div>';
     document.body.appendChild(m);
 
