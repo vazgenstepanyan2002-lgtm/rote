@@ -26,13 +26,9 @@
       + '<div id="auInst" class="au-inst" hidden><div class="au-inst-l"><span class="au-inst-ic">📲</span><span id="auInstTxt"></span></div><button type="button" id="auInstBtn" class="au-inst-btn" hidden>Установить</button></div>'
       + '<button id="auGo" class="auth-ok"><span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>'
       + '</div>';
-    try {
-      if (sessionStorage.getItem("EB_AUTH_ENTER") === "1") {
-        sessionStorage.removeItem("EB_AUTH_ENTER");
-        const b = document.body;
-        if (b && b.classList) { b.classList.add("auth-enter"); setTimeout(() => b.classList.remove("auth-enter"), 560); }
-      }
-    } catch(e) {}
+    document.body.appendChild(m);
+
+    const nm = g("auName"), pn = g("auPin"), btn = g("auGo"), err = g("auErr");
     const finishAuthTransition = (withReload, afterDone) => {
       if (btn) {
         btn.disabled = true;
@@ -42,19 +38,16 @@
       if (withReload) {
         try { sessionStorage.setItem("EB_AUTH_ENTER", "1"); } catch(e) {}
         setTimeout(() => { if (m && m.classList) m.classList.add("leaving-reload"); }, 240);
-        setTimeout(() => location.reload(), 520);
+        setTimeout(() => location.reload(), 560);
       } else {
         setTimeout(() => {
           if (m && m.classList) m.classList.add("leaving");
-          const b = document.body;
-          if (b && b.classList) { b.classList.add("auth-enter"); setTimeout(() => b.classList.remove("auth-enter"), 560); }
+          const de = document.documentElement;
+          if (de && de.classList) { de.classList.add("eb-auth-in"); setTimeout(() => de.classList.remove("eb-auth-in"), 750); }
         }, 240);
-        setTimeout(() => { if (m && m.remove) m.remove(); if (afterDone) afterDone(); }, 660);
+        setTimeout(() => { if (m && m.remove) m.remove(); if (afterDone) afterDone(); }, 720);
       }
     };
-    document.body.appendChild(m);
-
-    const nm = g("auName"), pn = g("auPin"), btn = g("auGo"), err = g("auErr");
     let submitting = false;
     pn.addEventListener("input", () => { pn.value = pn.value.replace(/\D/g, "").slice(0, 4); });
     nm.addEventListener("keydown", e => { if (e.key === "Enter") pn.focus(); });
