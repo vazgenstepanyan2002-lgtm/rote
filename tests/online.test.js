@@ -408,3 +408,10 @@ test('auth.js + online.js: статус «В сети» в шторке проф
   const badgeIdx = onlineSrc.indexOf("const b = g('onlineBadge');", syncIdx);
   assert.ok(syncIdx !== -1 && callIdx > syncIdx && callIdx < badgeIdx, 'syncConnStatus должен вызывать _syncProfileStatus до проверки onlineBadge');
 });
+
+test('online.js + admin-main.js: уведомление #fuToast и Web Push app_update при обновлении у всех', () => {
+  const onlineSrc = fs.readFileSync(path.join(ROOT, 'online.js'), 'utf8');
+  const admSrc = fs.readFileSync(path.join(ROOT, 'admin-main.js'), 'utf8');
+  assert.ok(onlineSrc.includes('function showFuToast()') && onlineSrc.includes("el.id = 'fuToast'") && onlineSrc.includes('window.runAppUpdate'), 'online.js должен показывать #fuToast и вызывать window.runAppUpdate');
+  assert.match(admSrc, /EuroPush\.send\(\{[\s\S]{0,160}type\s*:\s*'app_update'[\s\S]{0,160}action\s*:\s*'APP_UPDATE'/, 'admin-main.js force() должен отправлять Web Push app_update');
+});

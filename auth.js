@@ -798,36 +798,42 @@
       } catch(err) { window.toast && toast("Ошибка сохранения", "err"); }
     };
 
-    g("stUpdBtn").onclick = async () => {
-      const btn = g("stUpdBtn");
-      if (btn && btn.disabled) return;
-      if (btn) btn.disabled = true;
-      let sp = g("updSplash");
-      if (!sp) {
-        sp = document.createElement("div");
-        sp.id = "updSplash";
-        sp.className = "upd-splash";
-        sp.innerHTML = '<div class="upd-ring"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></div>'
-          + '<div class="upd-t">Обновление EuroBaza</div>'
-          + '<div class="upd-s" id="updSplashSub">Очистка кэша…</div>';
-        document.body.appendChild(sp);
-      }
-      const setStep = txt => { const sub = g("updSplashSub"); if (sub) sub.textContent = txt; };
-      if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => sp.classList.add("on"));
-      else sp.classList.add("on");
-      try {
-        setStep("Очистка кэша…");
-        if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
-        setStep("Проверка новой версии…");
-        if ("serviceWorker" in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.update().catch(()=>{}))); }
-      } catch(err) {}
-      setStep("Перезапуск…");
-      try { sessionStorage.setItem("EB_UPD_SPLASH", "1"); } catch(err) {}
-      await new Promise(r => setTimeout(r, 240));
-      if (window.NavBack && window.NavBack.suspend) window.NavBack.suspend();
-      location.reload();
+    g("stUpdBtn").onclick = () => {
+      if (window.runAppUpdate) window.runAppUpdate();
     };
   }
+  let _updRunning = false;
+  window.runAppUpdate = async function(){
+    if (_updRunning) return;
+    _updRunning = true;
+    try { lsSet("FU_SEEN", String(Date.now())); } catch(err) {}
+    const btn = g("stUpdBtn");
+    if (btn) btn.disabled = true;
+    let sp = g("updSplash");
+    if (!sp) {
+      sp = document.createElement("div");
+      sp.id = "updSplash";
+      sp.className = "upd-splash";
+      sp.innerHTML = '<div class="upd-ring"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></div>'
+        + '<div class="upd-t">Обновление EuroBaza</div>'
+        + '<div class="upd-s" id="updSplashSub">Очистка кэша…</div>';
+      document.body.appendChild(sp);
+    }
+    const setStep = txt => { const sub = g("updSplashSub"); if (sub) sub.textContent = txt; };
+    if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => sp.classList.add("on"));
+    else sp.classList.add("on");
+    try {
+      setStep("Очистка кэша…");
+      if ("caches" in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+      setStep("Проверка новой версии…");
+      if ("serviceWorker" in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.update().catch(()=>{}))); }
+    } catch(err) {}
+    setStep("Перезапуск…");
+    try { sessionStorage.setItem("EB_UPD_SPLASH", "1"); } catch(err) {}
+    await new Promise(r => setTimeout(r, 240));
+    if (window.NavBack && window.NavBack.suspend) window.NavBack.suspend();
+    location.reload();
+  };
   try {
     if (sessionStorage.getItem("EB_UPD_DONE") === "1") {
       sessionStorage.removeItem("EB_UPD_DONE");
@@ -1113,7 +1119,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
       if (typeof location === "undefined" || typeof URLSearchParams === "undefined") return;
       const sp = new URLSearchParams(location.search || "");
       const pa = sp.get("push_action") || "";
-      if (pa === "OPEN_CHAT" || pa === "OPEN_DM") {
+      if (pa === "OPEN_CHAT" || pa === "OPEN_DM" || pa === "APP_UPDATE") {
         _pendingPushAct = pa;
         _pendingPushUid = sp.get("push_uid") || "";
       }
@@ -1136,6 +1142,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
     } catch(e){}
     if (act === "OPEN_DM") openDmChat(uid === "dlv" || uid === "adm" ? uid : undefined);
     else if (act === "OPEN_CHAT") openChat();
+    else if (act === "APP_UPDATE" && window.runAppUpdate) window.runAppUpdate();
   }
   function boot(){
     readPendingPush();
@@ -1144,6 +1151,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
         if (e.data && ls("USER_NAME")) {
           if (e.data.type === "OPEN_DM") openDmChat(e.data.uid === "dlv" || e.data.uid === "adm" ? e.data.uid : undefined);
           else if (e.data.type === "OPEN_CHAT") openChat();
+          else if (e.data.type === "APP_UPDATE" && window.runAppUpdate) window.runAppUpdate();
         }
       });
     }

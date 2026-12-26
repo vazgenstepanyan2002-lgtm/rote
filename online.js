@@ -538,8 +538,8 @@
     ref.update(p).catch(() => { lastSig = ''; });
   }
 
-  // Принудительное обновление: применяется, когда в приложении ничего не заполняется
-  let pendingFU = 0;
+  // Принудительное обновление: красивое уведомление с обратным отсчётом (5 сек, если не занят)
+  let pendingFU = 0, _fuDismissed = 0, _fuTimer = null, _fuLeft = 0;
   function busy(){
     if (window._ocrScanning) return true;
     const g = id => document.getElementById(id);
@@ -547,9 +547,22 @@
     return !!((g('a') && g('a').value.trim()) || (g('pn') && g('pn').value.trim()) ||
       ['ptMdl','ptAddMdl','cm','mapM','bnMdl','chatMdl','dmMdl','setMdl','authMdl','profMdl','lgM','tvMdl','ocrBonMdl','ocrCatMdl','ocrSrcMdl','kzMdl'].some(open) || !!g('ocrLiveCam'));
   }
+  function stopFuTimer(){
+    if (_fuTimer){ clearInterval(_fuTimer); _fuTimer = null; }
+  }
+  function hideFuToast(){
+    stopFuTimer();
+    const el = document.getElementById('fuToast');
+    if (el) el.classList.remove('on');
+  }
   async function applyFU(){
-    lsSet('FU_SEEN', String(pendingFU));
+    if (pendingFU) lsSet('FU_SEEN', String(pendingFU));
     pendingFU = 0;
+    hideFuToast();
+    if (typeof window.runAppUpdate === 'function'){
+      window.runAppUpdate();
+      return;
+    }
     try {
       if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
         const rs = await navigator.serviceWorker.getRegistrations();
@@ -558,8 +571,46 @@
     } catch(e){}
     location.reload();
   }
+  function showFuToast(){
+    if (!pendingFU || _fuDismissed === pendingFU) return;
+    let el = document.getElementById('fuToast');
+    if (!el){
+      el = document.createElement('div');
+      el.id = 'fuToast';
+      el.className = 'fu-toast';
+      el.innerHTML = '<div class="fu-ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></div>'
+        + '<div class="fu-tx"><b>Доступно обновление EuroBaza</b><small id="fuSub">Новая версия от администратора</small></div>'
+        + '<button type="button" class="fu-btn" id="fuNow">Обновить</button>'
+        + '<button type="button" class="fu-x" id="fuCls" aria-label="Закрыть">✕</button>';
+      document.body.appendChild(el);
+      const nowBtn = document.getElementById('fuNow');
+      const clsBtn = document.getElementById('fuCls');
+      if (nowBtn) nowBtn.onclick = () => applyFU();
+      if (clsBtn) clsBtn.onclick = () => { _fuDismissed = pendingFU; hideFuToast(); };
+    }
+    const sub = document.getElementById('fuSub');
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => el.classList.add('on'));
+    else el.classList.add('on');
+    stopFuTimer();
+    if (busy()){
+      if (sub) sub.textContent = 'Новая версия от администратора';
+      return;
+    }
+    _fuLeft = 5;
+    if (sub) sub.textContent = 'Обновление через ' + _fuLeft + ' сек…';
+    _fuTimer = setInterval(() => {
+      if (document.hidden || busy()){
+        stopFuTimer();
+        if (sub) sub.textContent = 'Новая версия от администратора';
+        return;
+      }
+      _fuLeft--;
+      if (_fuLeft <= 0){ applyFU(); return; }
+      if (sub) sub.textContent = 'Обновление через ' + _fuLeft + ' сек…';
+    }, 1000);
+  }
   function tryFU(){
-    if (pendingFU && !document.hidden && !busy()) applyFU();
+    if (pendingFU && !document.hidden && _fuDismissed !== pendingFU) showFuToast();
   }
 
   function init(){
@@ -656,7 +707,7 @@
       const v = +snap.val() || 0;
       const seen = ls('FU_SEEN');
       if (seen === null){ lsSet('FU_SEEN', String(v)); return; }  // новое устройство: не перезагружаем
-      if (v > (+seen || 0)){ pendingFU = v; tryFU(); }
+      if (v > (+seen || 0)){ pendingFU = v; _fuDismissed = 0; tryFU(); }
     }, () => {});
     db.ref('config/tariffs').on('value', snap => {
       const v = snap.val() || {};

@@ -1251,7 +1251,20 @@ function openSelectModal(){
  // ===== Действия =====
  async function force(){
   if(!(await ask('Отправить всем устройствам команду обновления?', { title: 'Обновление приложения', okText: 'Обновить' })))return;
-  try{await db.ref('config/forceUpdate').set(firebase.database.ServerValue.TIMESTAMP);logSubAct('sys','force_upd','Принудительное обновление','Отправлена команда обновления всем устройствам');toast('Команда отправлена')}
+  try{
+   await db.ref('config/forceUpdate').set(firebase.database.ServerValue.TIMESTAMP);
+   if(window.EuroPush&&typeof EuroPush.send==='function'){
+    EuroPush.send({
+     type:'app_update',
+     title:'Доступно обновление EuroBaza',
+     body:'Нажмите, чтобы обновить приложение до новой версии',
+     tag:'eurobaza-update',
+     action:'APP_UPDATE'
+    }).catch(()=>{});
+   }
+   logSubAct('sys','force_upd','Принудительное обновление','Отправлена команда обновления всем устройствам');
+   toast('Команда отправлена');
+  }
   catch(e){toast('Не удалось: '+((e&&e.message)||e),true)}
  }
  async function rename(id){

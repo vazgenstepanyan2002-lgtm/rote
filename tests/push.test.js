@@ -262,3 +262,12 @@ test('push.js: B-18 неактивный SW, сброс _urlBound, гонка di
   assert.equal(resRace.reason, 'stale');
   assert.equal(Object.keys(raceEnv.dbStore).filter(k => k.startsWith('pushSubs/')).length, 0);
 });
+
+test('Cloudflare_Push_Worker.js: app_update выбирает только водителей и доступен только админу/субадмину', () => {
+  const workerPath = path.join(ROOT, 'EuroBaza для ИИ', 'Cloudflare_Push_Worker.js');
+  if (!fs.existsSync(workerPath)) return;
+  const src = fs.readFileSync(workerPath, 'utf8');
+  assert.match(src, /type === 'app_update'[\s\S]{0,120}sender\.role !== 'admin' && sender\.role !== 'subadmin'/, 'app_update должен быть запрещён водителям');
+  assert.match(src, /else if \(type === 'app_update'\)\s*\{\s*match = sub\.role === 'driver';\s*\}/, 'app_update должен отправляться только водителям');
+  assert.ok(src.includes("'APP_UPDATE'"), 'defaultAction должен поддерживать APP_UPDATE');
+});
