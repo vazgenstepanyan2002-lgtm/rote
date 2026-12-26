@@ -372,10 +372,13 @@ test('bonus.js и style.css: в футере окна Итоги (#bnSm) нет 
   const cssSrc = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
   assert.equal(bonSrc.includes('bnSmTot'), false, 'bonus.js не должен рендерить или обновлять bnSmTot');
   assert.equal(bonSrc.includes('bnSmQty'), false, 'bonus.js не должен рендерить или обновлять bnSmQty');
-  assert.match(cssSrc, /#bnSm\s+\.bn-btns\s*\{[^}]*margin-top\s*:\s*0\s*!important/, 'для #bnSm .bn-btns должен быть задан margin-top:0!important');
+  assert.match(cssSrc, /#bnSm\s+\.bn-btns,\s*#bnDet\s+\.bn-btns\s*\{[^}]*margin-top\s*:\s*0\s*!important/, 'для #bnSm/#bnDet .bn-btns должен быть задан margin-top:0!important');
 });
 
-test('bonus.js: closeSum при открытом месяце (.bn-back) возвращает в список архивов histView()', () => {
+test('bonus.js: детализация месяца открывается в отдельной шторке #bnDet без кнопки «← Все итоги»', () => {
   const bonSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
-  assert.match(bonSrc, /function\s+closeSum\s*\(\s*instant\s*\)\s*\{[\s\S]{0,260}if\s*\(\s*o\.querySelector\s*\(\s*'\.bn-back'\s*\)\s*\)\s*\{[\s\S]{0,120}histView\s*\(\s*\)\s*;[\s\S]{0,120}if\s*\(\s*instant\s*\)\s*\{[\s\S]{0,100}openSheet\s*\(\s*o\s*\)/, 'closeSum должен возвращать к списку архивов и при свайпе вниз (instant)');
+  assert.ok(bonSrc.includes('id="bnDet"'), 'в bonus.js должна быть отдельная шторка #bnDet');
+  assert.ok(bonSrc.includes('id="bnDetList"'), 'в #bnDet должен быть контейнер #bnDetList');
+  assert.match(bonSrc, /function\s+closeDetail\s*\(/, 'в bonus.js должна быть функция closeDetail');
+  assert.match(bonSrc, /buildModernDetail\s*\(\s*rows\s*,\s*title\s*,\s*sub\s*,\s*false\s*\)/, 'detailView должен вызываться с withBack=false (без кнопки «← Все итоги»)');
 });

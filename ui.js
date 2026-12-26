@@ -316,7 +316,7 @@ document.addEventListener('click',e=>{
 // DOCK-AUTO-HIDE: автоматическое скрытие нижнего док-бара при открытии Бонусов, Точек или модалок
 (function(){
   let rafId = 0;
-  const KEEP_DOCK = new Set(['permDenyMdl','bnMdl','bnSm','chatMdl','dmMdl','ptMdl','ptAddMdl','histMdl','profMdl','setMdl','verChMdl','lgM','cm','mPick','bnDocsMdl','noCrewMdl','prevMonthMdl','kzMdl','ocrSrcMdl','ocrBonMdl','ocrCatMdl']);
+  const KEEP_DOCK = new Set(['permDenyMdl','bnMdl','bnSm','bnDet','chatMdl','dmMdl','ptMdl','ptAddMdl','histMdl','profMdl','setMdl','verChMdl','lgM','cm','mPick','bnDocsMdl','noCrewMdl','prevMonthMdl','kzMdl','ocrSrcMdl','ocrBonMdl','ocrCatMdl']);
   function syncDockNow(){
     rafId = 0;
     const els = document.querySelectorAll(".ov, .mdl, [role='dialog']");
@@ -648,7 +648,7 @@ document.addEventListener('click',e=>{
     };
     handle.addEventListener('touchstart', e => {
       if (e.touches.length !== 1 || overlay.classList.contains('closing')) return;
-      if (handle === box && e.target && e.target.closest && e.target.closest('.ios-set-body, .ver-ch-list, #bnList, #bnSmList, .pt-list, .ch-list, .ob-pk-list')) return;
+      if (handle === box && e.target && e.target.closest && e.target.closest('.ios-set-body, .ver-ch-list, #bnList, #bnSmList, #bnDetList, .pt-list, .ch-list, .ob-pk-list')) return;
       if (e.target && e.target.closest && e.target.closest('button, a, input, select')) return;
       if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
       cancelRaf();

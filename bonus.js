@@ -126,8 +126,8 @@
     checkPrevMonthWarning();
     const sm = g("bnSm");
     if (sm && sm.classList.contains("open")) {
-     if (sm.querySelector(".bn-back") && CUR_VIEW && CUR_VIEW.k === "cur") showMonth("cur");
-     else if (!sm.querySelector(".bn-back")) histView();
+     histView();
+     if (isDetOpen() && CUR_VIEW && CUR_VIEW.k === "cur") showMonth("cur");
     }
    }
   });
@@ -136,8 +136,8 @@
    _carHist = snap.val() || {};
    const sm = g("bnSm");
    if (sm && sm.classList.contains("open")) {
-    if (sm.querySelector(".bn-back") && CUR_VIEW && CUR_VIEW.k && CUR_VIEW.k !== "cur" && _carHist[CUR_VIEW.k]) showMonth(CUR_VIEW.k);
-    else if (!sm.querySelector(".bn-back")) histView();
+    histView();
+    if (isDetOpen() && CUR_VIEW && CUR_VIEW.k && CUR_VIEW.k !== "cur" && _carHist[CUR_VIEW.k]) showMonth(CUR_VIEW.k);
    }
   });
  }
@@ -418,10 +418,13 @@
   };
   m.onclick=e=>{if(e.target===m)done(null)};
  })}
+ function isDetOpen(){const d=g('bnDet');return !!(d&&d.classList.contains('open')&&!d.classList.contains('closing'));}
  function setFoot(k){
-  const b=g('bnSave');if(!b)return;
-  if(k&&k!=='cur'&&HIST()[k]){b.textContent='🗑️ Удалить';b.classList.add('bn-del');b.onclick=()=>deleteMonth(k)}
-  else{b.textContent='💾 Сохранить';b.classList.remove('bn-del');b.onclick=saveMonth}
+  const b=g('bnSave');
+  if(b){b.textContent='💾 Сохранить';b.classList.remove('bn-del');b.onclick=saveMonth;}
+  const bd=g('bnDetSave');if(!bd)return;
+  if(k&&k!=='cur'&&HIST()[k]){bd.textContent='🗑️ Удалить';bd.classList.add('bn-del');bd.onclick=()=>deleteMonth(k)}
+  else{bd.textContent='💾 Сохранить';bd.classList.remove('bn-del');bd.onclick=saveMonth}
  }
  async function deleteMonth(k){
   if(window.checkUserPerm&&!checkUserPerm('bon_save'))return;
@@ -434,13 +437,15 @@
   if(!CAR_CODE||!fbReady()){tst('Нет связи с базой','err');return}
   if(_bonOpBusy)return;
   _bonOpBusy=true;
-  const saveBtn=g('bnSave');if(saveBtn)saveBtn.disabled=true;
+  const saveBtn=g('bnSave'),detSaveBtn=g('bnDetSave');
+  if(saveBtn)saveBtn.disabled=true;if(detSaveBtn)detSaveBtn.disabled=true;
   const targetCar=CAR_CODE;
   try{
    await firebase.database().ref('cars/'+targetCar).update({['hist/'+k]:null,['histDocs/'+k]:null});
    if(CAR_CODE===targetCar){
     const h=HIST();delete h[k];
     delete _histDocsCache[targetCar+'|'+k];
+    closeDetail(true);
     histView();
    }
    tst('Итоги удалены');
@@ -448,7 +453,7 @@
    tst('Нет связи с базой','err');
   }finally{
    _bonOpBusy=false;
-   if(saveBtn)saveBtn.disabled=false;
+   if(saveBtn)saveBtn.disabled=false;if(detSaveBtn)detSaveBtn.disabled=false;
   }
  }
  function rowHtml(k,name,sub,sum,qty,cur){
@@ -601,7 +606,7 @@
    +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" placeholder="🔍 Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
    +daysHtml+'<div class="mut" data-doc-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>';
  }
- function histView(){if(window.NavBack)window.NavBack.remove('bon:detail');CUR_VIEW={k:"cur",title:"Текущий месяц",rows:null};setFoot();
+ function histView(){if(!isDetOpen()){if(window.NavBack)window.NavBack.remove('bon:detail');CUR_VIEW={k:"cur",title:"Текущий месяц",rows:null};setFoot();}
   const h=HIST(),ks=Object.keys(h).sort((a,b)=>(h[b].t||0)-(h[a].t||0));
   const cr=sumRows(),cs=sumOf(cr),cq=qtyOf(cr);
   let html='<div class="sum-dash sum-dash-btn" data-m="cur"><div class="sum-top"><div><div class="sum-lbl">Текущий месяц · открыть ›</div><div class="sum-val">'+fm(cs)+' <span>'+CUR+'</span></div></div><div class="sum-kpis"><div class="sum-kpi"><b>'+fm(cq)+'</b><span>штук</span></div></div></div></div>';
@@ -610,15 +615,26 @@
   if(!ks.length)html+='<div class="bn-tip">Нажмите «💾 Сохранить», когда захотите зафиксировать итоги. Количества тогда обнулятся.</div>';
   const box=g('bnSmList');box.innerHTML=html;bindSumTools(box);
  }
+ function closeDetail(instant){
+  const d=g('bnDet');
+  if(window.NavBack)window.NavBack.remove('bon:detail');
+  CUR_VIEW={k:'cur',title:'Текущий месяц',rows:null};
+  setFoot();
+  if(!d||(!instant&&(!d.classList.contains('open')||d.classList.contains('closing'))))return;
+  if(!instant&&window.closeSheet)window.closeSheet(d);else d.classList.remove('open','closing','drag-closing');
+ }
  function detailView(rows,title,sub,histKey,docsCount){
   if(window.NavBack){
-   window.NavBack.push('bon:detail',()=>{histView()},{
-    isOpen:()=>{const sm=g('bnSm');return !!(sm&&sm.classList.contains('open')&&sm.querySelector('.bn-back'))}
+   window.NavBack.push('bon:detail',()=>{closeDetail()},{
+    isOpen:()=>isDetOpen()
    });
   }
   rows=Array.isArray(rows)?rows:[];
-  const box=g('bnSmList');
-  let html=buildModernDetail(rows,title,sub,true);
+  const box=g('bnDetList')||g('bnSmList');
+  const dt=g('bnDetT'),ds=g('bnDetS');
+  if(dt)dt.textContent=title||'Итоги';
+  if(ds)ds.textContent=sub||'Детализация начислений';
+  let html=buildModernDetail(rows,title,sub,false);
   const cacheKey=histKey&&CAR_CODE?(CAR_CODE+'|'+histKey):'';
   const hasCached=cacheKey&&Object.prototype.hasOwnProperty.call(_histDocsCache,cacheKey);
   if(histKey&&docsCount>0){
@@ -627,6 +643,11 @@
    html=idx>=0?(html.slice(0,idx)+docsBox+html.slice(idx)):(html+docsBox);
   }
   box.innerHTML=html;bindSumTools(box);
+  const det=g('bnDet');
+  if(det){
+   if(window.bindSheetDrag)window.bindSheetDrag(det,det.querySelector('.bn-b'),det.querySelector('.bn-hd'),()=>closeDetail(true));
+   if(!det.classList.contains('open')){if(window.openSheet)window.openSheet(det);else det.classList.add('open');}
+  }
   if(histKey&&docsCount>0&&!hasCached&&fbReady()&&CAR_CODE){
    const targetCar=CAR_CODE;
    firebase.database().ref('cars/'+targetCar+'/histDocs/'+histKey).once('value').then(snap=>{
@@ -709,12 +730,8 @@
  }
  function closeSum(instant){
   const o=g('bnSm');if(!o||(!instant&&(!o.classList.contains('open')||o.classList.contains('closing'))))return;
-  if(o.querySelector('.bn-back')){
-   histView();
-   if(instant){if(window.openSheet)window.openSheet(o);else o.classList.add('open');}
-   return;
-  }
   if(window.NavBack)window.NavBack.remove('bon:detail');
+  const d=g('bnDet');if(d)d.classList.remove('open','closing','drag-closing');
   if(!instant&&window.closeSheet)window.closeSheet(o);else o.classList.remove('open','closing','drag-closing');
  }
  function downloadBonusCsv(filename,rows){
@@ -940,12 +957,16 @@
    +'<div class="bn-btns"><button id="bnSumB"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg><span>Итоги</span></button><button id="bnRst"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg><span>Обнулить</span></button></div></div></div>'
    +'<div class="bn-ov" id="bnSm"><div class="mdl-b bn-b"><div class="bn-hd"><div class="bn-hd-l"><div class="bn-hd-ic bn-hd-ic2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg></div><div><div class="bn-hd-t">Итоги</div><div class="bn-hd-s">Сводка и история начислений</div></div></div><button type="button" class="bn-x-btn" id="bnSmX" aria-label="Закрыть">✕</button></div><div id="bnSmList"></div>'
    +'<div class="bn-ft">'
-   +'<div class="bn-btns"><button id="bnSave">💾 Сохранить</button><button id="bnSmCsv" style="background:linear-gradient(135deg,rgba(56,189,248,.24),rgba(14,165,233,.16))!important;color:#7dd3fc!important;border:1px solid rgba(56,189,248,.42)!important">📥 Excel</button></div></div></div></div>';
+   +'<div class="bn-btns"><button id="bnSave">💾 Сохранить</button><button id="bnSmCsv" style="background:linear-gradient(135deg,rgba(56,189,248,.24),rgba(14,165,233,.16))!important;color:#7dd3fc!important;border:1px solid rgba(56,189,248,.42)!important">📥 Excel</button></div></div></div></div>'
+   +'<div class="bn-ov" id="bnDet"><div class="mdl-b bn-b"><div class="bn-hd"><div class="bn-hd-l"><div class="bn-hd-ic bn-hd-ic2"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg></div><div><div class="bn-hd-t" id="bnDetT">Итоги</div><div class="bn-hd-s" id="bnDetS">Детализация начислений</div></div></div><button type="button" class="bn-x-btn" id="bnDetX" aria-label="Закрыть">✕</button></div><div id="bnDetList"></div>'
+   +'<div class="bn-ft">'
+   +'<div class="bn-btns"><button id="bnDetSave">💾 Сохранить</button><button id="bnDetCsv" style="background:linear-gradient(135deg,rgba(56,189,248,.24),rgba(14,165,233,.16))!important;color:#7dd3fc!important;border:1px solid rgba(56,189,248,.42)!important">📥 Excel</button></div></div></div></div>';
   document.body.appendChild(m);
   m.onclick=e=>{if(e.target===m)closeBon()};
   g('bnX').onclick=()=>closeBon();if(window.bindSheetDrag)window.bindSheetDrag(m,m.querySelector('.bn-b'),m.querySelector('.bn-hd'),()=>closeBon(true));if(g('bnDocsBtn'))g('bnDocsBtn').onclick=openDocsLog;if(g('bnCamBtn'))g('bnCamBtn').onclick=()=>{if(window.checkUserPerm&&!checkUserPerm('ocr_cam'))return;if(!CAR_CODE){showNoCrewAlert();return}loadOcr().then(()=>{if(window.openBonusScanner)window.openBonusScanner()}).catch(()=>{})};
   g('bnRst').onclick=resetQty;
   g('bnSumB').onclick=openSum;g('bnSmList').addEventListener('click',e=>{const r=e.target.closest('[data-m]');if(r)showMonth(r.dataset.m)});g('bnSmX').onclick=()=>closeSum();if(g('bnSmCsv'))g('bnSmCsv').onclick=exportBonusMonthCsv;g('bnSave').onclick=saveMonth;g('bnSm').onclick=e=>{if(e.target===g('bnSm'))closeSum()};
+  g('bnDetX').onclick=()=>closeDetail();g('bnDet').onclick=e=>{if(e.target===g('bnDet'))closeDetail()};if(g('bnDetCsv'))g('bnDetCsv').onclick=exportBonusMonthCsv;if(g('bnDetSave'))g('bnDetSave').onclick=saveMonth;
   const l=g('bnList');
   l.addEventListener('input',onInput);
   l.addEventListener('click',onClick);
@@ -1067,7 +1088,8 @@
   flushManualLog();
   const m=g('bnMdl');if(!m||(!instant&&(!m.classList.contains('open')||m.classList.contains('closing'))))return;
   if(window.NavBack)window.NavBack.remove('bon:detail');
-  const ov=g('bnSm');if(ov)ov.classList.remove('open');
+  const ov=g('bnSm');if(ov)ov.classList.remove('open','closing','drag-closing');
+  const dv=g('bnDet');if(dv)dv.classList.remove('open','closing','drag-closing');
   if(!instant&&window.closeSheet)window.closeSheet(m,()=>lock(false));else{m.classList.remove('open','closing','drag-closing');lock(false);}
   try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
  }
@@ -1091,8 +1113,8 @@
     render();
     const sm = g('bnSm');
     if (sm && sm.classList.contains('open')) {
-     if (sm.querySelector('.bn-back') && CUR_VIEW && CUR_VIEW.k === 'cur') showMonth('cur');
-     else if (!sm.querySelector('.bn-back')) histView();
+     histView();
+     if (isDetOpen() && CUR_VIEW && CUR_VIEW.k === 'cur') showMonth('cur');
     }
    }
   });
@@ -1105,10 +1127,11 @@
    render();
    const sm=g('bnSm');
    if(sm && sm.classList.contains('open')) {
-    if(sm.querySelector('.bn-back') && CUR_VIEW && CUR_VIEW.k) {
+    histView();
+    if(isDetOpen() && CUR_VIEW && CUR_VIEW.k) {
      if(CUR_VIEW.k==='cur' || _carHist[CUR_VIEW.k]) showMonth(CUR_VIEW.k);
-     else histView();
-    } else histView();
+     else closeDetail(true);
+    }
    }
   }
  }).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});

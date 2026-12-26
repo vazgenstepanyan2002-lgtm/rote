@@ -248,7 +248,7 @@ ol#l:not(:empty){margin:14px 0 0;padding:14px;border-radius:20px;background:rgba
 .bn-ov{position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;padding:8px;background:rgba(0,0,0,.65)}
 .bn-ov.open{display:flex}
 .bn-ov .bn-b{max-height:92vh;max-height:92dvh}
-#bnSmList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px}
+#bnSmList,#bnDetList{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px}
 .bn-sc{flex:0 0 auto;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.05);padding:8px 10px}
 .bn-sch{display:flex;justify-content:space-between;gap:8px;color:#fc0;font-weight:700;font-size:15px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.12)}
 .bn-sch b{color:#34d399;white-space:nowrap}
@@ -359,10 +359,10 @@ ol#l:not(:empty){margin:14px 0 0;padding:14px;border-radius:20px;background:rgba
 .bn-qb{font-size:14px;padding:3px 9px;border-radius:10px;min-width:48px;gap:3px}
 .bn-pp{font-size:12px;color:#94a3b8;white-space:nowrap}
 .bn-pr b{font-size:14px;color:#fc0;font-weight:800;white-space:nowrap;text-align:right}
-#bnMdl .bn-btns #bnSave{background:rgba(16,185,129,.18);color:#34d399;border:1.5px solid #10b981}
+#bnMdl .bn-btns #bnSave,#bnMdl .bn-btns #bnDetSave{background:rgba(16,185,129,.18);color:#34d399;border:1.5px solid #10b981}
 
 /* bn-del: кнопка удаления сохранённых итогов */
-#bnMdl .bn-btns #bnSave.bn-del{background:rgba(239,68,68,.18);color:#ff8585;border:1.5px solid #ef4444}
+#bnMdl .bn-btns #bnSave.bn-del,#bnMdl .bn-btns #bnDetSave.bn-del{background:rgba(239,68,68,.18);color:#ff8585;border:1.5px solid #ef4444}
 
 /* bn-cur: сводка текущего месяца нажимается */
 .bn-hero-btn{cursor:pointer;position:relative}
@@ -645,7 +645,7 @@ body.dock-hide .fab{
 .bn-hd-s{font-size:12px;font-weight:500;color:#8b9bb4;margin-top:2px}
 #bnMdl .bn-x-btn{width:34px!important;height:34px!important;margin:0!important;padding:0!important;border-radius:11px!important;background:rgba(255,255,255,.06)!important;border:1px solid rgba(255,255,255,.12)!important;color:#94a3b8!important;font-size:15px!important;display:flex!important;align-items:center;justify-content:center;flex-shrink:0;transition:.14s}
 #bnMdl .bn-x-btn:active{transform:scale(.92)}
-#bnList,#bnSmList{padding:12px 13px!important;gap:9px!important}
+#bnList,#bnSmList,#bnDetList{padding:12px 13px!important;gap:9px!important}
 #bnList .bn-c{border-radius:18px!important;background:linear-gradient(135deg,rgba(255,255,255,.08),rgba(255,255,255,.03))!important;border:1px solid rgba(255,255,255,.12)!important;box-shadow:0 6px 18px rgba(0,0,0,.26)!important;transition:transform .14s,border-color .16s}
 #bnList .bn-ch:active{transform:scale(.99)}
 .bn-ic2{border-radius:12px!important;border:1px solid rgba(255,255,255,.12)!important}
@@ -663,10 +663,10 @@ body.dock-hide .fab{
 #bnMdl .bn-btns{margin-top:10px!important;gap:9px!important}
 #bnMdl .bn-btns button{height:46px!important;border-radius:14px!important;font-size:14.5px!important;font-weight:700!important;transition:.14s}
 #bnMdl .bn-btns button:active{transform:scale(.97)}
-#bnMdl .bn-btns #bnSumB,#bnMdl .bn-btns #bnSave{background:linear-gradient(135deg,rgba(16,185,129,.26),rgba(5,150,105,.18))!important;color:#6ee7b7!important;border:1px solid rgba(52,211,153,.45)!important;box-shadow:0 6px 16px rgba(16,185,129,.16)!important}
-#bnMdl .bn-btns #bnRst,#bnMdl .bn-btns #bnSave.bn-del{background:linear-gradient(135deg,rgba(239,68,68,.24),rgba(185,28,28,.16))!important;color:#fca5a5!important;border:1px solid rgba(248,113,113,.42)!important;box-shadow:0 6px 16px rgba(239,68,68,.14)!important}
+#bnMdl .bn-btns #bnSumB,#bnMdl .bn-btns #bnSave,#bnMdl .bn-btns #bnDetSave{background:linear-gradient(135deg,rgba(16,185,129,.26),rgba(5,150,105,.18))!important;color:#6ee7b7!important;border:1px solid rgba(52,211,153,.45)!important;box-shadow:0 6px 16px rgba(16,185,129,.16)!important}
+#bnMdl .bn-btns #bnRst,#bnMdl .bn-btns #bnSave.bn-del,#bnMdl .bn-btns #bnDetSave.bn-del{background:linear-gradient(135deg,rgba(239,68,68,.24),rgba(185,28,28,.16))!important;color:#fca5a5!important;border:1px solid rgba(248,113,113,.42)!important;box-shadow:0 6px 16px rgba(239,68,68,.14)!important}
 #bnMdl .bn-btns #bnSmCp{background:linear-gradient(135deg,rgba(56,189,248,.24),rgba(14,165,233,.16))!important;color:#7dd3fc!important;border:1px solid rgba(56,189,248,.42)!important}
-#bnMdl .bn-btns #bnSmCsv{background:linear-gradient(135deg,rgba(167,139,250,.24),rgba(139,92,246,.16))!important;color:#c4b5fd!important;border:1px solid rgba(167,139,250,.42)!important}
+#bnMdl .bn-btns #bnSmCsv,#bnMdl .bn-btns #bnDetCsv{background:linear-gradient(135deg,rgba(167,139,250,.24),rgba(139,92,246,.16))!important;color:#c4b5fd!important;border:1px solid rgba(167,139,250,.42)!important}
 .bn-ov{background:rgba(4,7,13,.9)!important;padding:12px!important}
 
 /* PT-ADD-MODAL */
@@ -2413,13 +2413,15 @@ html.eb-liquid-svg .fab{
   box-shadow:none!important;
 }
 #bnMdl .bn-btns #bnSumB,
-#bnMdl .bn-btns #bnSave{
+#bnMdl .bn-btns #bnSave,
+#bnMdl .bn-btns #bnDetSave{
   background:#132929!important;
   border:1px solid rgba(16,185,129,.42)!important;
   color:#6ee7b7!important;
 }
 #bnMdl .bn-btns #bnRst,
-#bnMdl .bn-btns #bnSave.bn-del{
+#bnMdl .bn-btns #bnSave.bn-del,
+#bnMdl .bn-btns #bnDetSave.bn-del{
   background:#182234!important;
   border:1px solid rgba(239,68,68,.28)!important;
   color:#f87171!important;
@@ -2429,7 +2431,8 @@ html.eb-liquid-svg .fab{
   border:1px solid rgba(56,189,248,.28)!important;
   color:#7dd3fc!important;
 }
-#bnMdl .bn-btns #bnSmCsv{
+#bnMdl .bn-btns #bnSmCsv,
+#bnMdl .bn-btns #bnDetCsv{
   background:#182234!important;
   border:1px solid rgba(167,139,250,.28)!important;
   color:#c4b5fd!important;
@@ -2773,7 +2776,8 @@ html.eb-liquid-svg .fab{
   justify-content:center!important;
   gap:7px!important;
 }
-#bnSm .bn-btns{
+#bnSm .bn-btns,
+#bnDet .bn-btns{
   margin-top:0!important;
 }
 
@@ -3349,6 +3353,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
 
 /* ===== ЕДИНЫЕ ПЛАВНЫЕ ШТОРКИ ДЛЯ ВСЕХ ОСТАЛЬНЫХ ОКОН ===== */
 #bnSm.open:not(.closing),
+#bnDet.open:not(.closing),
 #dmMdl.open:not(.closing),
 #ptAddMdl.open:not(.closing),
 #histMdl.open:not(.closing),
@@ -3368,6 +3373,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
   animation:shBgIn .28s ease-out!important;
 }
 #bnSm.open:not(.closing) .bn-b,
+#bnDet.open:not(.closing) .bn-b,
 #dmMdl.open:not(.closing) .ch-box,
 #ptAddMdl.open:not(.closing) .pt-box,
 #histMdl.open:not(.closing) .pt-box,
@@ -3388,6 +3394,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
   will-change:transform;
 }
 #bnSm.closing,
+#bnDet.closing,
 #dmMdl.closing,
 #ptAddMdl.closing,
 #histMdl.closing,
@@ -3409,6 +3416,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
   transition:opacity .38s ease!important;
 }
 #bnSm.closing:not(.drag-closing) .bn-b,
+#bnDet.closing:not(.drag-closing) .bn-b,
 #dmMdl.closing:not(.drag-closing) .ch-box,
 #ptAddMdl.closing:not(.drag-closing) .pt-box,
 #histMdl.closing:not(.drag-closing) .pt-box,
@@ -3428,6 +3436,7 @@ body:has(#bnMdl.open, #chatMdl.open, #ptMdl.open)::after{
   animation:shDown .38s cubic-bezier(.22,1,.36,1) forwards!important;
 }
 #bnSm .bn-hd,
+#bnDet .bn-hd,
 #dmMdl .ch-hd,
 #ptAddMdl .pt-hd,
 #histMdl .pt-hd,

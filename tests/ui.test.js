@@ -699,3 +699,11 @@ test('style.css: в #lgM у выбранного языка сброшены с�
   assert.match(css, /#lgM\s+\.lg-r\s+button\.on\s*\{[^}]*border\s*:\s*none\s*!important[^}]*box-shadow\s*:\s*none\s*!important/, 'у #lgM .lg-r button.on должны быть сброшены border и box-shadow');
   assert.match(css, /#lgM\s+\.lg-r\s+button\.on:last-child\s*\{\s*border-bottom\s*:\s*none\s*!important/, 'у последнего выбранного языка border-bottom должен быть none');
 });
+
+test('ui.js и style.css: шторка детализации #bnDet подключена к KEEP_DOCK и анимациям шторок', () => {
+  const uiSrc = fs.readFileSync(path.join(ROOT, 'ui.js'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.match(uiSrc, /KEEP_DOCK[\s\S]{0,120}'bnDet'/, '#bnDet должен быть в KEEP_DOCK');
+  assert.ok(css.includes('#bnDet.open:not(.closing)'), 'в style.css должна быть анимация открытия #bnDet');
+  assert.ok(css.includes('#bnDet.closing'), 'в style.css должна быть анимация закрытия #bnDet');
+});
