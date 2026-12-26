@@ -184,8 +184,8 @@ test('Переход в админку: pmAdm вызывает NavBack.suspend()
   const root = path.resolve(__dirname, '..');
   const authSrc = fs.readFileSync(path.join(root, 'auth.js'), 'utf8');
   assert.ok(
-    authSrc.includes('g("pmAdm").onclick=()=>{if(window.NavBack&&window.NavBack.suspend)window.NavBack.suspend();location.href="admin.html"}'),
-    'pmAdm должен вызывать NavBack.suspend() и не вызывать close() перед location.href="admin.html"'
+    authSrc.includes('g("pmAdm").onclick=()=>{if(window.NavBack&&window.NavBack.suspend)window.NavBack.suspend();location.replace("admin.html")}'),
+    'pmAdm должен вызывать NavBack.suspend() и не вызывать close() перед location.replace("admin.html")'
   );
   const adminHtml = fs.readFileSync(path.join(root, 'admin.html'), 'utf8');
   assert.ok(adminHtml.includes("addEventListener('DOMContentLoaded', bindEmpty"), 'admin.html должен вешать setEmptyHandler в DOMContentLoaded');
