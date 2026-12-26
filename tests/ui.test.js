@@ -707,3 +707,12 @@ test('ui.js и style.css: шторка детализации #bnDet подкл�
   assert.ok(css.includes('#bnDet.open:not(.closing)'), 'в style.css должна быть анимация открытия #bnDet');
   assert.ok(css.includes('#bnDet.closing'), 'в style.css должна быть анимация закрытия #bnDet');
 });
+
+test('auth.js, index.html и style.css: плавный экран обновления приложения (#updSplash)', () => {
+  const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(ROOT, 'style.css'), 'utf8');
+  assert.ok(authSrc.includes('"updSplash"') && authSrc.includes('EB_UPD_SPLASH') && authSrc.includes('EB_UPD_DONE'), 'auth.js должен показывать #updSplash и передавать флаги EB_UPD_SPLASH/EB_UPD_DONE');
+  assert.ok(html.includes('EB_UPD_SPLASH') && html.includes('eb-upd-in'), 'index.html должен обрабатывать EB_UPD_SPLASH и ставить eb-upd-in');
+  assert.ok(css.includes('.upd-splash') && css.includes('html.eb-upd-in'), 'style.css должен содержать стили .upd-splash и html.eb-upd-in');
+});
