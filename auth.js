@@ -1035,6 +1035,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
           if (reg && reg.showNotification) {
             reg.showNotification(title, {
               body: body,
+              icon: "icon-192.png",
               badge: "icon-192.png",
               tag: opts.tag || "eurobaza-chat",
               renotify: true,

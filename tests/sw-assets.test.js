@@ -203,7 +203,7 @@ test('sw.js: не показывает Web Push, если нужное прил�
     waitUntil(pr) { pNoIco = pr; }
   });
   await pNoIco;
-  assert.equal(swNoIco.shown[0].opts.icon, undefined, 'без явного icon логотип не должен дублироваться справа');
+  assert.equal(swNoIco.shown[0].opts.icon, 'icon-192.png', 'без явного icon должен подставляться icon-192.png вместо заглушки Chrome');
 
   const swIco = loadSw({ clients: [] });
   let pIco;
