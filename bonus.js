@@ -709,6 +709,7 @@
  }
  function closeSum(instant){
   const o=g('bnSm');if(!o||(!instant&&(!o.classList.contains('open')||o.classList.contains('closing'))))return;
+  if(!instant&&o.querySelector('.bn-back')){histView();return;}
   if(window.NavBack)window.NavBack.remove('bon:detail');
   if(!instant&&window.closeSheet)window.closeSheet(o);else o.classList.remove('open','closing','drag-closing');
  }

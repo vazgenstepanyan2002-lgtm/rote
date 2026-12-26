@@ -374,3 +374,8 @@ test('bonus.js и style.css: в футере окна Итоги (#bnSm) нет 
   assert.equal(bonSrc.includes('bnSmQty'), false, 'bonus.js не должен рендерить или обновлять bnSmQty');
   assert.match(cssSrc, /#bnSm\s+\.bn-btns\s*\{[^}]*margin-top\s*:\s*0\s*!important/, 'для #bnSm .bn-btns должен быть задан margin-top:0!important');
 });
+
+test('bonus.js: closeSum при открытом месяце (.bn-back) возвращает в список архивов histView()', () => {
+  const bonSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.match(bonSrc, /function\s+closeSum\s*\(\s*instant\s*\)\s*\{[\s\S]{0,180}if\s*\(\s*!instant\s*&&\s*o\.querySelector\s*\(\s*'\.bn-back'\s*\)\s*\)\s*\{\s*histView\s*\(\s*\)\s*;\s*return\s*;\s*\}/, 'closeSum должен возвращать к списку архивов, если открыта детализация месяца');
+});
