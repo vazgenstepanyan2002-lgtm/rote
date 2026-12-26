@@ -195,4 +195,22 @@ test('sw.js: не показывает Web Push, если нужное прил�
   assert.equal(await firePush([{ url: 'https://eurobaza.web.app/', visibilityState: 'visible' }], './'), 0, 'не должно показывать push, если открыто приложение водителя');
   assert.equal(await firePush([{ url: 'https://eurobaza.web.app/', visibilityState: 'hidden' }], './'), 1, 'должно показывать push, если приложение свёрнуто');
   assert.equal(await firePush([{ url: 'https://eurobaza.web.app/admin.html', visibilityState: 'visible' }], './'), 1, 'открытая админка не должна глушить push водителя');
+
+  const swNoIco = loadSw({ clients: [] });
+  let pNoIco;
+  swNoIco.listeners.push({
+    data: { json: () => ({ title: 'Обновление', body: 'Тест', url: './' }) },
+    waitUntil(pr) { pNoIco = pr; }
+  });
+  await pNoIco;
+  assert.equal(swNoIco.shown[0].opts.icon, undefined, 'без явного icon логотип не должен дублироваться справа');
+
+  const swIco = loadSw({ clients: [] });
+  let pIco;
+  swIco.listeners.push({
+    data: { json: () => ({ title: 'Обновление', body: 'Тест', url: './', icon: 'custom.png' }) },
+    waitUntil(pr) { pIco = pr; }
+  });
+  await pIco;
+  assert.equal(swIco.shown[0].opts.icon, 'custom.png', 'явно переданный icon должен сохраняться');
 });

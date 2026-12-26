@@ -1256,8 +1256,8 @@ function openSelectModal(){
    if(window.EuroPush&&typeof EuroPush.send==='function'){
     EuroPush.send({
      type:'app_update',
-     title:'Доступно обновление EuroBaza',
-     body:'Нажмите, чтобы обновить приложение до новой версии',
+     title:'Доступно обновление',
+     body:'Нажмите, чтобы обновить приложение',
      tag:'eurobaza-update',
      action:'APP_UPDATE'
     }).catch(()=>{});

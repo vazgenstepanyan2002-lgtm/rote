@@ -41,7 +41,7 @@
    }
    if(nav&&nav.serviceWorker&&nav.serviceWorker.ready){
     nav.serviceWorker.ready.then(reg=>{
-     if(reg&&reg.showNotification)return reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:tag,renotify:true,data:{url:'admin.html',action:action,uid:uid,ch:ch}});
+     if(reg&&reg.showNotification)return reg.showNotification(title,{body:body,badge:'icon-192.png',tag:tag,renotify:true,data:{url:'admin.html',action:action,uid:uid,ch:ch}});
      try{new N(title,{body:body,icon:'icon-192.png',tag:tag})}catch(e){}
     }).catch(()=>{});
     return;

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261226222406';
+const CACHE_NAME = 'eurobaza-v20261226222939';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const MAP_CORE_CACHE = 'eurobaza-map-core-v1';
 const MAP_TILES_CACHE = 'eurobaza-map-tiles-v1';
@@ -224,15 +224,17 @@ function showEuroNotification(raw) {
   const act = src.action || d.action || 'OPEN_CHAT';
   const uid = src.uid || d.uid || '';
   const url = src.url || d.url || './';
-  return self.registration.showNotification(title, {
+  const nOpts = {
     body: body,
-    icon: src.icon || ntf.icon || 'icon-192.png',
     badge: 'icon-192.png',
     tag: tag,
     renotify: true,
     vibrate: [180, 90, 180],
     data: { url: url, action: act, uid: uid }
-  });
+  };
+  const ico = src.icon || ntf.icon;
+  if (ico) nOpts.icon = ico;
+  return self.registration.showNotification(title, nOpts);
 }
 
 self.addEventListener('message', e => {
