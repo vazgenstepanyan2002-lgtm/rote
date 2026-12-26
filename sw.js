@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20261226221705';
+const CACHE_NAME = 'eurobaza-v20261226222406';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const MAP_CORE_CACHE = 'eurobaza-map-core-v1';
 const MAP_TILES_CACHE = 'eurobaza-map-tiles-v1';
@@ -254,7 +254,21 @@ self.addEventListener('push', e => {
       try { payload = { body: e.data.text() }; } catch (__) {}
     }
   }
-  e.waitUntil(showEuroNotification(payload));
+  const d = payload && payload.data && typeof payload.data === 'object' ? payload.data : {};
+  const wantAdmin = /admin\.html/i.test((payload && payload.url) || d.url || './');
+  e.waitUntil(
+    (self.clients && self.clients.matchAll
+      ? self.clients.matchAll({ type: 'window', includeUncontrolled: true }).catch(() => [])
+      : Promise.resolve([])
+    ).then(list => {
+      const hasVisible = Array.isArray(list) && list.some(c =>
+        (c.visibilityState === 'visible' || c.focused === true) &&
+        wantAdmin === /admin\.html/i.test(c.url || '')
+      );
+      if (hasVisible) return;
+      return showEuroNotification(payload);
+    })
+  );
 });
 
 self.addEventListener('notificationclick', e => {

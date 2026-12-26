@@ -180,3 +180,19 @@ test('admin.html: B-21 не блокирует вход админа при от
   const html = fs.readFileSync(path.join(ROOT, 'admin.html'), 'utf8');
   assert.equal(html.includes("localStorage.getItem('USER_NAME')"), false);
 });
+
+test('sw.js: не показывает Web Push, если нужное приложение открыто на экране', async () => {
+  const firePush = async (clients, url) => {
+    const sw = loadSw({ clients });
+    let p;
+    sw.listeners.push({
+      data: { json: () => ({ title: 'Обновление', body: 'Тест', url }) },
+      waitUntil(pr) { p = pr; }
+    });
+    await p;
+    return sw.shown.length;
+  };
+  assert.equal(await firePush([{ url: 'https://eurobaza.web.app/', visibilityState: 'visible' }], './'), 0, 'не должно показывать push, если открыто приложение водителя');
+  assert.equal(await firePush([{ url: 'https://eurobaza.web.app/', visibilityState: 'hidden' }], './'), 1, 'должно показывать push, если приложение свёрнуто');
+  assert.equal(await firePush([{ url: 'https://eurobaza.web.app/admin.html', visibilityState: 'visible' }], './'), 1, 'открытая админка не должна глушить push водителя');
+});
