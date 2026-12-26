@@ -16,8 +16,8 @@
     m.id = "authMdl";
     m.className = "cm open";
     m.innerHTML = '<div class="cm-b auth-box">'
-      + '<div class="au-top"><div class="au-logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>'
-      + '<div class="au-langs"><button type="button" data-al="ru">RU</button><button type="button" data-al="hy">ՀԱՅ</button><button type="button" data-al="en">EN</button></div></div>'
+      + '<div class="au-langs"><button type="button" data-al="ru">RU</button><button type="button" data-al="hy">ՀԱՅ</button><button type="button" data-al="en">EN</button></div>'
+      + '<div class="au-logo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg></div>'
       + '<div class="au-title">EuroBaza</div>'
       + '<div class="auth-sub">Введите имя и 4-значный код.<br>Новый профиль создастся автоматически.</div>'
       + '<div class="au-fld"><input id="auName" maxlength="32" autocomplete="name" placeholder=" "><label for="auName">Ваше имя</label><svg class="au-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></div>'
@@ -26,6 +26,32 @@
       + '<div id="auInst" class="au-inst" hidden><div class="au-inst-l"><span class="au-inst-ic">📲</span><span id="auInstTxt"></span></div><button type="button" id="auInstBtn" class="au-inst-btn" hidden>Установить</button></div>'
       + '<button id="auGo" class="auth-ok"><span>Продолжить</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 5l7 7-7 7"/></svg></button>'
       + '</div>';
+    try {
+      if (sessionStorage.getItem("EB_AUTH_ENTER") === "1") {
+        sessionStorage.removeItem("EB_AUTH_ENTER");
+        const b = document.body;
+        if (b && b.classList) { b.classList.add("auth-enter"); setTimeout(() => b.classList.remove("auth-enter"), 560); }
+      }
+    } catch(e) {}
+    const finishAuthTransition = (withReload, afterDone) => {
+      if (btn) {
+        btn.disabled = true;
+        if (btn.classList) btn.classList.add("done");
+        btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+      }
+      if (withReload) {
+        try { sessionStorage.setItem("EB_AUTH_ENTER", "1"); } catch(e) {}
+        setTimeout(() => { if (m && m.classList) m.classList.add("leaving-reload"); }, 240);
+        setTimeout(() => location.reload(), 520);
+      } else {
+        setTimeout(() => {
+          if (m && m.classList) m.classList.add("leaving");
+          const b = document.body;
+          if (b && b.classList) { b.classList.add("auth-enter"); setTimeout(() => b.classList.remove("auth-enter"), 560); }
+        }, 240);
+        setTimeout(() => { if (m && m.remove) m.remove(); if (afterDone) afterDone(); }, 660);
+      }
+    };
     document.body.appendChild(m);
 
     const nm = g("auName"), pn = g("auPin"), btn = g("auGo"), err = g("auErr");
@@ -212,12 +238,11 @@
             if (window._setDriverCar) window._setDriverCar("");
           }
           submitting = false;
-          m.remove();
           if (window._syncOnlineWatchers) window._syncOnlineWatchers();
           if (window._onlineBeatNow) window._onlineBeatNow();
           bindChat(); bindDm(); bindBlockWatch(true); if (window._admPushNow) window._admPushNow();
           window.toast && toast("С возвращением, " + finalName + "!");
-          setTimeout(() => location.reload(), 350);
+          finishAuthTransition(true);
         } else {
           clearProfileData();
           window._fbSessionMissing = false;
@@ -228,7 +253,6 @@
           lsSet("LAST_UID", uid);
           if (data.devToken) lsSet("DEV_TOKEN", String(data.devToken));
           submitting = false;
-          m.remove();
           renderUserBtn();
           if (window._syncOnlineWatchers) window._syncOnlineWatchers();
           bindChat();
@@ -239,6 +263,7 @@
           if (window._onlineBeatNow) window._onlineBeatNow();
           if (window._admPushNow) window._admPushNow();
           consumePendingPush();
+          finishAuthTransition(false);
         }
       } catch(e) {
         err.textContent = "Ошибка соединения. Попробуйте ещё раз";
