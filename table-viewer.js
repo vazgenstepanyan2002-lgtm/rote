@@ -245,12 +245,14 @@
       const lastDataIdx = hasTotal ? allRows.length - 2 : allRows.length - 1;
       let i = 1;
       while (i <= lastDataIdx) {
+        const rtI = rowTypes[i - 1] || '';
         const val = String((allRows[i] && allRows[i][0]) || '');
+        if (!val || rtI === 'cat') { i++; continue; }
         let j = i;
-        while (j + 1 <= lastDataIdx && String((allRows[j + 1] && allRows[j + 1][0]) || '') === val) {
+        while (j + 1 <= lastDataIdx && (rowTypes[j] || '') !== 'cat' && String((allRows[j + 1] && allRows[j + 1][0]) || '') === val) {
           j++;
         }
-        if (val && j > i) {
+        if (j > i) {
           mCols.forEach(mc => {
             if (mc >= 0 && mc < colCount) {
               const colL = colLetter(mc);
@@ -738,6 +740,42 @@
     return s.replace(/[\p{L}]+/gu, w => translitWord(w, lang));
   }
 
+  const EXCEL_DICT = {
+    'Категория / Товар': { ru: 'Категория / Товар', hy: 'Կատեգորիա / Ապրանք', en: 'Category / Item' },
+    'Дата / № накладной': { ru: 'Дата / № накладной', hy: 'Ամսաթիվ / Ապրանքագիր', en: 'Date / Invoice #' },
+    'Накладная': { ru: 'Накладная', hy: 'Ապրանքագիր', en: 'Invoice' },
+    'Товар': { ru: 'Товар', hy: 'Ապրանք', en: 'Item' },
+    'Категория': { ru: 'Категория', hy: 'Կատեգորիա', en: 'Category' },
+    'Водитель': { ru: 'Водитель', hy: 'Վարորդ', en: 'Driver' },
+    'Зона': { ru: 'Зона', hy: 'Գոտի', en: 'Zone' },
+    'Город': { ru: 'Город', hy: 'Քաղաք', en: 'City' },
+    'Район': { ru: 'Район', hy: 'Մարզ', en: 'Region' },
+    'Кол-во (шт)': { ru: 'Кол-во (шт)', hy: 'Քանակ (հատ)', en: 'Qty (pcs)' },
+    'Тариф (֏)': { ru: 'Тариф (֏)', hy: 'Սակագին (֏)', en: 'Rate (֏)' },
+    'Сумма (֏)': { ru: 'Сумма (֏)', hy: 'Գումար (֏)', en: 'Amount (֏)' },
+    '✏️ Вручную': { ru: '✏️ Вручную', hy: '✏️ Ձեռքով', en: '✏️ Manual' },
+    'Без даты': { ru: 'Без даты', hy: 'Առանց ամսաթվի', en: 'No date' },
+    'Прочее': { ru: 'Прочее', hy: 'Այլ', en: 'Other' },
+    'ИТОГО': { ru: 'ИТОГО', hy: 'ԸՆԴԱՄԵՆԸ', en: 'TOTAL' }
+  };
+
+  function getCatalogI18nMap() {
+    const map = {};
+    const catApi = window.EB_CATALOG || window.EB_CAT || {};
+    const cats = Array.isArray(catApi.CATEGORIES) ? catApi.CATEGORIES : [];
+    cats.forEach(c => {
+      if (!c || !Array.isArray(c.subs)) return;
+      c.subs.forEach(s => {
+        const key = c.ru + ' · ' + (s.shortRu || s.ru);
+        map[key] = {
+          hy: (c.hy || c.ru) + ' · ' + (s.hy || s.ru),
+          en: (c.en || c.ru) + ' · ' + (s.en || s.ru)
+        };
+      });
+    });
+    return map;
+  }
+
   function trExcelVal(val, lang, keepCrewCode, isPersonName) {
     if (typeof val === 'number' || val == null || val === '') return val;
     const s = String(val);
@@ -758,6 +796,13 @@
       return pref + mCrew[1] + names + rest;
     }
     if (lang === 'ru') return s;
+    const st = s.trim();
+    if (EXCEL_DICT[st] && EXCEL_DICT[st][lang]) return EXCEL_DICT[st][lang];
+    if (st.startsWith('✏️ Вручную · ')) {
+      return EXCEL_DICT['✏️ Вручную'][lang] + st.slice('✏️ Вручную'.length);
+    }
+    const catMap = getCatalogI18nMap();
+    if (catMap[st] && catMap[st][lang]) return catMap[st][lang];
     if (window.i18nTranslateText) return window.i18nTranslateText(s, lang);
     return s;
   }
@@ -782,7 +827,7 @@
       .sort((a, b) => (+a.t || 0) - (+b.t || 0));
     if (!dList.length) return [];
 
-    const catApi = window.EB_CAT || {};
+    const catApi = window.EB_CATALOG || window.EB_CAT || {};
     const catsArr = Array.isArray(catApi.CATEGORIES) ? catApi.CATEGORIES : [];
     const ocrNames = catApi.OCR_CAT_NAMES || {};
     const getRuNm = catApi.nm || (v => (catApi.RU && catApi.RU[v]) || v);
@@ -790,16 +835,17 @@
     const getCatLabel = cd => {
       const code = String(cd || '').trim();
       if (!code) return 'Прочее';
-      if (ocrNames[code]) return String(ocrNames[code]);
       const base = code.endsWith('_2') ? code.slice(0, -2) : code;
+      if (ocrNames[base]) return String(ocrNames[base]);
+      if (ocrNames[code]) return String(ocrNames[code]);
       const idx = base.indexOf('_');
       if (idx > 0) {
         const pk = base.slice(0, idx), sk = base.slice(idx + 1);
         const c = catsArr.find(y => y.pk === pk);
         const s = c && Array.isArray(c.subs) ? c.subs.find(y => y.sk === sk) : null;
-        if (s) return getRuNm(s.name || s.sk);
+        if (s) return (c.ru || pk) + ' · ' + (s.shortRu || s.ru || s.sk);
       }
-      return code;
+      return getRuNm(code);
     };
     const getPrice = (cd, z) => {
       const code = String(cd || '').trim();
@@ -886,7 +932,7 @@
       itemsRows.push([cg.name, '', cg.qty, '', cg.sum]);
       itemsTypes.push('cat');
       Object.values(cg.map)
-        .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'ru'))
+        .sort((a, b) => a.name.localeCompare(b.name, 'ru') || (a.zone === 'Город' ? -1 : 1) - (b.zone === 'Город' ? -1 : 1))
         .forEach(it => {
           itemsRows.push(['   ' + it.name, it.zone, it.qty, it.price, it.sum]);
           itemsTypes.push('hi');
@@ -935,7 +981,7 @@
             const pr = getPrice(it.c, zNum);
             const sm = qty * pr;
             dTotQ += qty; dTotS += sm;
-            docRows.push([docLbl, String(it.n || '').trim() || cName, cName, drv, zLbl, qty, sm]);
+            docRows.push([docLbl, String(it.n || '').trim() || cName, cName, zLbl, drv, qty, sm]);
             docTypes.push('');
           });
         } else if (x.p && typeof x.p === 'object' && Object.keys(x.p).length) {
@@ -945,13 +991,13 @@
             const pr = getPrice(k, k.endsWith('_2') ? 2 : zNum);
             const sm = qty * pr;
             dTotQ += qty; dTotS += sm;
-            docRows.push([docLbl, cName, cName, drv, k.endsWith('_2') ? 'Район' : zLbl, qty, sm]);
+            docRows.push([docLbl, cName, cName, k.endsWith('_2') ? 'Район' : zLbl, drv, qty, sm]);
             docTypes.push('');
           });
         } else {
           const qty = +x.qty || 0, sm = +x.sum || 0;
           dTotQ += qty; dTotS += sm;
-          docRows.push([docLbl, '—', '—', drv, zLbl, qty, sm]);
+          docRows.push([docLbl, '—', '—', zLbl, drv, qty, sm]);
           docTypes.push('');
         }
       });
@@ -971,12 +1017,13 @@
     if (docRows.length) {
       out.push({
         name: 'Накладные',
-        headers: ['Дата / № накладной', 'Товар', 'Категория', 'Водитель', 'Зона', 'Кол-во (шт)', 'Сумма (֏)'],
+        headers: ['Накладная', 'Товар', 'Категория', 'Зона', 'Водитель', 'Кол-во (шт)', 'Сумма (֏)'],
         rows: docRows,
         totalRow: ['ИТОГО', '', '', '', '', dTotQ, dTotS],
         rowTypes: docTypes,
-        nameCol: 3,
-        noTranslateCols: [1]
+        nameCol: 4,
+        noTranslateCols: [1],
+        mergeCols: [0, 3, 4]
       });
     }
     return out;
@@ -1269,9 +1316,10 @@
       if (mColSet.size) {
         let i = 0;
         while (i < rows.length) {
+          if ((rowTypes[i] || '') === 'cat') { i++; continue; }
           const v = String((rows[i] && rows[i][0]) || '');
           let j = i;
-          while (j + 1 < rows.length && String((rows[j + 1] && rows[j + 1][0]) || '') === v) j++;
+          while (j + 1 < rows.length && (rowTypes[j + 1] || '') !== 'cat' && String((rows[j + 1] && rows[j + 1][0]) || '') === v) j++;
           if (v && j > i) {
             spans[i] = j - i + 1;
             for (let k = i + 1; k <= j; k++) spans[k] = 0;
@@ -1289,13 +1337,14 @@
         return `
           <tr style="${bg}">
             ${r.map((c, idx) => {
-              if (mColSet.has(idx)) {
+              if (mColSet.has(idx) && rt !== 'cat') {
                 if (spans[rIdx] === 0) return '';
                 if (idx === 0) {
                   return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;white-space:nowrap;text-align:center;vertical-align:middle;font-weight:800;color:#6ee7b7;border:1px solid rgba(148,163,184,.22)">${esc(c)}</td>`;
                 }
-                const txtM = typeof c === 'number' ? fm(c) : String(c == null ? '' : c);
-                return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;white-space:nowrap;text-align:right;vertical-align:middle;border:1px solid rgba(148,163,184,.22);${idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : 'font-weight:700;color:#f8fafc;'}">${esc(txtM)}</td>`;
+                const isMNum = typeof c === 'number';
+                const txtM = isMNum ? fm(c) : String(c == null ? '' : c);
+                return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;white-space:nowrap;text-align:${isMNum ? 'right' : 'center'};vertical-align:middle;border:1px solid rgba(148,163,184,.22);${isMNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : 'font-weight:700;color:#f8fafc;'}">${esc(txtM)}</td>`;
               }
               const s = String(c == null ? '' : c);
               if (s === '✕') {
@@ -1318,7 +1367,8 @@
                 return `<td style="padding:7px 12px;white-space:nowrap;border:1px solid rgba(148,163,184,.2);${al}${col}">${esc(txt)}</td>`;
               }
               const isNum = typeof c === 'number';
-              return `<td style="padding:9px 14px;white-space:nowrap;color:#cbd5e1;border:1px solid rgba(148,163,184,.2);${isNum ? 'text-align:right;' : 'text-align:left;'}${isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : '')}">${esc(isNum ? fm(c) : c)}</td>`;
+              const wrapSt = (!isNum && rt !== 'cat') ? 'max-width:210px;white-space:normal;word-break:break-word;' : 'white-space:nowrap;';
+              return `<td style="padding:9px 14px;${wrapSt}color:#cbd5e1;border:1px solid rgba(148,163,184,.2);${isNum ? 'text-align:right;' : 'text-align:left;'}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${esc(isNum ? fm(c) : c)}</td>`;
             }).join('')}
           </tr>
         `;

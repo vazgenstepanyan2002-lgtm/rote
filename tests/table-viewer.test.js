@@ -237,38 +237,53 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
     addEventListener() {},
     document: { getElementById: () => null, createElement: () => ({ style: {} }) },
     localStorage: { getItem: () => 'ru' },
-    EB_CAT: {
-      OCR_CAT_NAMES: { 'beds_single': 'Кровать односпальная' },
-      getTariff: code => code === 'beds_single' ? { p1: 1000, p2: 1500 } : { p1: 500, p2: 500 }
+    EB_CATALOG: {
+      CATEGORIES: [
+        { pk: 'other', ru: 'Другое', hy: 'Այլ', en: 'Other', subs: [{ sk: 'g', ru: 'Матрас', hy: 'Ներքնակ', en: 'Mattress' }] },
+        { pk: 'beds', ru: 'Кровати', hy: 'Մահճակալներ', en: 'Beds', subs: [{ sk: 'single', ru: 'Односпальная', hy: 'Մեկտեղանի', en: 'Single' }] }
+      ],
+      OCR_CAT_NAMES: { 'beds_single': 'Кровати · Односпальная', 'other_g': 'Другое · Матрас' },
+      getTariff: code => code === 'beds_single' ? { p1: 1000, p2: 1500 } : { p1: 500, p2: 700 }
     }
   };
   win.window = win;
   const ctx = vm.createContext(win);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'table-viewer.js'), 'utf8'), ctx, { filename: 'table-viewer.js' });
   const build = ctx.window.TableViewer.buildDocsSheets;
+  const tr = ctx.window.TableViewer._test.trExcelVal;
 
   assert.equal(build(null).length, 0);
   assert.equal(build({}).length, 0);
 
+  // Проверка точных переводов заголовков и категорий из EB_CATALOG
+  assert.equal(tr('Категория / Товар', 'hy'), 'Կատեգորիա / Ապրանք');
+  assert.equal(tr('Зона', 'hy'), 'Գոտի');
+  assert.equal(tr('Накладная', 'en'), 'Invoice');
+  assert.equal(tr('✏️ Вручную · 14:15', 'hy'), '✏️ Ձեռքով · 14:15');
+  assert.equal(tr('Другое · Матрас', 'hy'), 'Այլ · Ներքնակ');
+
   const t1 = new Date(2026, 11, 10, 10, 30).getTime();
   const t2 = new Date(2026, 11, 10, 15, 0).getTime();
   const sheets = build({
-    d1: { t: t1, doc: '101', z: 1, by: 'Арам', qty: 2, sum: 2000, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 2 }] },
+    d1: { t: t1, doc: '101', z: 1, by: 'Арам', qty: 3, sum: 2500, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 2 }, { n: 'Матрас Стандарт', c: 'other_g', q: 1 }] },
     d2: { t: t2, doc: '102', z: 1, by: 'Вазген', qty: 1, sum: 1000, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 1 }] },
     d3: { t: t2 + 60000, m: 'man', z: 2, by: 'Вазген', qty: 1, sum: 1500, p: { beds_single_2: 1 } }
   });
   assert.equal(sheets.length, 2);
   assert.equal(sheets[0].name, 'Товары');
   assert.equal(sheets[1].name, 'Накладные');
-  // В «Товары»: 2 шапки (категория + вручную) и 2 позиции (кровать схлопнута в 3 шт)
-  assert.ok(sheets[0].rows.some(r => r[0] === 'Кровать односпальная' && r[2] === 3 && r[4] === 3000));
+  assert.deepEqual(Array.from(sheets[1].mergeCols), [0, 3, 4]);
+  // В «Товары»: категории резолвятся из EB_CATALOG (не сырые коды)
+  assert.ok(sheets[0].rows.some(r => r[0] === 'Кровати · Односпальная' && r[2] === 3 && r[4] === 3000));
+  assert.ok(sheets[0].rows.some(r => r[0] === 'Другое · Матрас' && r[2] === 1 && r[4] === 500));
   assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[2] === 3 && r[4] === 3000));
   assert.ok(sheets[0].rows.some(r => r[0] === '✏️ Вручную' && r[2] === 1 && r[4] === 1500));
-  assert.equal(sheets[0].totalRow[2], 4);
-  assert.equal(sheets[0].totalRow[4], 4500);
-  // В «Накладные»: шапка дня и 3 строки
-  assert.ok(sheets[1].rows[0][0].includes('10.12.2026 (3)'));
-  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 101') && r[1] === 'Кровать Луна' && r[3] === 'Арам'));
-  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[3] === 'Вазген'));
-  assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[4] === 'Район'));
+  assert.equal(sheets[0].totalRow[2], 5);
+  assert.equal(sheets[0].totalRow[4], 5000);
+  // В «Накладные»: товары одной накладной № 101 идут подряд с одинаковым docLbl
+  const r101 = sheets[1].rows.filter(r => r[0].includes('№ 101'));
+  assert.equal(r101.length, 2);
+  assert.equal(r101[0][0], r101[1][0]);
+  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
+  assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[3] === 'Район'));
 });
