@@ -459,3 +459,11 @@ test('OCR: шкаф Ստանդարդ (опечатка д вместо т) но�
   assert.equal(classify('Պահարան Ստանդարդ 1400 շիմո մուգ հայելիով').code, 'wardrobe_a');
   assert.equal(classify('Պահարան Ստանդարդ 1600 շիմո բաց հայելիով').code, 'wardrobe_b');
 });
+
+test('OCR: Բազմաթոռ → sofas_a и սեղան դարակով → other_b', () => {
+  assert.equal(fixName('Բազմաթոռ բացվող երկտեղանի Piano-13'), 'Բազկաթոռ բացվող երկտեղանի Piano-13');
+  assert.equal(classify('Բազմաթոռ բացվող երկտեղանի Piano-13').code, 'sofas_a');
+  assert.equal(classify('Սուրճի սեղան դարակով').code, 'other_b');
+  assert.equal(classify('Արդուկի սեղան շիմո բաց').code, 'other_d');
+  assert.equal(classify('Դարակաշար ուղղանկյուն').code, 'other_a');
+});
