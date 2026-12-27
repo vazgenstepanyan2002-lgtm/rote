@@ -229,7 +229,7 @@ test('table-viewer: createMultiXlsxBlob создаёт 3 листа и sanitizeS
   assert.ok(text.includes('PartName="/xl/worksheets/sheet3.xml"'));
 });
 
-test('table-viewer: buildDocsSheets группирует товары, ручные правки и накладные по дням', () => {
+test('table-viewer: buildDocsSheets группирует товары, ручные правки и накладные по дням', async () => {
   const win = {
     console, Blob, TextEncoder, Uint8Array, DataView, ArrayBuffer,
     navigator: {},
@@ -319,4 +319,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
     }
   ]);
   assert.ok(multiBlob && multiBlob.size > 0);
+  const multiText = Buffer.from(await multiBlob.arrayBuffer()).toString('utf8');
+  assert.ok(multiText.includes('display="№ 101&#10;№ 102"'), 'в display гиперссылки номера должны быть столбиком без запятой');
+  assert.equal(multiText.includes('display="№ 101, № 102"'), false, 'в display гиперссылки не должно быть запятой');
 });

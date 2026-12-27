@@ -329,7 +329,7 @@
       ? `<mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`
       : '';
     const hyperXml = hyperlinks.length
-      ? `<hyperlinks>${hyperlinks.map(h => `<hyperlink ref="${h.ref}" location="${xmlEsc(h.location)}"${h.display ? ` display="${xmlEsc(h.display)}"` : ''}/>`).join('')}</hyperlinks>`
+      ? `<hyperlinks>${hyperlinks.map(h => `<hyperlink ref="${h.ref}" location="${xmlEsc(h.location)}"${h.display ? ` display="${xmlEsc(h.display).replace(/\n/g, '&#10;')}"` : ''}/>`).join('')}</hyperlinks>`
       : '';
 
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -360,7 +360,7 @@
           return {
             ref: colLetter(lk.c) + (lk.r + 2),
             location: "'" + tgt.name.replace(/'/g, "''") + "'!A" + lk.targetRow,
-            display: String((sh.allRows && sh.allRows[lk.r + 1] && sh.allRows[lk.r + 1][lk.c]) || '').replace(/\n+/g, ', ')
+            display: String((sh.allRows && sh.allRows[lk.r + 1] && sh.allRows[lk.r + 1][lk.c]) || '').replace(/\r/g, '')
           };
         }).filter(Boolean)
         : [];
