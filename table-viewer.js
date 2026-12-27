@@ -194,7 +194,22 @@
     return best;
   }
 
-  function createXlsxBlob(allRows, hasTotal, mergeFirstCol, rowTypes = [], mergeCols = null) {
+  function sanitizeSheetName(name, usedSet) {
+    const clean = String(name == null ? '' : name).replace(/[\\/?*\[\]:]/g, ' ').replace(/\s+/g, ' ').trim();
+    const base = (clean || 'EuroBaza').slice(0, 31).trim() || 'EuroBaza';
+    if (!usedSet) return base;
+    let cand = base;
+    let n = 2;
+    while (usedSet.has(cand.toLowerCase())) {
+      const suf = ' (' + n + ')';
+      cand = base.slice(0, 31 - suf.length).trim() + suf;
+      n++;
+    }
+    usedSet.add(cand.toLowerCase());
+    return cand;
+  }
+
+  function buildWorksheetXml(allRows, hasTotal, mergeFirstCol, rowTypes = [], mergeCols = null) {
     const colCount = allRows.reduce((m, r) => Math.max(m, (r && r.length) || 0), 0);
     const widths = new Array(colCount).fill(0);
     const mCols = Array.isArray(mergeCols) && mergeCols.length ? mergeCols : (mergeFirstCol ? [0] : []);
@@ -291,12 +306,44 @@
       return `<row r="${rNum}">${cells.join('')}</row>`;
     }).join('');
 
+    const mergeXml = merges.length
+      ? `<mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`
+      : '';
+
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + colsXml
+      + '<sheetData>' + rowsXml + '</sheetData>'
+      + mergeXml
+      + '</worksheet>';
+  }
+
+  function createMultiXlsxBlob(sheetsList) {
+    const list = (Array.isArray(sheetsList) && sheetsList.length)
+      ? sheetsList
+      : [{ name: 'EuroBaza', allRows: [[]], hasTotal: false, mergeFirstCol: false, rowTypes: [], mergeCols: null }];
+    const usedNames = new Set();
+    const normSheets = list.map((sh, i) => ({
+      id: i + 1,
+      name: sanitizeSheetName(sh && sh.name || ('Sheet' + (i + 1)), usedNames),
+      xml: buildWorksheetXml(
+        (sh && sh.allRows) || [[]],
+        !!(sh && sh.hasTotal),
+        !!(sh && sh.mergeFirstCol),
+        (sh && sh.rowTypes) || [],
+        sh ? sh.mergeCols : null
+      )
+    }));
+
+    const sheetOverrides = normSheets.map(s =>
+      `<Override PartName="/xl/worksheets/sheet${s.id}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`
+    ).join('');
     const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
       + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       + '<Default Extension="xml" ContentType="application/xml"/>'
       + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
-      + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      + sheetOverrides
       + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
       + '</Types>';
 
@@ -307,13 +354,13 @@
 
     const workbook = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      + '<sheets><sheet name="EuroBaza" sheetId="1" r:id="rId1"/></sheets>'
+      + '<sheets>' + normSheets.map(s => `<sheet name="${xmlEsc(s.name)}" sheetId="${s.id}" r:id="rId${s.id}"/>`).join('') + '</sheets>'
       + '</workbook>';
 
     const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
-      + '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      + normSheets.map(s => `<Relationship Id="rId${s.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${s.id}.xml"/>`).join('')
+      + `<Relationship Id="rId${normSheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`
       + '</Relationships>';
 
     const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -367,25 +414,19 @@
       + '</cellXfs>'
       + '</styleSheet>';
 
-    const mergeXml = merges.length
-      ? `<mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`
-      : '';
-
-    const sheet1 = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-      + colsXml
-      + '<sheetData>' + rowsXml + '</sheetData>'
-      + mergeXml
-      + '</worksheet>';
-
-    return makeZip([
+    const zipEntries = [
       { name: '[Content_Types].xml', data: contentTypes },
       { name: '_rels/.rels', data: rootRels },
       { name: 'xl/workbook.xml', data: workbook },
       { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
-      { name: 'xl/styles.xml', data: styles },
-      { name: 'xl/worksheets/sheet1.xml', data: sheet1 }
-    ]);
+      { name: 'xl/styles.xml', data: styles }
+    ];
+    normSheets.forEach(s => zipEntries.push({ name: `xl/worksheets/sheet${s.id}.xml`, data: s.xml }));
+    return makeZip(zipEntries);
+  }
+
+  function createXlsxBlob(allRows, hasTotal, mergeFirstCol, rowTypes = [], mergeCols = null) {
+    return createMultiXlsxBlob([{ name: 'EuroBaza', allRows, hasTotal, mergeFirstCol, rowTypes, mergeCols }]);
   }
 
   // Скачивание файла по ссылке
@@ -721,9 +762,230 @@
     return s;
   }
 
+  const SHEET_NAMES = {
+    'Итоги': { ru: 'Итоги', hy: 'Ամփոփում', en: 'Summary' },
+    'Товары': { ru: 'Товары', hy: 'Ապրանքներ', en: 'Items' },
+    'Накладные': { ru: 'Накладные', hy: 'Ապրանքագրեր', en: 'Invoices' }
+  };
+
+  function trSheetName(name, lang) {
+    const s = String(name || 'EuroBaza');
+    if (SHEET_NAMES[s]) return SHEET_NAMES[s][lang] || s;
+    return trExcelVal(s, lang, false, false);
+  }
+
+  function buildDocsSheets(docsObj) {
+    if (!docsObj || typeof docsObj !== 'object') return [];
+    const dList = Object.keys(docsObj)
+      .map(k => (docsObj[k] && typeof docsObj[k] === 'object') ? docsObj[k] : null)
+      .filter(Boolean)
+      .sort((a, b) => (+a.t || 0) - (+b.t || 0));
+    if (!dList.length) return [];
+
+    const catApi = window.EB_CAT || {};
+    const catsArr = Array.isArray(catApi.CATEGORIES) ? catApi.CATEGORIES : [];
+    const ocrNames = catApi.OCR_CAT_NAMES || {};
+    const getRuNm = catApi.nm || (v => (catApi.RU && catApi.RU[v]) || v);
+    const normDocIt = v => Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === 'object' ? Object.values(v).filter(Boolean) : []);
+    const getCatLabel = cd => {
+      const code = String(cd || '').trim();
+      if (!code) return 'Прочее';
+      if (ocrNames[code]) return String(ocrNames[code]);
+      const base = code.endsWith('_2') ? code.slice(0, -2) : code;
+      const idx = base.indexOf('_');
+      if (idx > 0) {
+        const pk = base.slice(0, idx), sk = base.slice(idx + 1);
+        const c = catsArr.find(y => y.pk === pk);
+        const s = c && Array.isArray(c.subs) ? c.subs.find(y => y.sk === sk) : null;
+        if (s) return getRuNm(s.name || s.sk);
+      }
+      return code;
+    };
+    const getPrice = (cd, z) => {
+      const code = String(cd || '').trim();
+      if (!code) return 0;
+      const isZ2 = code.endsWith('_2') || z === 2;
+      const base = code.endsWith('_2') ? code.slice(0, -2) : code;
+      if (typeof catApi.getTariff === 'function') {
+        const t = catApi.getTariff(base);
+        if (t && typeof t === 'object') {
+          const p = isZ2 ? (t.p2 != null ? t.p2 : t.p1) : t.p1;
+          return Number.isFinite(+p) ? +p : 0;
+        }
+      }
+      return 0;
+    };
+    const dayKey = ts => {
+      if (!ts) return 'unknown';
+      const d = new Date(+ts);
+      if (isNaN(d.getTime())) return 'unknown';
+      const p = n => (n < 10 ? '0' + n : String(n));
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+    };
+    const fmtDay = dk => {
+      if (dk === 'unknown') return 'Без даты';
+      const ps = dk.split('-');
+      return ps.length === 3 ? (ps[2] + '.' + ps[1] + '.' + ps[0]) : dk;
+    };
+    const fmtTime = ts => {
+      if (!ts) return '';
+      const d = new Date(+ts);
+      if (isNaN(d.getTime())) return '';
+      const p = n => (n < 10 ? '0' + n : String(n));
+      return p(d.getHours()) + ':' + p(d.getMinutes());
+    };
+
+    // Лист 2: Товары (сводно по категориям)
+    const catGroups = {};
+    const manItems = {};
+    let gQty = 0, gSum = 0;
+
+    dList.forEach(x => {
+      const isMan = x.m === 'man';
+      const zNum = x.z === 2 ? 2 : 1;
+      const zLbl = zNum === 2 ? 'Район' : 'Город';
+      const rawIt = !isMan ? normDocIt(x.it) : [];
+      if (rawIt.length) {
+        rawIt.forEach(it => {
+          const qty = +it.q || 0;
+          if (!qty) return;
+          const cCode = String(it.c || '').trim();
+          const cName = getCatLabel(cCode);
+          const pr = getPrice(cCode, zNum);
+          const sm = qty * pr;
+          const iName = String(it.n || '').trim() || cName;
+          if (!catGroups[cName]) catGroups[cName] = { name: cName, qty: 0, sum: 0, map: {} };
+          const cg = catGroups[cName];
+          cg.qty += qty; cg.sum += sm;
+          gQty += qty; gSum += sm;
+          const mk = iName.toLowerCase() + '|' + zLbl;
+          if (!cg.map[mk]) cg.map[mk] = { name: iName, zone: zLbl, qty: 0, price: pr, sum: 0 };
+          cg.map[mk].qty += qty;
+          cg.map[mk].sum += sm;
+        });
+      } else if (x.p && typeof x.p === 'object') {
+        Object.keys(x.p).forEach(k => {
+          const qty = +x.p[k] || 0;
+          if (!qty) return;
+          const pr = getPrice(k, k.endsWith('_2') ? 2 : zNum);
+          const sm = qty * pr;
+          const lbl = getCatLabel(k);
+          const zl = k.endsWith('_2') ? 'Район' : (x.z === 2 ? 'Район' : 'Город');
+          const mk = lbl + '|' + zl;
+          if (!manItems[mk]) manItems[mk] = { name: lbl, zone: zl, qty: 0, price: pr, sum: 0 };
+          manItems[mk].qty += qty;
+          manItems[mk].sum += sm;
+          gQty += qty; gSum += sm;
+        });
+      }
+    });
+
+    const itemsRows = [], itemsTypes = [];
+    const sortedCats = Object.values(catGroups).sort((a, b) => b.sum - a.sum || b.qty - a.qty || a.name.localeCompare(b.name, 'ru'));
+    sortedCats.forEach(cg => {
+      itemsRows.push([cg.name, '', cg.qty, '', cg.sum]);
+      itemsTypes.push('cat');
+      Object.values(cg.map)
+        .sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'ru'))
+        .forEach(it => {
+          itemsRows.push(['   ' + it.name, it.zone, it.qty, it.price, it.sum]);
+          itemsTypes.push('hi');
+        });
+    });
+
+    const manList = Object.values(manItems);
+    if (manList.length) {
+      const mQ = manList.reduce((a, x) => a + x.qty, 0);
+      const mS = manList.reduce((a, x) => a + x.sum, 0);
+      itemsRows.push(['✏️ Вручную', '', mQ, '', mS]);
+      itemsTypes.push('cat');
+      manList.sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum)).forEach(it => {
+        itemsRows.push(['   ' + it.name, it.zone, it.qty, it.price, it.sum]);
+        itemsTypes.push('hi');
+      });
+    }
+
+    // Лист 3: Накладные (по дням)
+    const dayGroups = [], dayMap = {};
+    dList.forEach(x => {
+      const dk = dayKey(x.t);
+      if (!dayMap[dk]) { dayMap[dk] = { dk, docs: [], qty: 0, sum: 0 }; dayGroups.push(dayMap[dk]); }
+      dayMap[dk].docs.push(x);
+      dayMap[dk].qty += (+x.qty || 0);
+      dayMap[dk].sum += (+x.sum || 0);
+    });
+
+    const docRows = [], docTypes = [];
+    let dTotQ = 0, dTotS = 0;
+    dayGroups.forEach(gr => {
+      docRows.push(['📅 ' + fmtDay(gr.dk) + ' (' + gr.docs.length + ')', '', '', '', '', gr.qty, gr.sum]);
+      docTypes.push('cat');
+      gr.docs.forEach(x => {
+        const isMan = x.m === 'man';
+        const tm = fmtTime(x.t);
+        const docLbl = (isMan ? '✏️ Вручную' : ('№ ' + (x.doc || '—'))) + (tm ? ' · ' + tm : '');
+        const drv = String(x.by || 'Водитель');
+        const zNum = x.z === 2 ? 2 : 1;
+        const zLbl = x.z === 2 ? 'Район' : (x.z === 1 ? 'Город' : '');
+        const rawIt = !isMan ? normDocIt(x.it) : [];
+        if (rawIt.length) {
+          rawIt.forEach(it => {
+            const qty = +it.q || 0;
+            const cName = getCatLabel(it.c);
+            const pr = getPrice(it.c, zNum);
+            const sm = qty * pr;
+            dTotQ += qty; dTotS += sm;
+            docRows.push([docLbl, String(it.n || '').trim() || cName, cName, drv, zLbl, qty, sm]);
+            docTypes.push('');
+          });
+        } else if (x.p && typeof x.p === 'object' && Object.keys(x.p).length) {
+          Object.keys(x.p).forEach(k => {
+            const qty = +x.p[k] || 0;
+            const cName = getCatLabel(k);
+            const pr = getPrice(k, k.endsWith('_2') ? 2 : zNum);
+            const sm = qty * pr;
+            dTotQ += qty; dTotS += sm;
+            docRows.push([docLbl, cName, cName, drv, k.endsWith('_2') ? 'Район' : zLbl, qty, sm]);
+            docTypes.push('');
+          });
+        } else {
+          const qty = +x.qty || 0, sm = +x.sum || 0;
+          dTotQ += qty; dTotS += sm;
+          docRows.push([docLbl, '—', '—', drv, zLbl, qty, sm]);
+          docTypes.push('');
+        }
+      });
+    });
+
+    const out = [];
+    if (itemsRows.length) {
+      out.push({
+        name: 'Товары',
+        headers: ['Категория / Товар', 'Зона', 'Кол-во (шт)', 'Тариф (֏)', 'Сумма (֏)'],
+        rows: itemsRows,
+        totalRow: ['ИТОГО', '', gQty, '', gSum],
+        rowTypes: itemsTypes,
+        noTranslateCols: [0]
+      });
+    }
+    if (docRows.length) {
+      out.push({
+        name: 'Накладные',
+        headers: ['Дата / № накладной', 'Товар', 'Категория', 'Водитель', 'Зона', 'Кол-во (шт)', 'Сумма (֏)'],
+        rows: docRows,
+        totalRow: ['ИТОГО', '', '', '', '', dTotQ, dTotS],
+        rowTypes: docTypes,
+        nameCol: 3,
+        noTranslateCols: [1]
+      });
+    }
+    return out;
+  }
+
   const TableViewer = {
+    buildDocsSheets,
     // Открыть модальное окно с таблицей
-    open({ title, filename, headers = [], rows = [], totalRow = null, mergeFirstCol = false, rowTypes = [], nameCol = -1, mergeCols = null }) {
+    open({ title, filename, headers = [], rows = [], totalRow = null, mergeFirstCol = false, rowTypes = [], nameCol = -1, mergeCols = null, sheets = null }) {
       const old = document.getElementById('tvMdl');
       if (old) {
         if (typeof old._tvClose === 'function') old._tvClose('replace');
@@ -731,8 +993,12 @@
       }
       window._tvSkipPopUntil = 0;
 
+      const sheetDefs = (Array.isArray(sheets) && sheets.length)
+        ? sheets
+        : [{ name: 'Итоги', headers, rows, totalRow, mergeFirstCol, rowTypes, nameCol, mergeCols }];
+      let activeIdx = 0;
+
       const isDesktop = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-      const isCatalog = rowTypes && rowTypes.length > 0;
       const baseXlsxName = String(filename || 'EuroBaza.xlsx').replace(/\.csv$/i, '.xlsx');
       let appLang = 'ru';
       try {
@@ -755,16 +1021,40 @@
 
       const buildLocalized = (lang) => {
         const lTitle = trExcelVal(title || 'Ведомость', lang, false, false);
-        const lHeaders = headers.map(h => trExcelVal(h, lang, false, false));
-        const lRows = rows.map(r => r.map((c, idx) => trExcelVal(c, lang, mergeFirstCol && idx === 0, idx === nameCol)));
-        const lTotal = totalRow ? totalRow.map(c => trExcelVal(c, lang, false, false)) : null;
-        const allRows = [lHeaders, ...lRows, ...(lTotal ? [lTotal] : [])];
-        const lBlob = createXlsxBlob(allRows, !!lTotal, !!mergeFirstCol, rowTypes, mergeCols);
+        const lSheets = sheetDefs.map(sd => {
+          const sHeaders = (sd.headers || []).map(h => trExcelVal(h, lang, false, false));
+          const sRowTypes = sd.rowTypes || [];
+          const sMergeFirst = !!sd.mergeFirstCol;
+          const sMergeCols = sd.mergeCols || null;
+          const sNameCol = typeof sd.nameCol === 'number' ? sd.nameCol : -1;
+          const noTr = new Set(Array.isArray(sd.noTranslateCols) ? sd.noTranslateCols : []);
+          const sRows = (sd.rows || []).map((r, rIdx) => r.map((c, idx) => {
+            if (noTr.has(idx) && sRowTypes[rIdx] !== 'cat') return c;
+            return trExcelVal(c, lang, sMergeFirst && idx === 0, idx === sNameCol);
+          }));
+          const sTotal = sd.totalRow ? sd.totalRow.map(c => trExcelVal(c, lang, false, false)) : null;
+          const sAllRows = [sHeaders, ...sRows, ...(sTotal ? [sTotal] : [])];
+          return {
+            name: trSheetName(sd.name || 'EuroBaza', lang),
+            lHeaders: sHeaders,
+            lRows: sRows,
+            lTotal: sTotal,
+            allRows: sAllRows,
+            hasTotal: !!sTotal,
+            mergeFirstCol: sMergeFirst,
+            rowTypes: sRowTypes,
+            mergeCols: sMergeCols
+          };
+        });
+        const lBlob = sheetDefs.length > 1
+          ? createMultiXlsxBlob(lSheets)
+          : createXlsxBlob(lSheets[0].allRows, lSheets[0].hasTotal, lSheets[0].mergeFirstCol, lSheets[0].rowTypes, lSheets[0].mergeCols);
         const lName = lang === 'ru' ? baseXlsxName : baseXlsxName.replace(/\.xlsx$/i, '_' + lang.toUpperCase() + '.xlsx');
-        return { lTitle, lHeaders, lRows, lTotal, lAllRows: allRows, lBlob, lName };
+        return { lTitle, lSheets, lBlob, lName };
       };
 
       let loc = buildLocalized(excelLang);
+      const curSh = () => loc.lSheets[activeIdx] || loc.lSheets[0];
 
       const prevHtmlOv = document.documentElement.style.overflow;
       const prevBodyOv = document.body.style.overflow;
@@ -783,22 +1073,29 @@
 
       const langSegBtn = (k, lbl) => `<button type="button" data-tvl="${k}" style="width:auto!important;margin:0!important;height:26px!important;padding:0 8px!important;border-radius:7px!important;font-size:11px!important;font-weight:800!important;cursor:pointer;border:1px solid ${excelLang === k ? 'rgba(250,204,21,.55)' : 'transparent'}!important;background:${excelLang === k ? 'rgba(250,204,21,.22)' : 'transparent'}!important;color:${excelLang === k ? '#fde047' : '#94a3b8'}!important;box-shadow:none!important">${lbl}</button>`;
 
-      const isNumCol = idx => idx > 0 && rows.some(r => r && typeof r[idx] === 'number');
-      const renderThead = (hdrs) => `<tr style="background:#131c2e;position:sticky;top:0;z-index:2;box-shadow:0 1px 0 rgba(148,163,184,.28)">${hdrs.map((h, idx) => `<th style="padding:10px 14px;font-weight:700;color:#94a3b8;border:1px solid rgba(148,163,184,.22);white-space:nowrap;${isCatalog ? (idx === 1 ? '' : (idx === 2 ? 'text-align:center;' : 'text-align:right;')) : (mergeFirstCol && idx === 0 ? 'text-align:center;' : (isNumCol(idx) ? 'text-align:right;' : 'text-align:left;'))}">${esc(h)}</th>`).join('')}</tr>`;
-      const renderTfoot = (tot) => tot ? `<tr style="background:#131c2e;position:sticky;bottom:0;z-index:2;border-top:2px solid rgba(250,204,21,.45);font-weight:800;color:#fde047">${tot.map((c, idx) => `<td style="padding:10px 14px;white-space:nowrap;border:1px solid rgba(148,163,184,.22);${isCatalog ? (idx === 1 ? '' : (idx === 2 ? 'text-align:center;' : 'text-align:right;')) : (isNumCol(idx) ? 'text-align:right;' : 'text-align:left;')}">${esc(typeof c === 'number' ? fm(c) : c)}</td>`).join('')}</tr>` : '';
+      const isCat4 = sh => sh.lHeaders.length === 4 && sh.rowTypes && sh.rowTypes.length > 0;
+      const isNumCol = (sh, idx) => idx > 0 && sh.lRows.some(r => r && typeof r[idx] === 'number');
+      const renderThead = (sh) => `<tr style="background:#131c2e;position:sticky;top:0;z-index:2;box-shadow:0 1px 0 rgba(148,163,184,.28)">${sh.lHeaders.map((h, idx) => `<th style="padding:10px 14px;font-weight:700;color:#94a3b8;border:1px solid rgba(148,163,184,.22);white-space:nowrap;${isCat4(sh) ? (idx === 1 ? '' : (idx === 2 ? 'text-align:center;' : 'text-align:right;')) : (sh.mergeFirstCol && idx === 0 ? 'text-align:center;' : (isNumCol(sh, idx) ? 'text-align:right;' : 'text-align:left;'))}">${esc(h)}</th>`).join('')}</tr>`;
+      const renderTfoot = (sh) => sh.lTotal ? `<tr style="background:#131c2e;position:sticky;bottom:0;z-index:2;border-top:2px solid rgba(250,204,21,.45);font-weight:800;color:#fde047">${sh.lTotal.map((c, idx) => `<td style="padding:10px 14px;white-space:nowrap;border:1px solid rgba(148,163,184,.22);${isCat4(sh) ? (idx === 1 ? '' : (idx === 2 ? 'text-align:center;' : 'text-align:right;')) : (isNumCol(sh, idx) ? 'text-align:right;' : 'text-align:left;')}">${esc(typeof c === 'number' ? fm(c) : c)}</td>`).join('')}</tr>` : '';
+      const renderSheetTabs = () => loc.lSheets.length > 1
+        ? `<div id="tvSheetTabs" style="display:flex;align-items:center;gap:6px;padding:7px 12px;background:rgba(255,255,255,.02);border-bottom:1px solid rgba(255,255,255,.06);overflow-x:auto;flex-shrink:0">${loc.lSheets.map((s, i) => `<button type="button" data-tvs="${i}" style="width:auto!important;margin:0!important;height:28px!important;padding:0 11px!important;border-radius:8px!important;font-size:11.5px!important;font-weight:700!important;white-space:nowrap;cursor:pointer;border:1px solid ${i === activeIdx ? 'rgba(52,211,153,.55)' : 'rgba(148,163,184,.2)'}!important;background:${i === activeIdx ? 'rgba(16,185,129,.2)' : 'rgba(255,255,255,.04)'}!important;color:${i === activeIdx ? '#6ee7b7' : '#94a3b8'}!important;box-shadow:none!important">${esc(s.name)}</button>`).join('')}</div>`
+        : '';
 
+      const sh0 = curSh();
       m.innerHTML = `
         <div class="tv-box" data-no-i18n="1" style="max-width:min(94vw,1180px);width:100%;height:min(88dvh,760px);display:flex;flex-direction:column;padding:0;overflow:hidden;border-radius:18px;background:#0d131f;border:1px solid rgba(255,255,255,.16);box-shadow:0 18px 45px rgba(0,0,0,.75);animation:cmIn .16s ease-out">
           <div class="tv-hd" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px;background:rgba(255,255,255,.03);border-bottom:1px solid rgba(255,255,255,.08);flex-shrink:0">
             <div style="min-width:0;flex:1">
               <div id="tvTitle" style="font-size:13.5px;font-weight:800;color:#f8fafc;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word">📊 ${esc(uiTitle)}</div>
-              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px"><span id="tvRowsLbl">${esc(ui.rows)}</span> <b id="tvRowCount">${rows.length}</b></div>
+              <div style="font-size:11.5px;color:#94a3b8;margin-top:2px"><span id="tvRowsLbl">${esc(ui.rows)}</span> <b id="tvRowCount">${sh0.lRows.length}</b></div>
             </div>
             <div id="tvLangBar" style="display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);flex-shrink:0">
               ${langSegBtn('ru', 'RU')}${langSegBtn('hy', 'HY')}${langSegBtn('en', 'EN')}
             </div>
             <button type="button" id="tvClose" style="width:32px!important;height:32px!important;margin:0!important;padding:0!important;background:transparent!important;border:none!important;color:#94a3b8!important;font-size:18px!important;cursor:pointer;display:flex!important;align-items:center;justify-content:center;border-radius:8px;box-shadow:none!important;flex-shrink:0">✕</button>
           </div>
+
+          ${renderSheetTabs()}
 
           <div class="tv-bar" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(0,0,0,.15);border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0;box-sizing:border-box">
             <input type="search" id="tvSearch" placeholder="${esc(ui.search)}" style="flex:1 1 auto;width:auto;min-width:0;height:34px;margin:0;padding:0 10px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#f8fafc;font-size:12.5px;outline:none;box-sizing:border-box">
@@ -810,9 +1107,9 @@
 
           <div class="tv-scroll" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0;max-width:100%;min-width:0;touch-action:pan-x pan-y">
             <table id="tvTable" style="width:max-content;min-width:100%;border-collapse:collapse;font-size:12px;line-height:1.35;text-align:left">
-              <thead id="tvThead">${renderThead(loc.lHeaders)}</thead>
-              <tbody id="tvTbody">${this.renderRowsHtml(loc.lRows, mergeFirstCol, rowTypes, loc.lHeaders.length, mergeCols, ui.empty)}</tbody>
-              <tfoot id="tvTfoot">${renderTfoot(loc.lTotal)}</tfoot>
+              <thead id="tvThead">${renderThead(sh0)}</thead>
+              <tbody id="tvTbody">${this.renderRowsHtml(sh0.lRows, sh0.mergeFirstCol, sh0.rowTypes, sh0.lHeaders.length, sh0.mergeCols, ui.empty)}</tbody>
+              <tfoot id="tvTfoot">${renderTfoot(sh0)}</tfoot>
             </table>
           </div>
         </div>
@@ -850,22 +1147,56 @@
       const countEl = document.getElementById('tvRowCount');
 
       const applySearch = () => {
+        const sh = curSh();
         const q = (searchInp.value || '').trim().toLowerCase();
         if (!q) {
-          tbody.innerHTML = this.renderRowsHtml(loc.lRows, mergeFirstCol, rowTypes, loc.lHeaders.length, mergeCols, ui.empty);
-          countEl.textContent = loc.lRows.length;
+          tbody.innerHTML = this.renderRowsHtml(sh.lRows, sh.mergeFirstCol, sh.rowTypes, sh.lHeaders.length, sh.mergeCols, ui.empty);
+          countEl.textContent = sh.lRows.length;
           return;
         }
         const filtered = [], fTypes = [];
-        loc.lRows.forEach((r, idx) => {
+        sh.lRows.forEach((r, idx) => {
           if (r.some(cell => String(cell == null ? '' : cell).toLowerCase().includes(q))) {
             filtered.push(r);
-            fTypes.push(rowTypes[idx] || '');
+            fTypes.push(sh.rowTypes[idx] || '');
           }
         });
-        tbody.innerHTML = this.renderRowsHtml(filtered, mergeFirstCol, fTypes, loc.lHeaders.length, mergeCols, ui.empty);
+        tbody.innerHTML = this.renderRowsHtml(filtered, sh.mergeFirstCol, fTypes, sh.lHeaders.length, sh.mergeCols, ui.empty);
         countEl.textContent = filtered.length;
       };
+
+      const renderActiveSheet = () => {
+        const sh = curSh();
+        const th = document.getElementById('tvThead');
+        if (th) th.innerHTML = renderThead(sh);
+        const tf = document.getElementById('tvTfoot');
+        if (tf) tf.innerHTML = renderTfoot(sh);
+        const tabsEl = document.getElementById('tvSheetTabs');
+        if (tabsEl) {
+          tabsEl.querySelectorAll('button[data-tvs]').forEach(x => {
+            const on = +x.dataset.tvs === activeIdx;
+            x.style.borderColor = on ? 'rgba(52,211,153,.55)' : 'rgba(148,163,184,.2)';
+            x.style.background = on ? 'rgba(16,185,129,.2)' : 'rgba(255,255,255,.04)';
+            x.style.color = on ? '#6ee7b7' : '#94a3b8';
+            x.textContent = (loc.lSheets[+x.dataset.tvs] || {}).name || x.textContent;
+          });
+        }
+        applySearch();
+        const sc = m.querySelector('.tv-scroll');
+        if (sc) sc.scrollTop = 0;
+      };
+
+      const tabsBar = document.getElementById('tvSheetTabs');
+      if (tabsBar) {
+        tabsBar.onclick = e => {
+          const b = e.target.closest('button[data-tvs]');
+          if (!b) return;
+          const ni = +b.dataset.tvs;
+          if (!Number.isInteger(ni) || ni === activeIdx || !loc.lSheets[ni]) return;
+          activeIdx = ni;
+          renderActiveSheet();
+        };
+      }
 
       // Переключатель языка Excel-файла и предпросмотра таблицы (RU / HY / EN)
       const langBar = document.getElementById('tvLangBar');
@@ -884,18 +1215,18 @@
             x.style.background = on ? 'rgba(250,204,21,.22)' : 'transparent';
             x.style.color = on ? '#fde047' : '#94a3b8';
           });
-          const th = document.getElementById('tvThead');
-          if (th) th.innerHTML = renderThead(loc.lHeaders);
-          const tf = document.getElementById('tvTfoot');
-          if (tf) tf.innerHTML = renderTfoot(loc.lTotal);
-          applySearch();
+          renderActiveSheet();
         };
       }
 
       // Печать (на ПК)
       const printBtn = document.getElementById('tvPrint');
       if (printBtn) {
-        printBtn.onclick = () => printTable({ title: loc.lTitle, headers: loc.lHeaders, rows: loc.lRows, totalRow: loc.lTotal, mergeFirstCol, rowTypes, mergeCols, lang: excelLang });
+        printBtn.onclick = () => {
+          const sh = curSh();
+          const pTitle = loc.lSheets.length > 1 ? (loc.lTitle + ' · ' + sh.name) : loc.lTitle;
+          printTable({ title: pTitle, headers: sh.lHeaders, rows: sh.lRows, totalRow: sh.lTotal, mergeFirstCol: sh.mergeFirstCol, rowTypes: sh.rowTypes, mergeCols: sh.mergeCols, lang: excelLang });
+        };
       }
 
       // Поделиться (на мобильном)
@@ -905,7 +1236,7 @@
         shareBtn.onclick = () => {
           if (sharing) return;
           sharing = true;
-          shareFile(loc.lBlob, loc.lName, loc.lTitle, loc.lAllRows).then(res => {
+          shareFile(loc.lBlob, loc.lName, loc.lTitle, curSh().allRows).then(res => {
             if (res === 'unsupported') {
               tvToast('Системное меню «Поделиться» недоступно в этом браузере', true);
             } else if (typeof res === 'string' && res.startsWith('error:')) {
@@ -932,7 +1263,7 @@
       if (!rows.length) {
         return `<tr><td colspan="${Math.max(1, colSpan || 10)}" style="padding:28px 12px;text-align:center;color:#64748b">${esc(emptyText)}</td></tr>`;
       }
-      const isCatalog = rowTypes && rowTypes.some(Boolean);
+      const isCatalog = rowTypes && rowTypes.some(Boolean) && colSpan === 4;
       const mColSet = new Set(Array.isArray(mergeCols) && mergeCols.length ? mergeCols : (mergeFirstCol ? [0] : []));
       const spans = new Array(rows.length).fill(1);
       if (mColSet.size) {
@@ -993,7 +1324,7 @@
         `;
       }).join('');
     },
-    _test: { makeZip, createXlsxBlob, trExcelVal, translitPersonName, printTable }
+    _test: { makeZip, createXlsxBlob, createMultiXlsxBlob, sanitizeSheetName, buildDocsSheets, trExcelVal, translitPersonName, printTable }
   };
 
   window.TableViewer = TableViewer;

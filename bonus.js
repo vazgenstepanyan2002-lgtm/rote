@@ -750,7 +750,7 @@
   setTimeout(()=>{link.remove();URL.revokeObjectURL(link.href)},500);
   tst('Таблица Excel скачана');
  }
- function exportBonusMonthCsv(){
+ async function exportBonusMonthCsv(){
   if(window.checkUserPerm&&!checkUserPerm('bon_excel'))return;
   const isCur=!CUR_VIEW||CUR_VIEW.k==='cur';
   const rows=isCur?sumRows():(CUR_VIEW.rows||[]);
@@ -770,13 +770,36 @@
     });
    });
    const ruTotal=['ИТОГО','','',totQ,'',totS];
-   TableViewer.open({
+   let docsObj=null;
+   try{
+    if(isCur){
+     if(fbReady()&&CAR_CODE&&navigator.onLine!==false){
+      const snap=await firebase.database().ref('cars/'+CAR_CODE+'/docs').once('value');
+      docsObj=(snap&&typeof snap.val==='function'?snap.val():null)||null;
+     }
+    }else if(CUR_VIEW.k&&CAR_CODE){
+     const ck=CAR_CODE+'|'+CUR_VIEW.k;
+     if(Object.prototype.hasOwnProperty.call(_histDocsCache,ck)){
+      docsObj=_histDocsCache[ck];
+     }else if(fbReady()&&navigator.onLine!==false){
+      const snap=await firebase.database().ref('cars/'+CAR_CODE+'/histDocs/'+CUR_VIEW.k).once('value');
+      docsObj=(snap&&typeof snap.val==='function'?snap.val():null)||{};
+      _histDocsCache[ck]=docsObj;
+     }
+    }
+   }catch(e){}
+   const extraSheets=(docsObj&&typeof TableViewer.buildDocsSheets==='function')?TableViewer.buildDocsSheets(docsObj):[];
+   const tvOpts={
     title:(CAR_CODE?'Экипаж '+CAR_CODE+' · ':'')+ruPeriod,
     filename:fn,
     headers:ruHeader,
     rows:ruData,
     totalRow:ruTotal
-   });
+   };
+   if(extraSheets.length){
+    tvOpts.sheets=[{name:'Итоги',headers:ruHeader,rows:ruData,totalRow:ruTotal},...extraSheets];
+   }
+   TableViewer.open(tvOpts);
    return;
   }
   const L=curLang();

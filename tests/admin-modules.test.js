@@ -1030,3 +1030,14 @@ test('admin (B-10): GPS изолирован в S.GEO только для гла
     assert.ok(rules.includes('"lat": { ".validate": "!newData.exists()" }'), 'в users/$uid должна быть запрещена запись lat');
   }
 });
+
+test('admin: экспорт итогов месяца экипажа передаёт накладные и строит 3 листа', () => {
+  const core = fs.readFileSync(path.join(ROOT, 'admin-core.js'), 'utf8');
+  const bon = fs.readFileSync(path.join(ROOT, 'admin-bonuses.js'), 'utf8');
+  const main = fs.readFileSync(path.join(ROOT, 'admin-main.js'), 'utf8');
+  assert.ok(core.includes('function exportCarDetailCsv(code,title,rows,totQty,totSum,docsObj)'), 'exportCarDetailCsv должен принимать docsObj');
+  assert.ok(core.includes('window.TableViewer.buildDocsSheets'), 'exportCarDetailCsv должен вызывать buildDocsSheets');
+  assert.ok(core.includes("tvOpts.sheets=[{name:'Итоги'"), 'exportCarDetailCsv должен передавать sheets в TableViewer.open');
+  assert.ok(bon.includes('exportCarDetailCsv(code,title,rowsNow,totQNow,totSNow,dObjNow)'), 'admin-bonuses.js должен передавать dObjNow');
+  assert.ok(main.includes("exportCarDetailCsv(car,'Текущий_месяц',c.rows,c.qty,c.sum,dObj)"), 'admin-main.js должен передавать dObj');
+});

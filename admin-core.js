@@ -332,7 +332,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   }
   downloadCsv(fn,[header,...data,totalRow]);
  }
- function exportCarDetailCsv(code,title,rows,totQty,totSum){
+ function exportCarDetailCsv(code,title,rows,totQty,totSum,docsObj){
   const qMap={};
   const catOrder=[],catRows={};
   (rows||[]).forEach(c=>{
@@ -437,14 +437,19 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   const totalRow=['','ИТОГО · Экипаж '+code,finalQty,finalSum];
   const fn=('EuroBaza_Экипаж_'+code+'_'+cleanTitle.replace(/[\s\/:*?"<>|]+/g,'_')+'.csv');
   if(window.TableViewer){
-   window.TableViewer.open({
+   const extraSheets=(docsObj&&typeof window.TableViewer.buildDocsSheets==='function')?window.TableViewer.buildDocsSheets(docsObj):[];
+   const tvOpts={
     title:'Экипаж '+code+' · '+cleanTitle,
     filename:fn,
     headers:header,
     rows:data,
     totalRow:totalRow,
     rowTypes:rowTypes
-   });
+   };
+   if(extraSheets.length){
+    tvOpts.sheets=[{name:'Итоги',headers:header,rows:data,totalRow:totalRow,rowTypes:rowTypes},...extraSheets];
+   }
+   window.TableViewer.open(tvOpts);
    return;
   }
   downloadCsv(fn,[header,...data,totalRow]);

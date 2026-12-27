@@ -190,3 +190,85 @@ test('table-viewer.js (B-26): trExcelVal переводит «Экипаж BB ·
   assert.equal(tr('Экипаж BB · Текущий месяц', 'en', false, false), 'Crew BB · Current month');
   assert.equal(tr('Экипаж BB · Текущий месяц', 'ru', false, false), 'Экипаж BB · Текущий месяц');
 });
+
+test('table-viewer: createMultiXlsxBlob создаёт 3 листа и sanitizeSheetName защищает имена', async () => {
+  const win = {
+    console, Blob, TextEncoder, Uint8Array, DataView, ArrayBuffer,
+    navigator: {},
+    history: { pushState() {}, back() {} },
+    addEventListener() {},
+    document: { getElementById: () => null, createElement: () => ({ style: {} }) },
+    localStorage: { getItem: () => 'ru' }
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'table-viewer.js'), 'utf8'), ctx, { filename: 'table-viewer.js' });
+  const { createMultiXlsxBlob, sanitizeSheetName } = ctx.window.TableViewer._test;
+
+  const used = new Set();
+  const n1 = sanitizeSheetName('Итоги/2026:12*?', used);
+  const n2 = sanitizeSheetName('Итоги/2026:12*?', used);
+  const nLong = sanitizeSheetName('Очень длинное название листа для книги Excel 2026', used);
+  assert.equal(n1.includes('/'), false);
+  assert.notEqual(n1, n2);
+  assert.ok(nLong.length <= 31);
+
+  const blob = createMultiXlsxBlob([
+    { name: 'Итоги', allRows: [['Кат', 'Сумма'], ['ИТОГО', 100]], hasTotal: true },
+    { name: 'Товары', allRows: [['Товар', 'Кол-во'], ['Стол', 2]], hasTotal: false },
+    { name: 'Накладные', allRows: [['№', 'Товар'], ['101', 'Стол']], hasTotal: false }
+  ]);
+  const text = Buffer.from(await blob.arrayBuffer()).toString('utf8');
+  assert.ok(text.includes('xl/worksheets/sheet1.xml'));
+  assert.ok(text.includes('xl/worksheets/sheet2.xml'));
+  assert.ok(text.includes('xl/worksheets/sheet3.xml'));
+  assert.ok(text.includes('name="Итоги"'));
+  assert.ok(text.includes('name="Товары"'));
+  assert.ok(text.includes('name="Накладные"'));
+  assert.ok(text.includes('Target="worksheets/sheet3.xml"'));
+  assert.ok(text.includes('PartName="/xl/worksheets/sheet3.xml"'));
+});
+
+test('table-viewer: buildDocsSheets группирует товары, ручные правки и накладные по дням', () => {
+  const win = {
+    console, Blob, TextEncoder, Uint8Array, DataView, ArrayBuffer,
+    navigator: {},
+    history: { pushState() {}, back() {} },
+    addEventListener() {},
+    document: { getElementById: () => null, createElement: () => ({ style: {} }) },
+    localStorage: { getItem: () => 'ru' },
+    EB_CAT: {
+      OCR_CAT_NAMES: { 'beds_single': 'Кровать односпальная' },
+      getTariff: code => code === 'beds_single' ? { p1: 1000, p2: 1500 } : { p1: 500, p2: 500 }
+    }
+  };
+  win.window = win;
+  const ctx = vm.createContext(win);
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'table-viewer.js'), 'utf8'), ctx, { filename: 'table-viewer.js' });
+  const build = ctx.window.TableViewer.buildDocsSheets;
+
+  assert.equal(build(null).length, 0);
+  assert.equal(build({}).length, 0);
+
+  const t1 = new Date(2026, 11, 10, 10, 30).getTime();
+  const t2 = new Date(2026, 11, 10, 15, 0).getTime();
+  const sheets = build({
+    d1: { t: t1, doc: '101', z: 1, by: 'Арам', qty: 2, sum: 2000, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 2 }] },
+    d2: { t: t2, doc: '102', z: 1, by: 'Вазген', qty: 1, sum: 1000, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 1 }] },
+    d3: { t: t2 + 60000, m: 'man', z: 2, by: 'Вазген', qty: 1, sum: 1500, p: { beds_single_2: 1 } }
+  });
+  assert.equal(sheets.length, 2);
+  assert.equal(sheets[0].name, 'Товары');
+  assert.equal(sheets[1].name, 'Накладные');
+  // В «Товары»: 2 шапки (категория + вручную) и 2 позиции (кровать схлопнута в 3 шт)
+  assert.ok(sheets[0].rows.some(r => r[0] === 'Кровать односпальная' && r[2] === 3 && r[4] === 3000));
+  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[2] === 3 && r[4] === 3000));
+  assert.ok(sheets[0].rows.some(r => r[0] === '✏️ Вручную' && r[2] === 1 && r[4] === 1500));
+  assert.equal(sheets[0].totalRow[2], 4);
+  assert.equal(sheets[0].totalRow[4], 4500);
+  // В «Накладные»: шапка дня и 3 строки
+  assert.ok(sheets[1].rows[0][0].includes('10.12.2026 (3)'));
+  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 101') && r[1] === 'Кровать Луна' && r[3] === 'Арам'));
+  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[3] === 'Вазген'));
+  assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[4] === 'Район'));
+});

@@ -710,9 +710,23 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   }
  };
  const csvBtn=ov.querySelector("#admSumCsv");
- if(csvBtn)csvBtn.onclick=()=>{
+ if(csvBtn)csvBtn.onclick=async()=>{
   const cNow=parseCar(code),rowsNow=isCur?cNow.rows:(rec.rows||[]),totSNow=isCur?cNow.sum:(+rec.sum||0),totQNow=isCur?cNow.qty:(+rec.qty||0);
-  exportCarDetailCsv(code,title,rowsNow,totQNow,totSNow);
+  let dObjNow=isCur?((S.CARS[code]&&S.CARS[code].docs)||null):histDocsObj;
+  try{
+   if(isCur&&(!dObjNow||!Object.keys(dObjNow).length)&&db){
+    const s=await db.ref("cars/"+code+"/docs").once("value");
+    dObjNow=(s&&typeof s.val==="function"?s.val():null)||null;
+   }else if(!isCur&&histDocsState!=="loaded"&&(+rec.docsCount||0)>0&&grpKeys.length&&db){
+    const merged={};
+    await Promise.all(grpKeys.map(hk=>db.ref("cars/"+code+"/histDocs/"+hk).once("value").then(s=>{
+     const v=(s&&typeof s.val==="function"?s.val():null)||{};
+     Object.keys(v).forEach(k=>{if(v[k])merged[hk+"__"+k]=v[k]});
+    }).catch(()=>{})));
+    dObjNow=merged;
+   }
+  }catch(e){}
+  exportCarDetailCsv(code,title,rowsNow,totQNow,totSNow,dObjNow);
  };
  const delBtn=ov.querySelector("#admSumDel");
  if(delBtn)delBtn.onclick=async()=>{

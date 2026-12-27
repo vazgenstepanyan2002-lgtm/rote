@@ -382,3 +382,10 @@ test('bonus.js: детализация месяца открывается в о
   assert.match(bonSrc, /function\s+closeDetail\s*\(/, 'в bonus.js должна быть функция closeDetail');
   assert.match(bonSrc, /buildModernDetail\s*\(\s*rows\s*,\s*title\s*,\s*sub\s*,\s*false\s*\)/, 'detailView должен вызываться с withBack=false (без кнопки «← Все итоги»)');
 });
+
+test('bonus.js: exportBonusMonthCsv подгружает накладные и передаёт 3 листа в TableViewer', () => {
+  const bonSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.match(bonSrc, /async function exportBonusMonthCsv\(\)/, 'exportBonusMonthCsv должна быть async');
+  assert.ok(bonSrc.includes("TableViewer.buildDocsSheets"), 'exportBonusMonthCsv должна вызывать TableViewer.buildDocsSheets');
+  assert.ok(bonSrc.includes("tvOpts.sheets=[{name:'Итоги'"), 'exportBonusMonthCsv должна передавать sheets в TableViewer.open');
+});
