@@ -277,7 +277,8 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const idxOther = sheets[0].rows.findIndex(r => r[0] === 'Другое · Матрас' && r[3] === 1 && r[5] === 500);
   const idxBeds = sheets[0].rows.findIndex(r => r[0] === 'Кровати · Односпальная' && r[3] === 3 && r[5] === 3000);
   assert.ok(idxOther !== -1 && idxBeds !== -1 && idxOther < idxBeds, 'порядок категорий должен совпадать с EB_CATALOG.CATEGORIES');
-  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[1] === '№ 101\n№ 102' && r[3] === 3 && r[5] === 3000));
+  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[1] === '№ 101' && r[3] === 3 && r[5] === 3000));
+  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[1] === '№ 102' && r[3] === 3 && r[5] === 3000));
   assert.ok(sheets[0].rows.some(r => r[0].includes('Матрас Стандарт') && r[1] === '№ 101' && r[3] === 1 && r[5] === 500));
   assert.ok(sheets[0].rows.some(r => r[0] === '✏️ Вручную' && r[3] === 1 && r[5] === 1500));
   assert.equal(sheets[0].totalRow[3], 5);
@@ -288,16 +289,17 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(r101[0][0], r101[1][0]);
   assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
   assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[3] === 'Район'));
-  // Цвета «Товары» совпадают с «Накладные», centerCols, maxColWidths и нативные гиперссылки Excel
+  // Цвета «Товары» совпадают с «Накладные», centerCols, maxColWidths, отдельные ячейки ссылок и объединение блока товара
   assert.equal(sheets[0].rowTypes[idxOther], 'cat');
   assert.equal(sheets[0].rowTypes[idxOther + 1], '');
   assert.ok(sheets[0].maxColWidths && sheets[0].maxColWidths[0] === 46);
   assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[1] === 42);
   assert.deepEqual(Array.from(sheets[0].centerCols), [2]);
-  assert.ok(Array.isArray(sheets[0].links) && sheets[0].links.length >= 2);
+  assert.deepEqual(Array.from(sheets[0].mergeCols), [0, 2, 3, 4, 5]);
+  assert.ok(Array.isArray(sheets[0].links) && sheets[0].links.length === 3);
 
-  const html = ctx.window.TableViewer.renderRowsHtml(sheets[0].rows, false, sheets[0].rowTypes, 6, null, 'Пусто', 1, [2]);
-  assert.ok(html.includes('data-tvdoc="101"') && html.includes('data-tvdoc="102"'));
+  const html = ctx.window.TableViewer.renderRowsHtml(sheets[0].rows, false, sheets[0].rowTypes, 6, sheets[0].mergeCols, 'Пусто', 1, [2], sheets[0].rowGroupKeys);
+  assert.ok(html.includes('rowspan="2"') && html.includes('data-tvdoc="101"') && html.includes('data-tvdoc="102"'));
 
   const multiBlob = ctx.window.TableViewer._test.createMultiXlsxBlob([
     {
@@ -305,6 +307,8 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
       allRows: [sheets[0].headers, ...sheets[0].rows, sheets[0].totalRow],
       hasTotal: true,
       rowTypes: sheets[0].rowTypes,
+      mergeCols: sheets[0].mergeCols,
+      rowGroupKeys: sheets[0].rowGroupKeys,
       maxColWidths: sheets[0].maxColWidths,
       centerCols: sheets[0].centerCols,
       links: sheets[0].links.map(lk => ({ ...lk, targetSheetIdx: 1 }))
@@ -320,6 +324,6 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   ]);
   assert.ok(multiBlob && multiBlob.size > 0);
   const multiText = Buffer.from(await multiBlob.arrayBuffer()).toString('utf8');
-  assert.ok(multiText.includes('display="№ 101&#10;№ 102"'), 'в display гиперссылки номера должны быть столбиком без запятой');
-  assert.equal(multiText.includes('display="№ 101, № 102"'), false, 'в display гиперссылки не должно быть запятой');
+  assert.ok(multiText.includes('display="№ 101"'), 'для № 101 должна быть отдельная гиперссылка');
+  assert.ok(multiText.includes('display="№ 102"'), 'для № 102 должна быть отдельная гиперссылка');
 });

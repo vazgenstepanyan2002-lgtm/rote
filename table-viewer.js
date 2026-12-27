@@ -210,10 +210,11 @@
   }
 
   function buildWorksheetXml(allRows, hasTotal, mergeFirstCol, rowTypes = [], mergeCols = null, opts = null) {
-    const isOptsObj = opts && typeof opts === 'object' && ('maxColWidths' in opts || 'centerCols' in opts || 'hyperlinks' in opts);
+    const isOptsObj = opts && typeof opts === 'object' && ('maxColWidths' in opts || 'centerCols' in opts || 'hyperlinks' in opts || 'rowGroupKeys' in opts);
     const maxColWidths = isOptsObj ? opts.maxColWidths : opts;
     const centerSet = new Set(isOptsObj && Array.isArray(opts.centerCols) ? opts.centerCols : []);
     const hyperlinks = isOptsObj && Array.isArray(opts.hyperlinks) ? opts.hyperlinks : [];
+    const rowGroupKeys = isOptsObj && Array.isArray(opts.rowGroupKeys) ? opts.rowGroupKeys : null;
     const linkRefSet = new Set(hyperlinks.map(h => h.ref));
     const colCount = allRows.reduce((m, r) => Math.max(m, (r && r.length) || 0), 0);
     const widths = new Array(colCount).fill(0);
@@ -249,13 +250,14 @@
     const skipCells = new Set();
     if (mCols.length && allRows.length > 2) {
       const lastDataIdx = hasTotal ? allRows.length - 2 : allRows.length - 1;
+      const keyOf = r => (rowGroupKeys ? String(rowGroupKeys[r - 1] || '') : String((allRows[r] && allRows[r][0]) || ''));
       let i = 1;
       while (i <= lastDataIdx) {
         const rtI = rowTypes[i - 1] || '';
-        const val = String((allRows[i] && allRows[i][0]) || '');
+        const val = keyOf(i);
         if (!val || rtI === 'cat') { i++; continue; }
         let j = i;
-        while (j + 1 <= lastDataIdx && (rowTypes[j] || '') !== 'cat' && String((allRows[j + 1] && allRows[j + 1][0]) || '') === val) {
+        while (j + 1 <= lastDataIdx && (rowTypes[j] || '') !== 'cat' && keyOf(j + 1) === val) {
           j++;
         }
         if (j > i) {
@@ -281,7 +283,7 @@
       for (let c = 0; c < colCount; c++) {
         const ref = colLetter(c) + rNum;
         if (skipCells.has(rIdx + ':' + c)) {
-          cells.push(`<c r="${ref}" s="${c === 0 ? (mergeFirstCol ? 6 : 20) : (mColSet.has(c) && !mergeFirstCol ? 21 : 14)}"/>`);
+          cells.push(`<c r="${ref}" s="${c === 0 ? (mergeFirstCol ? 6 : (maxColWidths && maxColWidths[0] ? 22 : 20)) : (mColSet.has(c) && !mergeFirstCol ? (centerSet.has(c) ? 5 : 14) : 14)}"/>`);
           continue;
         }
         const val = row && row[c] !== undefined && row[c] !== null ? row[c] : '';
@@ -309,7 +311,11 @@
             else if (str === '✕') styleId = 7;
             else if (str === '✓') styleId = 8;
             else if (str === 'В' || str === 'Հ' || str === 'Off') styleId = 9;
-            else if (mColSet.has(c)) styleId = c === 0 ? (mergeFirstCol ? 6 : 20) : 21;
+            else if (mColSet.has(c)) {
+              if (centerSet.has(c)) styleId = 5;
+              else if (maxColWidths && maxColWidths[c] > 0) styleId = 22;
+              else styleId = c === 0 ? (mergeFirstCol ? 6 : 20) : 21;
+            }
             else if (centerSet.has(c)) styleId = 5;
             else if (maxColWidths && maxColWidths[c] > 0) styleId = 22;
           }
@@ -373,7 +379,7 @@
           !!sh.mergeFirstCol,
           sh.rowTypes || [],
           sh.mergeCols || null,
-          { maxColWidths: sh.maxColWidths || null, centerCols: sh.centerCols || null, hyperlinks }
+          { maxColWidths: sh.maxColWidths || null, centerCols: sh.centerCols || null, hyperlinks, rowGroupKeys: sh.rowGroupKeys || null }
         )
       };
     });
@@ -1003,7 +1009,7 @@
       }
     });
 
-    const itemsRows = [], itemsTypes = [], itemsLinks = [];
+    const itemsRows = [], itemsTypes = [], itemsLinks = [], itemsGroupKeys = [];
     const sortedCats = Object.values(catGroups).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ru'));
 
     // Сначала строим Лист 3 («Накладные»), чтобы знать номера строк для гиперссылок из Листа 2
@@ -1063,17 +1069,27 @@
     sortedCats.forEach(cg => {
       itemsRows.push([cg.name, '', '', cg.qty, '', cg.sum]);
       itemsTypes.push('cat');
+      itemsGroupKeys.push('');
       Object.values(cg.map)
         .sort((a, b) => a.name.localeCompare(b.name, 'ru') || (a.zone === 'Город' ? -1 : 1) - (b.zone === 'Город' ? -1 : 1))
         .forEach(it => {
-          const rowIdx = itemsRows.length;
-          itemsRows.push(['   ' + it.name, fmtDocList(it.docs), it.zone, it.qty, it.price, it.sum]);
-          itemsTypes.push('');
-          const arr = sortDocNums(it.docs);
-          const firstDoc = arr.find(d => docFirstRowMap[d]);
-          if (firstDoc) {
-            itemsLinks.push({ r: rowIdx, c: 1, targetSheetKey: 'invoices', targetRow: docFirstRowMap[firstDoc] });
+          const docArr = sortDocNums(it.docs);
+          if (!docArr.length) {
+            itemsRows.push(['   ' + it.name, '—', it.zone, it.qty, it.price, it.sum]);
+            itemsTypes.push('');
+            itemsGroupKeys.push('');
+            return;
           }
+          const gKey = cg.name + '|' + it.name + '|' + it.zone;
+          docArr.forEach(dn => {
+            const rowIdx = itemsRows.length;
+            itemsRows.push(['   ' + it.name, '№ ' + dn, it.zone, it.qty, it.price, it.sum]);
+            itemsTypes.push('');
+            itemsGroupKeys.push(gKey);
+            if (docFirstRowMap[dn]) {
+              itemsLinks.push({ r: rowIdx, c: 1, targetSheetKey: 'invoices', targetRow: docFirstRowMap[dn] });
+            }
+          });
         });
     });
 
@@ -1083,9 +1099,11 @@
       const mS = manList.reduce((a, x) => a + x.sum, 0);
       itemsRows.push(['✏️ Вручную', '', '', mQ, '', mS]);
       itemsTypes.push('cat');
+      itemsGroupKeys.push('');
       manList.sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum)).forEach(it => {
         itemsRows.push(['   ' + it.name, '—', it.zone, it.qty, it.price, it.sum]);
         itemsTypes.push('');
+        itemsGroupKeys.push('');
       });
     }
 
@@ -1101,6 +1119,8 @@
         maxColWidths: { 0: 46, 1: 20 },
         centerCols: [2],
         docLinkCol: 1,
+        mergeCols: [0, 2, 3, 4, 5],
+        rowGroupKeys: itemsGroupKeys,
         links: itemsLinks
       });
     }
@@ -1197,6 +1217,7 @@
             maxColWidths: sd.maxColWidths || null,
             centerCols: sd.centerCols || null,
             docLinkCol: typeof sd.docLinkCol === 'number' ? sd.docLinkCol : -1,
+            rowGroupKeys: sd.rowGroupKeys || null,
             links: sLinks
           };
         });
@@ -1265,7 +1286,7 @@
           <div class="tv-scroll" style="flex:1;overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0;max-width:100%;min-width:0;touch-action:pan-x pan-y">
             <table id="tvTable" style="width:max-content;min-width:100%;border-collapse:collapse;font-size:12px;line-height:1.35;text-align:left">
               <thead id="tvThead">${renderThead(sh0)}</thead>
-              <tbody id="tvTbody">${this.renderRowsHtml(sh0.lRows, sh0.mergeFirstCol, sh0.rowTypes, sh0.lHeaders.length, sh0.mergeCols, ui.empty, sh0.docLinkCol, sh0.centerCols)}</tbody>
+              <tbody id="tvTbody">${this.renderRowsHtml(sh0.lRows, sh0.mergeFirstCol, sh0.rowTypes, sh0.lHeaders.length, sh0.mergeCols, ui.empty, sh0.docLinkCol, sh0.centerCols, sh0.rowGroupKeys)}</tbody>
               <tfoot id="tvTfoot">${renderTfoot(sh0)}</tfoot>
             </table>
           </div>
@@ -1309,18 +1330,19 @@
         const sh = curSh();
         const q = (searchInp.value || '').trim().toLowerCase();
         if (!q) {
-          tbody.innerHTML = this.renderRowsHtml(sh.lRows, sh.mergeFirstCol, sh.rowTypes, sh.lHeaders.length, sh.mergeCols, ui.empty, sh.docLinkCol, sh.centerCols);
+          tbody.innerHTML = this.renderRowsHtml(sh.lRows, sh.mergeFirstCol, sh.rowTypes, sh.lHeaders.length, sh.mergeCols, ui.empty, sh.docLinkCol, sh.centerCols, sh.rowGroupKeys);
           countEl.textContent = sh.lRows.length;
           return;
         }
-        const filtered = [], fTypes = [];
+        const filtered = [], fTypes = [], fGroupKeys = [];
         sh.lRows.forEach((r, idx) => {
           if (r.some(cell => String(cell == null ? '' : cell).toLowerCase().includes(q))) {
             filtered.push(r);
             fTypes.push(sh.rowTypes[idx] || '');
+            if (sh.rowGroupKeys) fGroupKeys.push(sh.rowGroupKeys[idx] || '');
           }
         });
-        tbody.innerHTML = this.renderRowsHtml(filtered, sh.mergeFirstCol, fTypes, sh.lHeaders.length, sh.mergeCols, ui.empty, sh.docLinkCol, sh.centerCols);
+        tbody.innerHTML = this.renderRowsHtml(filtered, sh.mergeFirstCol, fTypes, sh.lHeaders.length, sh.mergeCols, ui.empty, sh.docLinkCol, sh.centerCols, sh.rowGroupKeys ? fGroupKeys : null);
         countEl.textContent = filtered.length;
       };
 
@@ -1432,7 +1454,7 @@
     },
 
     // Отрисовка строк таблицы
-    renderRowsHtml(rows, mergeFirstCol = false, rowTypes = [], colSpan = 10, mergeCols = null, emptyText = 'Ничего не найдено', docLinkCol = -1, centerCols = null) {
+    renderRowsHtml(rows, mergeFirstCol = false, rowTypes = [], colSpan = 10, mergeCols = null, emptyText = 'Ничего не найдено', docLinkCol = -1, centerCols = null, rowGroupKeys = null) {
       if (!rows.length) {
         return `<tr><td colspan="${Math.max(1, colSpan || 10)}" style="padding:28px 12px;text-align:center;color:#64748b">${esc(emptyText)}</td></tr>`;
       }
@@ -1441,12 +1463,13 @@
       const centerSet = new Set(Array.isArray(centerCols) ? centerCols : []);
       const spans = new Array(rows.length).fill(1);
       if (mColSet.size) {
+        const keyOf = idx => (rowGroupKeys ? String(rowGroupKeys[idx] || '') : String((rows[idx] && rows[idx][0]) || ''));
         let i = 0;
         while (i < rows.length) {
           if ((rowTypes[i] || '') === 'cat') { i++; continue; }
-          const v = String((rows[i] && rows[i][0]) || '');
+          const v = keyOf(i);
           let j = i;
-          while (j + 1 < rows.length && (rowTypes[j + 1] || '') !== 'cat' && String((rows[j + 1] && rows[j + 1][0]) || '') === v) j++;
+          while (j + 1 < rows.length && (rowTypes[j + 1] || '') !== 'cat' && keyOf(j + 1) === v) j++;
           if (v && j > i) {
             spans[i] = j - i + 1;
             for (let k = i + 1; k <= j; k++) spans[k] = 0;
@@ -1467,6 +1490,9 @@
               if (mColSet.has(idx) && rt !== 'cat') {
                 if (spans[rIdx] === 0) return '';
                 if (idx === 0) {
+                  if (docLinkCol >= 0) {
+                    return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;max-width:240px;white-space:normal;word-break:break-word;text-align:left;vertical-align:middle;color:#cbd5e1;border:1px solid rgba(148,163,184,.2)">${esc(c)}</td>`;
+                  }
                   return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;white-space:nowrap;text-align:center;vertical-align:middle;font-weight:800;color:#6ee7b7;border:1px solid rgba(148,163,184,.22)">${esc(c)}</td>`;
                 }
                 const isMNum = typeof c === 'number';
