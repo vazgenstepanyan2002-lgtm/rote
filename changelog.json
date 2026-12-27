@@ -1,7 +1,12 @@
 [
   {
-    "v": "20261227225134",
+    "v": "20261227230013",
     "items": [
+      {
+        "ru": "Админка: исправлена отмена и правка накладных при пустом кэше transaction",
+        "hy": "Ադմինիստրատոր. հաշիվ-ապրանքագրերի չեղարկում և խմբագրում, երբ գործարքի քեշը դատարկ է",
+        "en": "Admin: fixed cancellation and editing of invoices when the transaction cache is empty"
+      },
       {
         "ru": "OCR: Բազմաթոռ → кресло и սեղան выше դարակ",
         "hy": "OCR: Բազմաթոռ → chair and table above դարակ",

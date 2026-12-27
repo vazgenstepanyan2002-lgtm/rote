@@ -562,6 +562,8 @@ function openAdmSumModal(code,subKey,openDocs,opts){
  const rec=isCur?null:(grpKeys.length>1?mergeHistRecs(grpKeys.map(k=>c.hist[k])):rec0);
  const title=isCur?"Текущий месяц":monthName(rec.m||subKey),sub=isCur?"не сохранён":("сохранено "+ago(rec.t));
  let docQ="",addrQ="",docsOpenState=!!openDocs,ahOpenState=false;
+ const openDocDays=new Set(),openAddrDays=new Set(),openSumCats=new Set();
+ let lastHtml="";
  let histDocsState="idle",histDocsObj={};
  const syncHistDocsFromCache=()=>{
   if(isCur)return false;
@@ -627,7 +629,8 @@ function openAdmSumModal(code,subKey,openDocs,opts){
  const docsDaysHtml=dGroups.map(gr=>{
   const dCol=gr.sum<0?'#fca5a5':'#fde047';
   const dR=(gr.qty||gr.sum)?'<span class="adm-doc-day-r"><span>'+fm(gr.qty)+' шт</span> · <b style="color:'+dCol+'">'+fm(gr.sum)+' '+CUR+'</b></span>':'';
-  return '<div class="adm-doc-day col"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">▸</span><span>'+esc(fmtAdmDocDay(gr.dk))+'</span><span class="adm-doc-day-cnt">'+gr.items.length+'</span></span>'+dR+'</div><div class="adm-doc-day-b">'+gr.items.map(renderAdmDocCard).join('')+'</div></div>';
+  const isDayOpen=openDocDays.has(gr.dk);
+  return '<div class="adm-doc-day'+(isDayOpen?'':' col')+'" data-doc-day="'+esc(gr.dk)+'"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">'+(isDayOpen?'▾':'▸')+'</span><span>'+esc(fmtAdmDocDay(gr.dk))+'</span><span class="adm-doc-day-cnt">'+gr.items.length+'</span></span>'+dR+'</div><div class="adm-doc-day-b">'+gr.items.map(renderAdmDocCard).join('')+'</div></div>';
  }).join('');
  const docsHtml=dList.length?'<div class="sum-cat'+(op?' open':'')+'" data-docs-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(op?'▾':'\u25b8')+'</span><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
   +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" value="'+esc(docQ)+'" placeholder="🔍 Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
@@ -644,7 +647,8 @@ function openAdmSumModal(code,subKey,openDocs,opts){
    return '<div class="sum-it sum-doc-card" data-addr-card="1" data-addr-hay="'+hay+'" style="cursor:default"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0;word-break:break-word" data-no-i18n="1">'+esc(it.name)+'</div><span class="ah-time">'+esc(_ahFmtTime(it.ts))+'</span></div>'+(it.by?'<div class="sum-doc-ft"><span class="sum-f" data-no-i18n="1">'+esc(it.by)+'</span></div>':'')+'</div>';
   }).join('');
   const delDayBtn=ahSub?'<button type="button" class="ah-day-del" data-ah-day-del="'+esc(day)+'" aria-label="Удалить день">🗑️</button>':'';
-  return '<div class="adm-doc-day col" data-addr-day="1"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">▸</span><span>'+esc(_ahFmtDay(day))+'</span><span class="adm-doc-day-cnt">'+list.length+'</span></span>'+delDayBtn+'</div><div class="adm-doc-day-b">'+rows+'</div></div>';
+  const isAhOpen=openAddrDays.has(day);
+  return '<div class="adm-doc-day'+(isAhOpen?'':' col')+'" data-addr-day="'+esc(day)+'"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">'+(isAhOpen?'▾':'▸')+'</span><span>'+esc(_ahFmtDay(day))+'</span><span class="adm-doc-day-cnt">'+list.length+'</span></span>'+delDayBtn+'</div><div class="adm-doc-day-b">'+rows+'</div></div>';
  }).join('');
  const addrHtml=(isCur&&code!=="ADMIN")?'<div class="sum-cat'+(ahOpenState?' open':'')+'" data-addr-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(ahOpenState?'▾':'\u25b8')+'</span><div><div class="sum-cat-n">📍 История адресов</div><div class="sum-cat-s">'+(ahTotPts?('Адресов: '+ahTotPts+' · Дней: '+ahDays.length):'Адресов пока нет')+'</div></div></div><div class="sum-cat-r">'+ahTotPts+' шт</div></div><div class="sum-cat-b">'
   +(ahTotPts>2?'<input class="sum-srch" data-addrsrch="1" type="search" value="'+esc(addrQ)+'" placeholder="🔍 Поиск по адресу или водителю..." style="margin:6px 0 8px!important">':'')
@@ -662,7 +666,9 @@ function openAdmSumModal(code,subKey,openDocs,opts){
  const saveH=(isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumSave\" class=\"ach-clr\""+((c.qty>0||c.sum>0)?"":" hidden")+" style=\"background:rgba(245,158,11,.18);border-color:rgba(251,191,36,.45);color:#fde047;margin-right:6px\">💾 Сохранить</button>":"";
  const delH=(!isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumDel\" class=\"ach-clr\" style=\"margin-right:6px\">🗑️ Удалить</button>":"";
  const expH="<button type=\"button\" id=\"admSumCsv\" class=\"ach-clr\" style=\"background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7;margin-right:6px\">📥 Excel</button>";
- ov.innerHTML="<div class=\"dlg ach-box\" style=\"max-width:440px;height:88vh\"><div class=\"ach-hd\"><div class=\"ach-hd-l\"><div class=\"ach-hd-ic\">🚚</div><div><b>Экипаж <span data-no-i18n=\"1\">"+esc(code)+"</span></b><small>"+subHdHtml+"</small></div></div><div class=\"ach-acts\">"+saveH+expH+delH+"<button type=\"button\" id=\"admSumX\" class=\"ach-x\">✕</button></div></div><div id=\"admSumB\" class=\"ach-list\" style=\"background-image:none;padding:12px;display:block\">"+build(openDocs)+"</div></div>";
+ const initHtml=build(openDocs);
+ lastHtml=initHtml;
+ ov.innerHTML="<div class=\"dlg ach-box\" style=\"max-width:440px;height:88vh\"><div class=\"ach-hd\"><div class=\"ach-hd-l\"><div class=\"ach-hd-ic\">🚚</div><div><b>Экипаж <span data-no-i18n=\"1\">"+esc(code)+"</span></b><small>"+subHdHtml+"</small></div></div><div class=\"ach-acts\">"+saveH+expH+delH+"<button type=\"button\" id=\"admSumX\" class=\"ach-x\">✕</button></div></div><div id=\"admSumB\" class=\"ach-list\" style=\"background-image:none;padding:12px;display:block\">"+initHtml+"</div></div>";
  document.body.appendChild(ov);
  const close=()=>{if(stopDocsWatch)stopDocsWatch();ov.classList.remove("show");setTimeout(()=>ov.remove(),180)};
  ov._stopWatch=()=>{if(stopDocsWatch)stopDocsWatch()};
@@ -858,16 +864,30 @@ function openAdmSumModal(code,subKey,openDocs,opts){
    }catch(err){toast("Ошибка удаления",true)}
    return;
   }
-  const dTog=e.target.closest("[data-doc-day-tog]");if(dTog){const d=dTog.closest(".adm-doc-day");if(d){d.classList.toggle("col");const ch=d.querySelector(".adm-doc-day-chv");if(ch)ch.textContent=d.classList.contains("col")?"▸":"▾"}return}const ed=e.target.closest("[data-doc-edit]");if(ed){if(!isCur)return;openAdmDocEditModal(code,ed.dataset.docEdit);return}const dl=e.target.closest("[data-doc-del]");if(dl){if(!isCur)return;cancelAdmDoc(code,dl.dataset.docDel,dl);return}const fb=e.target.closest("[data-aseg] button");if(fb){flt=fb.dataset.f;root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b===fb));apply();return}const tg=e.target.closest("[data-atog]");if(tg){const card=tg.closest(".sum-cat");if(card){card.classList.toggle("open");if(card.hasAttribute("data-docs-cat"))docsOpenState=card.classList.contains("open");if(card.hasAttribute("data-addr-cat"))ahOpenState=card.classList.contains("open");const ch=card.querySelector(".sum-chv");if(ch)ch.textContent=card.classList.contains("open")?"▾":"▸"}}});
+  const dTog=e.target.closest("[data-doc-day-tog]");if(dTog){const d=dTog.closest(".adm-doc-day");if(d){const isOpen=!d.classList.toggle("col");const ch=d.querySelector(".adm-doc-day-chv");if(ch)ch.textContent=isOpen?"▾":"▸";if(d.dataset.docDay){if(isOpen)openDocDays.add(d.dataset.docDay);else openDocDays.delete(d.dataset.docDay)}if(d.dataset.addrDay){if(isOpen)openAddrDays.add(d.dataset.addrDay);else openAddrDays.delete(d.dataset.addrDay)}}return}const ed=e.target.closest("[data-doc-edit]");if(ed){if(!isCur)return;openAdmDocEditModal(code,ed.dataset.docEdit);return}const dl=e.target.closest("[data-doc-del]");if(dl){if(!isCur)return;cancelAdmDoc(code,dl.dataset.docDel,dl);return}const fb=e.target.closest("[data-aseg] button");if(fb){flt=fb.dataset.f;root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b===fb));apply();return}const tg=e.target.closest("[data-atog]");if(tg){const card=tg.closest(".sum-cat");if(card){card.classList.toggle("open");if(card.hasAttribute("data-docs-cat"))docsOpenState=card.classList.contains("open");else if(card.hasAttribute("data-addr-cat"))ahOpenState=card.classList.contains("open");else{const nm=(card.querySelector(".sum-cat-n")||{}).textContent||"";if(nm){if(card.classList.contains("open"))openSumCats.add(nm);else openSumCats.delete(nm)}}const ch=card.querySelector(".sum-chv");if(ch)ch.textContent=card.classList.contains("open")?"▾":"▸"}}});
  root.addEventListener("input",e=>{if(e.target&&e.target.matches("[data-addrsrch]")){addrQ=e.target.value;applyAddrFilter();return}if(e.target&&e.target.matches("[data-docsrch]")){docQ=e.target.value;applyDocFilter();return}if(e.target&&e.target.matches("[data-asrch]")){q=e.target.value.trim().toLowerCase();apply()}});
- ov._refresh=()=>{const st=root.scrollTop;root.innerHTML=build(docsOpenState);
+ ov._refresh=()=>{const nextHtml=build(docsOpenState);
   if(saveBtn&&isCur){const cNow=parseCar(code);saveBtn.hidden=!(cNow.qty>0||cNow.sum>0)}
+  if(nextHtml===lastHtml)return;
+  const st=root.scrollTop;
+  const ae=document.activeElement;
+  let focSel="",focPos=null;
+  if(ae&&root.contains(ae)&&ae.matches&&ae.matches("[data-docsrch],[data-addrsrch],[data-asrch]")){
+   if(ae.hasAttribute("data-docsrch"))focSel="[data-docsrch]";
+   else if(ae.hasAttribute("data-addrsrch"))focSel="[data-addrsrch]";
+   else if(ae.hasAttribute("data-asrch"))focSel="[data-asrch]";
+   try{focPos=[ae.selectionStart,ae.selectionEnd]}catch(e){}
+  }
+  root.innerHTML=nextHtml;
+  lastHtml=nextHtml;
+  if(openSumCats.size)root.querySelectorAll(".adm-sum .sum-cat").forEach(cat=>{const nm=(cat.querySelector(".sum-cat-n")||{}).textContent||"";if(openSumCats.has(nm)){cat.classList.add("open");const ch=cat.querySelector(".sum-chv");if(ch)ch.textContent="▾"}});
   if(flt!=="all")root.querySelectorAll("[data-aseg] button").forEach(b=>b.classList.toggle("on",b.dataset.f===flt));
   const si=root.querySelector("[data-asrch]");if(si&&q)si.value=q;
   if(flt!=="all"||q)apply();
   if(docQ)applyDocFilter();
   if(addrQ)applyAddrFilter();
-  root.scrollTop=st};
+  root.scrollTop=st;
+  if(focSel){const fi=root.querySelector(focSel);if(fi){try{fi.focus();if(focPos&&focPos[0]!=null)fi.setSelectionRange(focPos[0],focPos[1])}catch(e){}}}};
  if(!isCur&&histDocsState!=="loaded"&&(+rec.docsCount||0)>0){
   histDocsState="loading";
   if(ov._refresh)ov._refresh();

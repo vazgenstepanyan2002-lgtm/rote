@@ -1061,3 +1061,11 @@ test('cancelAdmDoc работает при пустом локальном кэ�
   assert.ok(env.txData['cars/RR'].docs['0000-13959__mxtaqnzq'], 'вторая накладная с тем же номером должна остаться');
   assert.equal(env.txData['cars/RR'].qty.other_k, 2, 'итоговый qty должен уменьшиться с 3 до 2');
 });
+
+test('openAdmSumModal сохраняет раскрытые дни/категории и пропускает перерисовку при неизменном HTML', () => {
+  const bon = fs.readFileSync(path.join(ROOT, 'admin-bonuses.js'), 'utf8');
+  assert.ok(bon.includes('const openDocDays=new Set(),openAddrDays=new Set(),openSumCats=new Set();'), 'должны храниться открытые дни и категории');
+  assert.ok(bon.includes('data-doc-day="'), 'дни накладных должны иметь data-doc-day');
+  assert.ok(bon.includes('data-addr-day="'), 'дни адресов должны иметь data-addr-day');
+  assert.ok(bon.includes('if(nextHtml===lastHtml)return;'), '_refresh должен пропускать перерисовку при неизменном HTML');
+});
