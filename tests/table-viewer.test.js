@@ -311,6 +311,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
       rowGroupKeys: sheets[0].rowGroupKeys,
       maxColWidths: sheets[0].maxColWidths,
       centerCols: sheets[0].centerCols,
+      blockStyle: sheets[0].blockStyle,
       links: sheets[0].links.map(lk => ({ ...lk, targetSheetIdx: 1 }))
     },
     {
@@ -319,11 +320,16 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
       hasTotal: true,
       rowTypes: sheets[1].rowTypes,
       mergeCols: sheets[1].mergeCols,
-      maxColWidths: sheets[1].maxColWidths
+      maxColWidths: sheets[1].maxColWidths,
+      blockStyle: sheets[1].blockStyle
     }
   ]);
   assert.ok(multiBlob && multiBlob.size > 0);
+  assert.equal(sheets[0].blockStyle, true);
+  assert.equal(sheets[1].blockStyle, true);
   const multiText = Buffer.from(await multiBlob.arrayBuffer()).toString('utf8');
   assert.ok(multiText.includes('display="№ 101"'), 'для № 101 должна быть отдельная гиперссылка');
   assert.ok(multiText.includes('display="№ 102"'), 'для № 102 должна быть отдельная гиперссылка');
+  assert.ok(multiText.includes('FFF1F5F9'), 'в styles.xml должен быть цвет зебры #F1F5F9');
+  assert.ok(multiText.includes('style="medium"'), 'в styles.xml должна быть жирная граница medium между блоками');
 });

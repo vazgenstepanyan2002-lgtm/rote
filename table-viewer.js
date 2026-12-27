@@ -210,11 +210,13 @@
   }
 
   function buildWorksheetXml(allRows, hasTotal, mergeFirstCol, rowTypes = [], mergeCols = null, opts = null) {
-    const isOptsObj = opts && typeof opts === 'object' && ('maxColWidths' in opts || 'centerCols' in opts || 'hyperlinks' in opts || 'rowGroupKeys' in opts);
+    const isOptsObj = opts && typeof opts === 'object' && ('maxColWidths' in opts || 'centerCols' in opts || 'hyperlinks' in opts || 'rowGroupKeys' in opts || 'blockStyle' in opts);
     const maxColWidths = isOptsObj ? opts.maxColWidths : opts;
     const centerSet = new Set(isOptsObj && Array.isArray(opts.centerCols) ? opts.centerCols : []);
     const hyperlinks = isOptsObj && Array.isArray(opts.hyperlinks) ? opts.hyperlinks : [];
     const rowGroupKeys = isOptsObj && Array.isArray(opts.rowGroupKeys) ? opts.rowGroupKeys : null;
+    const blockStyle = !!(isOptsObj && opts.blockStyle && opts.resolveStyle);
+    const resolveStyle = blockStyle ? opts.resolveStyle : (id => id);
     const linkRefSet = new Set(hyperlinks.map(h => h.ref));
     const colCount = allRows.reduce((m, r) => Math.max(m, (r && r.length) || 0), 0);
     const widths = new Array(colCount).fill(0);
@@ -273,17 +275,41 @@
       }
     }
 
+    const keyOf = r => (rowGroupKeys ? String(rowGroupKeys[r - 1] || '') : String((allRows[r] && allRows[r][0]) || ''));
+    const lastDataIdxGlobal = hasTotal ? allRows.length - 2 : allRows.length - 1;
+    const blockZebra = {}, blockEnd = {};
+    if (blockStyle && allRows.length > 1) {
+      const blockIdOf = {};
+      let bIdx = -1, prevK = null;
+      for (let r = 1; r <= lastDataIdxGlobal; r++) {
+        const rt = rowTypes[r - 1] || '';
+        if (rt === 'cat') { prevK = null; bIdx = -1; continue; }
+        const k = keyOf(r);
+        if (!k || k !== prevK) { bIdx++; prevK = k; }
+        blockIdOf[r] = bIdx;
+        blockZebra[r] = (bIdx % 2) === 1;
+      }
+      for (let r = 1; r <= lastDataIdxGlobal; r++) {
+        const rt = rowTypes[r - 1] || '';
+        if (rt === 'cat') { blockEnd[r] = true; continue; }
+        blockEnd[r] = (r === lastDataIdxGlobal) || ((rowTypes[r] || '') === 'cat') || (blockIdOf[r + 1] !== blockIdOf[r]);
+      }
+    }
+
     const rowsXml = allRows.map((row, rIdx) => {
       const rNum = rIdx + 1;
       const isHead = rIdx === 0;
       const isTot = hasTotal && rIdx === allRows.length - 1;
       const rType = (!isHead && !isTot) ? (rowTypes[rIdx - 1] || '') : '';
+      const isZ = blockStyle && !isHead && !isTot && rType === '' && !!blockZebra[rIdx];
+      const isEnd = blockStyle && !isHead && !isTot && !!blockEnd[rIdx];
       const cells = [];
       let maxLines = 1;
       for (let c = 0; c < colCount; c++) {
         const ref = colLetter(c) + rNum;
         if (skipCells.has(rIdx + ':' + c)) {
-          cells.push(`<c r="${ref}" s="${c === 0 ? (mergeFirstCol ? 6 : (maxColWidths && maxColWidths[0] ? 22 : 20)) : (mColSet.has(c) && !mergeFirstCol ? (centerSet.has(c) ? 5 : 14) : 14)}"/>`);
+          const skipBase = c === 0 ? (mergeFirstCol ? 6 : (maxColWidths && maxColWidths[0] ? 22 : 20)) : (mColSet.has(c) && !mergeFirstCol ? (centerSet.has(c) ? 5 : 14) : 14);
+          cells.push(`<c r="${ref}" s="${resolveStyle(skipBase, isZ, isEnd)}"/>`);
           continue;
         }
         const val = row && row[c] !== undefined && row[c] !== null ? row[c] : '';
@@ -299,11 +325,11 @@
         if (isNum) {
           if (rType === '' && !isHead && !isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 18 : 14;
           if (isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 19 : 15;
-          cells.push(`<c r="${ref}" s="${styleId}"><v>${val}</v></c>`);
+          cells.push(`<c r="${ref}" s="${resolveStyle(styleId, isZ, isEnd)}"><v>${val}</v></c>`);
         } else {
           const str = String(val);
           if (str === '' && !isHead && !isTot && rType !== 'cat' && rType !== 'hi') {
-            cells.push(`<c r="${ref}" s="${styleId}"/>`);
+            cells.push(`<c r="${ref}" s="${resolveStyle(styleId, isZ, isEnd)}"/>`);
             continue;
           }
           if (!isHead && !isTot && rType === '') {
@@ -324,7 +350,7 @@
             const ln = Math.min(6, str.split('\n').reduce((acc, part) => acc + Math.max(1, Math.ceil(part.length / limit)), 0));
             if (ln > maxLines) maxLines = ln;
           }
-          cells.push(`<c r="${ref}" t="inlineStr" s="${styleId}"><is><t>${xmlEsc(str)}</t></is></c>`);
+          cells.push(`<c r="${ref}" t="inlineStr" s="${resolveStyle(styleId, isZ, isEnd)}"><is><t>${xmlEsc(str)}</t></is></c>`);
         }
       }
       const rowAttr = (maxColWidths && (isHead || rType === 'cat')) ? ` r="${rNum}" ht="24" customHeight="1"` : ` r="${rNum}"`;
@@ -351,6 +377,47 @@
     const list = (Array.isArray(sheetsList) && sheetsList.length)
       ? sheetsList
       : [{ name: 'EuroBaza', allRows: [[]], hasTotal: false, mergeFirstCol: false, rowTypes: [], mergeCols: null }];
+    const baseXfs = [
+      '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="1" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+      '<xf numFmtId="3" fontId="1" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>',
+      '<xf numFmtId="3" fontId="3" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="3" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="3" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="164" fontId="1" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="164" fontId="3" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="164" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>',
+      '<xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>',
+      '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>',
+      '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>',
+      '<xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
+    ];
+    const extraXfs = [];
+    const styleCache = new Map();
+    const resolveStyle = (baseId, isZebra, isBlockEnd) => {
+      if (!isZebra && !isBlockEnd) return baseId;
+      const key = baseId + ':' + (isZebra ? 1 : 0) + ':' + (isBlockEnd ? 1 : 0);
+      if (styleCache.has(key)) return styleCache.get(key);
+      let xf = baseXfs[baseId] || baseXfs[0];
+      if (isZebra) xf = xf.replace('fillId="8"', 'fillId="9"');
+      if (isBlockEnd) xf = xf.replace('borderId="1"', 'borderId="2"');
+      const id = baseXfs.length + extraXfs.length;
+      extraXfs.push(xf);
+      styleCache.set(key, id);
+      return id;
+    };
+
     const usedNames = new Set();
     const sheetMeta = list.map((sh, i) => ({
       id: i + 1,
@@ -379,7 +446,7 @@
           !!sh.mergeFirstCol,
           sh.rowTypes || [],
           sh.mergeCols || null,
-          { maxColWidths: sh.maxColWidths || null, centerCols: sh.centerCols || null, hyperlinks, rowGroupKeys: sh.rowGroupKeys || null }
+          { maxColWidths: sh.maxColWidths || null, centerCols: sh.centerCols || null, hyperlinks, rowGroupKeys: sh.rowGroupKeys || null, blockStyle: !!sh.blockStyle, resolveStyle }
         )
       };
     });
@@ -424,7 +491,7 @@
       + '<font><b/><sz val="11"/><color rgb="FF1E3A8A"/><name val="Calibri"/></font>'
       + '<font><u/><sz val="11"/><color rgb="FF1D4ED8"/><name val="Calibri"/></font>'
       + '</fonts>'
-      + '<fills count="9">'
+      + '<fills count="10">'
       + '<fill><patternFill patternType="none"/></fill>'
       + '<fill><patternFill patternType="gray125"/></fill>'
       + '<fill><patternFill patternType="solid"><fgColor rgb="FFBFDBFE"/></patternFill></fill>'
@@ -434,38 +501,15 @@
       + '<fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/></patternFill></fill>'
       + '<fill><patternFill patternType="solid"><fgColor rgb="FFECFDF5"/></patternFill></fill>'
       + '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill>'
+      + '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>'
       + '</fills>'
-      + '<borders count="2">'
+      + '<borders count="3">'
       + '<border><left/><right/><top/><bottom/><diagonal/></border>'
       + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top style="thin"><color rgb="FF475569"/></top><bottom style="thin"><color rgb="FF475569"/></bottom><diagonal/></border>'
+      + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top style="thin"><color rgb="FF475569"/></top><bottom style="medium"><color rgb="FF334155"/></bottom><diagonal/></border>'
       + '</borders>'
       + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-      + '<cellXfs count="24">'
-      + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="2" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="3" fillId="4" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="4" fillId="5" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="1" fillId="6" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
-      + '<xf numFmtId="3" fontId="1" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="0" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>'
-      + '<xf numFmtId="3" fontId="3" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="3" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="3" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="164" fontId="1" fillId="6" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="164" fontId="3" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="164" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
-      + '<xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
-      + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
-      + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
-      + '<xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
-      + '</cellXfs>'
+      + `<cellXfs count="${baseXfs.length + extraXfs.length}">${baseXfs.join('')}${extraXfs.join('')}</cellXfs>`
       + '</styleSheet>';
 
     const zipEntries = [
@@ -1121,6 +1165,7 @@
         docLinkCol: 1,
         mergeCols: [0, 2, 3, 4, 5],
         rowGroupKeys: itemsGroupKeys,
+        blockStyle: true,
         links: itemsLinks
       });
     }
@@ -1135,7 +1180,8 @@
         nameCol: 4,
         noTranslateCols: [1],
         mergeCols: [0, 3, 4],
-        maxColWidths: { 1: 42, 2: 26 }
+        maxColWidths: { 1: 42, 2: 26 },
+        blockStyle: true
       });
     }
     return out;
@@ -1218,6 +1264,7 @@
             centerCols: sd.centerCols || null,
             docLinkCol: typeof sd.docLinkCol === 'number' ? sd.docLinkCol : -1,
             rowGroupKeys: sd.rowGroupKeys || null,
+            blockStyle: !!sd.blockStyle,
             links: sLinks
           };
         });
