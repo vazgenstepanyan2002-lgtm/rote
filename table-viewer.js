@@ -881,7 +881,30 @@
       return p(d.getHours()) + ':' + p(d.getMinutes());
     };
 
-    // Лист 2: Товары (сводно по категориям)
+    // Порядок категорий строго как в листе «Итоги» (EB_CATALOG.CATEGORIES)
+    const catOrderMap = {};
+    catsArr.forEach((c, ci) => {
+      if (!c || !Array.isArray(c.subs)) return;
+      c.subs.forEach((s, si) => {
+        catOrderMap[c.pk + '_' + s.sk] = ci * 100 + si;
+      });
+    });
+    const getCatOrder = cd => {
+      const code = String(cd || '').trim();
+      const base = code.endsWith('_2') ? code.slice(0, -2) : code;
+      return Object.prototype.hasOwnProperty.call(catOrderMap, base) ? catOrderMap[base] : 999999;
+    };
+    const fmtDocList = setObj => {
+      if (!setObj || !setObj.size) return '—';
+      const arr = Array.from(setObj).sort((a, b) => {
+        const na = Number(a), nb = Number(b);
+        if (Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+        return String(a).localeCompare(String(b), 'ru');
+      });
+      return '№ ' + arr.join(', ');
+    };
+
+    // Лист 2: Товары (сводно по категориям в порядке «Итогов»)
     const catGroups = {};
     const manItems = {};
     let gQty = 0, gSum = 0;
@@ -890,6 +913,7 @@
       const isMan = x.m === 'man';
       const zNum = x.z === 2 ? 2 : 1;
       const zLbl = zNum === 2 ? 'Район' : 'Город';
+      const dn = String(x.doc || '').trim();
       const rawIt = !isMan ? normDocIt(x.it) : [];
       if (rawIt.length) {
         rawIt.forEach(it => {
@@ -897,17 +921,20 @@
           if (!qty) return;
           const cCode = String(it.c || '').trim();
           const cName = getCatLabel(cCode);
+          const cOrd = getCatOrder(cCode);
           const pr = getPrice(cCode, zNum);
           const sm = qty * pr;
           const iName = String(it.n || '').trim() || cName;
-          if (!catGroups[cName]) catGroups[cName] = { name: cName, qty: 0, sum: 0, map: {} };
+          if (!catGroups[cName]) catGroups[cName] = { name: cName, order: cOrd, qty: 0, sum: 0, map: {} };
           const cg = catGroups[cName];
+          if (cOrd < cg.order) cg.order = cOrd;
           cg.qty += qty; cg.sum += sm;
           gQty += qty; gSum += sm;
           const mk = iName.toLowerCase() + '|' + zLbl;
-          if (!cg.map[mk]) cg.map[mk] = { name: iName, zone: zLbl, qty: 0, price: pr, sum: 0 };
+          if (!cg.map[mk]) cg.map[mk] = { name: iName, zone: zLbl, qty: 0, price: pr, sum: 0, docs: new Set() };
           cg.map[mk].qty += qty;
           cg.map[mk].sum += sm;
+          if (dn) cg.map[mk].docs.add(dn);
         });
       } else if (x.p && typeof x.p === 'object') {
         Object.keys(x.p).forEach(k => {
@@ -927,14 +954,14 @@
     });
 
     const itemsRows = [], itemsTypes = [];
-    const sortedCats = Object.values(catGroups).sort((a, b) => b.sum - a.sum || b.qty - a.qty || a.name.localeCompare(b.name, 'ru'));
+    const sortedCats = Object.values(catGroups).sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, 'ru'));
     sortedCats.forEach(cg => {
-      itemsRows.push([cg.name, '', cg.qty, '', cg.sum]);
+      itemsRows.push([cg.name, '', '', cg.qty, '', cg.sum]);
       itemsTypes.push('cat');
       Object.values(cg.map)
         .sort((a, b) => a.name.localeCompare(b.name, 'ru') || (a.zone === 'Город' ? -1 : 1) - (b.zone === 'Город' ? -1 : 1))
         .forEach(it => {
-          itemsRows.push(['   ' + it.name, it.zone, it.qty, it.price, it.sum]);
+          itemsRows.push(['   ' + it.name, fmtDocList(it.docs), it.zone, it.qty, it.price, it.sum]);
           itemsTypes.push('hi');
         });
     });
@@ -943,10 +970,10 @@
     if (manList.length) {
       const mQ = manList.reduce((a, x) => a + x.qty, 0);
       const mS = manList.reduce((a, x) => a + x.sum, 0);
-      itemsRows.push(['✏️ Вручную', '', mQ, '', mS]);
+      itemsRows.push(['✏️ Вручную', '', '', mQ, '', mS]);
       itemsTypes.push('cat');
       manList.sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum)).forEach(it => {
-        itemsRows.push(['   ' + it.name, it.zone, it.qty, it.price, it.sum]);
+        itemsRows.push(['   ' + it.name, '—', it.zone, it.qty, it.price, it.sum]);
         itemsTypes.push('hi');
       });
     }
@@ -1007,11 +1034,11 @@
     if (itemsRows.length) {
       out.push({
         name: 'Товары',
-        headers: ['Категория / Товар', 'Зона', 'Кол-во (шт)', 'Тариф (֏)', 'Сумма (֏)'],
+        headers: ['Категория / Товар', 'Накладная', 'Зона', 'Кол-во (шт)', 'Тариф (֏)', 'Сумма (֏)'],
         rows: itemsRows,
-        totalRow: ['ИТОГО', '', gQty, '', gSum],
+        totalRow: ['ИТОГО', '', '', gQty, '', gSum],
         rowTypes: itemsTypes,
-        noTranslateCols: [0]
+        noTranslateCols: [0, 1]
       });
     }
     if (docRows.length) {

@@ -273,13 +273,15 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(sheets[0].name, 'Товары');
   assert.equal(sheets[1].name, 'Накладные');
   assert.deepEqual(Array.from(sheets[1].mergeCols), [0, 3, 4]);
-  // В «Товары»: категории резолвятся из EB_CATALOG (не сырые коды)
-  assert.ok(sheets[0].rows.some(r => r[0] === 'Кровати · Односпальная' && r[2] === 3 && r[4] === 3000));
-  assert.ok(sheets[0].rows.some(r => r[0] === 'Другое · Матрас' && r[2] === 1 && r[4] === 500));
-  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[2] === 3 && r[4] === 3000));
-  assert.ok(sheets[0].rows.some(r => r[0] === '✏️ Вручную' && r[2] === 1 && r[4] === 1500));
-  assert.equal(sheets[0].totalRow[2], 5);
-  assert.equal(sheets[0].totalRow[4], 5000);
+  // В «Товары»: категории в порядке EB_CATALOG (other раньше beds), есть колонка «Накладная»
+  const idxOther = sheets[0].rows.findIndex(r => r[0] === 'Другое · Матрас' && r[3] === 1 && r[5] === 500);
+  const idxBeds = sheets[0].rows.findIndex(r => r[0] === 'Кровати · Односпальная' && r[3] === 3 && r[5] === 3000);
+  assert.ok(idxOther !== -1 && idxBeds !== -1 && idxOther < idxBeds, 'порядок категорий должен совпадать с EB_CATALOG.CATEGORIES');
+  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[1] === '№ 101, 102' && r[3] === 3 && r[5] === 3000));
+  assert.ok(sheets[0].rows.some(r => r[0].includes('Матрас Стандарт') && r[1] === '№ 101' && r[3] === 1 && r[5] === 500));
+  assert.ok(sheets[0].rows.some(r => r[0] === '✏️ Вручную' && r[3] === 1 && r[5] === 1500));
+  assert.equal(sheets[0].totalRow[3], 5);
+  assert.equal(sheets[0].totalRow[5], 5000);
   // В «Накладные»: товары одной накладной № 101 идут подряд с одинаковым docLbl
   const r101 = sheets[1].rows.filter(r => r[0].includes('№ 101'));
   assert.equal(r101.length, 2);
