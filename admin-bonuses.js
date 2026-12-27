@@ -279,18 +279,20 @@ async function openAdmDocEditModal(code,dk){
    const preCar=(await carRef.once('value')).val();
    const pre=preCar&&preCar.docs&&preCar.docs[dk];
    if(!pre||pre.type==='manual'){close();toast('Запись уже удалена',true);return}
-   let nextDoc=null;
+   let nextDoc=null,pass=0;
    const tr=await carRef.transaction(car=>{
-    if(!car||typeof car!=='object'||!car.docs||!car.docs[dk]||car.docs[dk].type==='manual'){
+    pass++;
+    const srcCar=(pass===1&&(!car||typeof car!=='object'||!car.docs||!car.docs[dk]))?preCar:car;
+    if(!srcCar||typeof srcCar!=='object'||!srcCar.docs||!srcCar.docs[dk]||srcCar.docs[dk].type==='manual'){
      nextDoc=null;
      return;
     }
-    const fresh=car.docs[dk];
+    const fresh=srcCar.docs[dk];
     const oldP=(fresh.p&&typeof fresh.p==='object')?fresh.p:{};
     nextDoc={doc:fresh.doc||'\u2014',by:fresh.by||'Водитель',t:fresh.t||Date.now(),sum:calc.sum,qty:calc.qty,z:curZ,p:calc.p,ed:Date.now()};
     if(fresh.rep)nextDoc.rep=fresh.rep;
     if(hadItems||calc.items.some(it=>it.n))nextDoc.it=calc.items;
-    const nextQty=(car.qty&&typeof car.qty==='object')?Object.assign({},car.qty):{};
+    const nextQty=(srcCar.qty&&typeof srcCar.qty==='object')?Object.assign({},srcCar.qty):{};
     const allK=new Set([...Object.keys(oldP),...Object.keys(calc.p)]);
     allK.forEach(k=>{
      const d=(+calc.p[k]||0)-(+oldP[k]||0);
@@ -299,9 +301,9 @@ async function openAdmDocEditModal(code,dk){
       if(nv>0)nextQty[k]=nv;else delete nextQty[k];
      }
     });
-    const nextDocs=Object.assign({},car.docs);
+    const nextDocs=Object.assign({},srcCar.docs);
     nextDocs[dk]=nextDoc;
-    return Object.assign({},car,{docs:nextDocs,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
+    return Object.assign({},srcCar,{docs:nextDocs,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
    });
    if(!tr.committed||!nextDoc){close();toast('Запись уже удалена',true);return}
    const sv=tr.snapshot&&tr.snapshot.val();
@@ -512,20 +514,23 @@ async function cancelAdmDoc(code,dk,btn){
   const carRef=db.ref('cars/'+code);
   const preCar=(await carRef.once('value')).val();
   if(!preCar||!preCar.docs||!preCar.docs[dk]){toast('Запись уже удалена',true);return}
+  let pass=0;
   const tr=await carRef.transaction(car=>{
-   if(!car||typeof car!=='object'||!car.docs||!car.docs[dk])return;
-   const cur=car.docs[dk];
+   pass++;
+   const srcCar=(pass===1&&(!car||typeof car!=='object'||!car.docs||!car.docs[dk]))?preCar:car;
+   if(!srcCar||typeof srcCar!=='object'||!srcCar.docs||!srcCar.docs[dk])return;
+   const cur=srcCar.docs[dk];
    const pToSub=(cur.p&&typeof cur.p==='object'&&Object.keys(cur.p).length)?cur.p:null;
-   const nextDocs=Object.assign({},car.docs);
+   const nextDocs=Object.assign({},srcCar.docs);
    delete nextDocs[dk];
-   const nextQty=(car.qty&&typeof car.qty==='object')?Object.assign({},car.qty):{};
+   const nextQty=(srcCar.qty&&typeof srcCar.qty==='object')?Object.assign({},srcCar.qty):{};
    if(pToSub){
     Object.keys(pToSub).forEach(k=>{
      const nv=r3(Math.max(0,(+nextQty[k]||0)-(+pToSub[k]||0)));
      if(nv>0)nextQty[k]=nv;else delete nextQty[k];
     });
    }
-   return Object.assign({},car,{docs:Object.keys(nextDocs).length?nextDocs:null,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
+   return Object.assign({},srcCar,{docs:Object.keys(nextDocs).length?nextDocs:null,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
   });
   if(!tr.committed){toast('Запись уже удалена',true);return}
   const sv=tr.snapshot&&tr.snapshot.val();

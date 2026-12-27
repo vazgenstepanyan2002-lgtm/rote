@@ -1041,3 +1041,23 @@ test('admin: экспорт итогов месяца экипажа перед�
   assert.ok(bon.includes('exportCarDetailCsv(code,title,rowsNow,totQNow,totSNow,dObjNow)'), 'admin-bonuses.js должен передавать dObjNow');
   assert.ok(main.includes("exportCarDetailCsv(car,'Текущий_месяц',c.rows,c.qty,c.sum,dObj)"), 'admin-main.js должен передавать dObj');
 });
+
+test('cancelAdmDoc работает при пустом локальном кэше transaction (car === null на первом проходе)', async () => {
+  const env = createMockEnv();
+  const Adm = env.sandbox.window.Adm;
+  await env.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+  const docs = {
+    '0000-13959': { doc: '0000-13959', by: 'Gor', qty: 1, sum: 50, p: { other_k: 1 } },
+    '0000-13959__mxtaqnzq': { doc: '0000-13959', by: 'Gor', qty: 2, sum: 100, p: { other_k: 2 }, rep: 2 }
+  };
+  Adm.S.CARS.RR = { qty: { other_k: 3 }, docs, hist: {} };
+  env.onceData['cars/RR'] = { qty: { other_k: 3 }, docs };
+  env.txData['cars/RR'] = null;
+  const p = Adm.cancelAdmDoc('RR', '0000-13959', null);
+  Adm.closeDialog(true);
+  await p;
+  assert.ok(env.txData['cars/RR'], 'транзакция должна примениться через preCar');
+  assert.equal(env.txData['cars/RR'].docs['0000-13959'], undefined, 'удалённая накладная должна исчезнуть');
+  assert.ok(env.txData['cars/RR'].docs['0000-13959__mxtaqnzq'], 'вторая накладная с тем же номером должна остаться');
+  assert.equal(env.txData['cars/RR'].qty.other_k, 2, 'итоговый qty должен уменьшиться с 3 до 2');
+});
