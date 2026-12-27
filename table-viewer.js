@@ -321,9 +321,7 @@
           cells.push(`<c r="${ref}" t="inlineStr" s="${styleId}"><is><t>${xmlEsc(str)}</t></is></c>`);
         }
       }
-      let rowAttr = ` r="${rNum}"`;
-      if (maxLines > 1) rowAttr = ` r="${rNum}" ht="${maxLines * 16 + 10}" customHeight="1"`;
-      else if (maxColWidths) rowAttr = ` r="${rNum}" ht="${(isHead || rType === 'cat') ? 24 : 21}" customHeight="1"`;
+      const rowAttr = (maxColWidths && (isHead || rType === 'cat')) ? ` r="${rNum}" ht="24" customHeight="1"` : ` r="${rNum}"`;
       return `<row${rowAttr}>${cells.join('')}</row>`;
     }).join('');
 
@@ -331,7 +329,7 @@
       ? `<mergeCells count="${merges.length}">${merges.map(ref => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`
       : '';
     const hyperXml = hyperlinks.length
-      ? `<hyperlinks>${hyperlinks.map(h => `<hyperlink ref="${h.ref}" location="${xmlEsc(h.location)}"/>`).join('')}</hyperlinks>`
+      ? `<hyperlinks>${hyperlinks.map(h => `<hyperlink ref="${h.ref}" location="${xmlEsc(h.location)}"${h.display ? ` display="${xmlEsc(h.display)}"` : ''}/>`).join('')}</hyperlinks>`
       : '';
 
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
@@ -361,7 +359,8 @@
           if (!tgt || !lk.targetRow) return null;
           return {
             ref: colLetter(lk.c) + (lk.r + 2),
-            location: "'" + tgt.name.replace(/'/g, "''") + "'!A" + lk.targetRow
+            location: "'" + tgt.name.replace(/'/g, "''") + "'!A" + lk.targetRow,
+            display: String((sh.allRows && sh.allRows[lk.r + 1] && sh.allRows[lk.r + 1][lk.c]) || '')
           };
         }).filter(Boolean)
         : [];
@@ -1253,7 +1252,10 @@
           ${renderSheetTabs()}
 
           <div class="tv-bar" style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:rgba(0,0,0,.15);border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0;box-sizing:border-box">
-            <input type="search" id="tvSearch" placeholder="${esc(ui.search)}" style="flex:1 1 auto;width:auto;min-width:0;height:34px;margin:0;padding:0 10px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#f8fafc;font-size:12.5px;outline:none;box-sizing:border-box">
+            <div style="position:relative;flex:1 1 auto;min-width:0;display:flex;align-items:center">
+              <input type="text" id="tvSearch" placeholder="${esc(ui.search)}" style="width:100%;min-width:0;height:34px;margin:0;padding:0 32px 0 10px;border-radius:9px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#f8fafc;font-size:12.5px;outline:none;box-sizing:border-box">
+              <button type="button" id="tvSearchClr" aria-label="Очистить" style="display:none;position:absolute;right:4px;top:50%;transform:translateY(-50%);width:26px!important;height:26px!important;margin:0!important;padding:0!important;border-radius:7px!important;background:rgba(148,163,184,.18)!important;border:none!important;color:#cbd5e1!important;font-size:13px!important;font-weight:800!important;align-items:center;justify-content:center;cursor:pointer;box-shadow:none!important">✕</button>
+            </div>
             ${midBtn}
             <button type="button" id="tvDownload" title="${esc(ui.dlT)}" style="width:auto!important;margin:0!important;height:34px!important;padding:0 10px!important;border-radius:9px!important;background:rgba(16,185,129,.18)!important;border:1px solid rgba(52,211,153,.45)!important;color:#6ee7b7!important;font-size:12px!important;font-weight:700!important;display:inline-flex!important;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;flex-shrink:0;box-shadow:none!important">
               📥 Excel
@@ -1298,10 +1300,12 @@
       m.onclick = e => { if (e.target === m) close(); };
 
       const searchInp = document.getElementById('tvSearch');
+      const searchClr = document.getElementById('tvSearchClr');
       const tbody = document.getElementById('tvTbody');
       const countEl = document.getElementById('tvRowCount');
 
       const applySearch = () => {
+        if (searchClr) searchClr.style.display = (searchInp.value || '').length ? 'flex' : 'none';
         const sh = curSh();
         const q = (searchInp.value || '').trim().toLowerCase();
         if (!q) {
@@ -1424,6 +1428,7 @@
 
       // Живой поиск
       searchInp.oninput = applySearch;
+      if (searchClr) searchClr.onclick = () => { searchInp.value = ''; applySearch(); };
     },
 
     // Отрисовка строк таблицы

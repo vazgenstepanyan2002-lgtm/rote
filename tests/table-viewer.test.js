@@ -299,4 +299,25 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
 
   const html = ctx.window.TableViewer.renderRowsHtml(sheets[0].rows, false, sheets[0].rowTypes, 6, null, 'Пусто', 1, [2]);
   assert.ok(html.includes('data-tvdoc="101"') && html.includes('data-tvdoc="102"'));
+
+  const multiBlob = ctx.window.TableViewer._test.createMultiXlsxBlob([
+    {
+      name: 'Товары',
+      allRows: [sheets[0].headers, ...sheets[0].rows, sheets[0].totalRow],
+      hasTotal: true,
+      rowTypes: sheets[0].rowTypes,
+      maxColWidths: sheets[0].maxColWidths,
+      centerCols: sheets[0].centerCols,
+      links: sheets[0].links.map(lk => ({ ...lk, targetSheetIdx: 1 }))
+    },
+    {
+      name: 'Накладные',
+      allRows: [sheets[1].headers, ...sheets[1].rows, sheets[1].totalRow],
+      hasTotal: true,
+      rowTypes: sheets[1].rowTypes,
+      mergeCols: sheets[1].mergeCols,
+      maxColWidths: sheets[1].maxColWidths
+    }
+  ]);
+  assert.ok(multiBlob && multiBlob.size > 0);
 });
