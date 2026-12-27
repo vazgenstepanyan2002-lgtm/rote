@@ -270,7 +270,7 @@
   if(typeof Adm.resetTariffsDraft==='function')Adm.resetTariffsDraft();
   if(typeof Adm.clearAttBusy==='function')Adm.clearAttBusy();
   _lastUsersCrewSig='';
-  S.USERS={};S.ONLINE={};S.SRV_OFF=0;S.LABELS={};S.ACCOUNTS={};S.CARS={};S.OCR_MAP={};S.OCR_Q='';S.TARIFFS={};
+  S.USERS={};S.ONLINE={};S.GEO={};S.SRV_OFF=0;S.LABELS={};S.ACCOUNTS={};S.CARS={};S.OCR_MAP={};S.OCR_Q='';S.TARIFFS={};
   S.CHAT=[];S.CHAT_OPEN=false;S.DMS={};S.DM_UID=null;S.DM_TAB='adm';
   S.ATT={};S.ATT_ERR=false;S.ATT_LOADING=false;S.ATT_SCROLLED_YM='';
   S._carsHistAt={};S._carsHistLoading=false;
@@ -282,7 +282,7 @@
  function start(){
   stop();
   _lastUsersCrewSig='';
-  S.USERS={};S.ONLINE={};S.DMS={};S._admDmChInit={};S._admDmLegacyLoaded={};
+  S.USERS={};S.ONLINE={};S.GEO={};S.DMS={};S._admDmChInit={};S._admDmLegacyLoaded={};
   S._carsHistAt={};S._carsHistLoading=false;S.ATT_LOADING=false;
   if(!S.ATT||typeof S.ATT!=='object')S.ATT={};
   const onUsersPatch=(uid,val,type)=>{
@@ -326,6 +326,20 @@
    chg:(k,v)=>onOnlinePatch(k,v,'chg'),
    rem:k=>onOnlinePatch(k,null,'rem')
   });
+  if(!isSubAdm()){
+   const onGeoPatch=(uid,val,type)=>{
+    if(type==='rem')delete S.GEO[uid];
+    else S.GEO[uid]=val||{};
+    if(S.TAB==='map')scheduleDraw(350);
+   };
+   listenMap('geo',{
+    add:(k,v)=>onGeoPatch(k,v,'add'),
+    chg:(k,v)=>onGeoPatch(k,v,'chg'),
+    rem:k=>onGeoPatch(k,null,'rem')
+   });
+  }else{
+   S.GEO={};
+  }
   syncCarQtySubs();
   listen('labels',v=>{
    S.LABELS=v||{};
@@ -1311,6 +1325,7 @@ function openSelectModal(){
   try{
    const acc=accByUid(id);
    await db.ref('users/'+id).remove();
+   await db.ref('geo/'+id).remove().catch(()=>{});
    await db.ref('labels/'+id).remove();
    if(acc)await db.ref('accounts/'+acc.key).remove();
    await db.ref('online/'+id).remove().catch(()=>{});

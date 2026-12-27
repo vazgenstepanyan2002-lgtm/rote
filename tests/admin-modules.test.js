@@ -1013,3 +1013,20 @@ test('admin-comms.js + admin-main.js: openPushMgrModal синхронизиру�
   assert.equal(comms.includes("toast(nextOff?'Push для водителя"), false, 'не должно быть тоста при переключении Push водителя');
   assert.ok(main.includes("if(!g('pushMgrOv'))scheduleDraw(120);"), 'listen(labels) не должен перерисовывать фон при открытом pushMgrOv');
 });
+
+test('admin (B-10): GPS изолирован в S.GEO только для главного админа', () => {
+  const core = fs.readFileSync(path.join(ROOT, 'admin-core.js'), 'utf8');
+  const main = fs.readFileSync(path.join(ROOT, 'admin-main.js'), 'utf8');
+  const map = fs.readFileSync(path.join(ROOT, 'admin-map.js'), 'utf8');
+  assert.ok(core.includes('GEO: {}'), 'admin-core.js должен инициализировать S.GEO');
+  assert.match(main, /if\(!isSubAdm\(\)\)\{[\s\S]{0,260}listenMap\('geo',/, 'admin-main.js должен подписываться на geo только для главного админа');
+  assert.ok(main.includes("await db.ref('geo/'+id).remove().catch(()=>{});"), 'при удалении устройства должен удаляться geo/$uid');
+  assert.ok(map.includes('const devGeo=d=>') && map.includes('S.GEO&&S.GEO[d.id]'), 'admin-map.js должен читать координаты из S.GEO через devGeo');
+
+  const rulesPath = path.join(ROOT, 'EuroBaza для ИИ', 'Правила FireBase.md');
+  if (fs.existsSync(rulesPath)) {
+    const rules = fs.readFileSync(rulesPath, 'utf8');
+    assert.ok(rules.includes('"geo": {'), 'в Правила FireBase.md должен быть узел geo');
+    assert.ok(rules.includes('"lat": { ".validate": "!newData.exists()" }'), 'в users/$uid должна быть запрещена запись lat');
+  }
+});

@@ -764,29 +764,30 @@
       if (window.GeoService) {
         window.GeoService.getPosition({ timeout: 10000, maximumAge: 15000 }).then(g => {
           if (ls("ADM_UID") !== aid) return;
+          const lat = +(Number(g && g.lat).toFixed(6));
+          const lon = +(Number(g && g.lon).toFixed(6));
+          if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+          const rawSpd = g && g.speed;
+          const spd = typeof rawSpd === "number" && Number.isFinite(rawSpd) && rawSpd >= 0 ? Math.min(400, Math.round(rawSpd)) : null;
           lastGeo = Date.now();
-          return firebase.database().ref("users/" + aid).update({
-            lat: +g.lat.toFixed(6),
-            lon: +g.lon.toFixed(6),
-            spd: g.speed,
-            gt: lastGeo
-          }).catch(() => {});
+          const payload = { lat, lon, gt: lastGeo };
+          if (spd !== null) payload.spd = spd;
+          return firebase.database().ref("geo/" + aid).set(payload).catch(() => {});
         }).catch(() => {}).finally(() => { geoInFlight = false; });
         return;
       }
 
       navigator.geolocation.getCurrentPosition(pos => {
         if (ls("ADM_UID") !== aid) { geoInFlight = false; return; }
+        const lat = +(Number(pos.coords.latitude).toFixed(6));
+        const lon = +(Number(pos.coords.longitude).toFixed(6));
+        if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) { geoInFlight = false; return; }
+        const rawSpd = pos.coords.speed;
+        const spd = rawSpd != null && Number.isFinite(rawSpd) && rawSpd >= 0 ? Math.min(400, Math.round(rawSpd * 3.6)) : null;
         lastGeo = Date.now();
-        const lat = +pos.coords.latitude.toFixed(6);
-        const lon = +pos.coords.longitude.toFixed(6);
-        const spd = pos.coords.speed != null && isFinite(pos.coords.speed) ? Math.round(pos.coords.speed * 3.6) : null;
-        firebase.database().ref("users/" + aid).update({
-          lat: lat,
-          lon: lon,
-          spd: spd,
-          gt: lastGeo
-        }).catch(() => {}).finally(() => { geoInFlight = false; });
+        const payload = { lat, lon, gt: lastGeo };
+        if (spd !== null) payload.spd = spd;
+        firebase.database().ref("geo/" + aid).set(payload).catch(() => {}).finally(() => { geoInFlight = false; });
       }, () => { geoInFlight = false; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
     } catch(e) {
       geoInFlight = false;

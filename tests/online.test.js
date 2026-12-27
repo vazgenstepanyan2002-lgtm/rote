@@ -415,3 +415,14 @@ test('online.js + admin-main.js: уведомление #fuToast и Web Push app
   assert.ok(onlineSrc.includes('function showFuToast()') && onlineSrc.includes("el.id = 'fuToast'") && onlineSrc.includes('window.runAppUpdate'), 'online.js должен показывать #fuToast и вызывать window.runAppUpdate');
   assert.match(admSrc, /EuroPush\.send\(\{[\s\S]{0,160}type\s*:\s*'app_update'[\s\S]{0,160}action\s*:\s*'APP_UPDATE'/, 'admin-main.js force() должен отправлять Web Push app_update');
 });
+
+test('online.js (B-10): sendGeo пишет координаты в geo/$uid с валидацией диапазона и spd', () => {
+  const onlineSrc = fs.readFileSync(path.join(ROOT, 'online.js'), 'utf8');
+  const geoFnMatch = onlineSrc.match(/async function sendGeo\(\)\{[\s\S]*?\n  \}/);
+  assert.ok(geoFnMatch, 'функция sendGeo должна существовать в online.js');
+  const geoSrc = geoFnMatch[0];
+  assert.ok(geoSrc.includes('firebase.database().ref("geo/" + aid).set(payload)'), 'sendGeo должен писать в geo/$uid через set');
+  assert.equal(geoSrc.includes('ref("users/" + aid)'), false, 'sendGeo не должен писать GPS в users/$uid');
+  assert.ok(geoSrc.includes('Math.abs(lat) > 90 || Math.abs(lon) > 180'), 'sendGeo должен проверять диапазон координат');
+  assert.ok(geoSrc.includes('rawSpd >= 0') && geoSrc.includes('Math.min(400'), 'sendGeo должен нормализовать отрицательную/большую скорость');
+});

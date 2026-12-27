@@ -180,10 +180,16 @@
   return S._lfProm;
  }
 function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._subSugT){clearTimeout(S._subSugT);S._subSugT=null}S._admHasSym=undefined;if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}if(S._map){try{S._map.remove()}catch(e){}S._map=null}S._markers={};S._baseMk=null;S._subMk=null;S._subFit=null;S._subRouteTok++;S._didFit=false;S._applyAdmSat=null;S._boostAdmLabels=null;try{delete window._subClearPt;delete window._subRenderHist;delete window._subShowPt}catch(e){window._subClearPt=null;window._subRenderHist=null;window._subShowPt=null}}
+ const devGeo=d=>{
+  const g0=S.GEO&&S.GEO[d.id];
+  if(g0&&typeof g0.lat==="number"&&typeof g0.lon==="number")return g0;
+  if(d&&d.u&&typeof d.u.lat==="number"&&typeof d.u.lon==="number")return d.u;
+  return null;
+ };
  function fitAllDrivers(){
   if(!S._map||!window.maplibregl)return;
   const baseLL=[BASE_PT.lon,BASE_PT.lat],pts=[baseLL];
-  devs().forEach(d=>{if(typeof d.u.lat!=="number"||typeof d.u.lon!=="number")return;if(S.MAP_ONLY_ONLINE&&!isLive(d))return;pts.push([d.u.lon,d.u.lat])});
+  devs().forEach(d=>{const g0=devGeo(d);if(!g0)return;if(S.MAP_ONLY_ONLINE&&!isLive(d))return;pts.push([g0.lon,g0.lat])});
   if(pts.length===1)S._map.easeTo({center:baseLL,zoom:13,duration:300});
   else{const b=new maplibregl.LngLatBounds();pts.forEach(p=>b.extend(p));S._map.fitBounds(b,{padding:44,maxZoom:15,duration:350})}
  }
@@ -191,19 +197,19 @@ function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._s
   if(!S._map||!window.maplibregl)return;
   const seen={};let cnt=0;
   devs().forEach(d=>{
-   if(typeof d.u.lat!=="number"||typeof d.u.lon!=="number")return;
+   const g0=devGeo(d);if(!g0)return;
    const live=isLive(d);if(S.MAP_ONLY_ONLINE&&!live)return;
    seen[d.id]=true;cnt++;
-   const title=dispName(d),spd=typeof d.u.spd==="number"&&d.u.spd>2?" · "+d.u.spd+" км/ч":"";
-   const popHtml='<div class="pop-t" data-no-i18n="1">'+esc(title)+'</div><div class="pop-s">'+(live?"🟢 В сети":"⚪ Был(а) "+ago(d.u.gt||d.u.t))+esc(spd)+'</div>';
+   const title=dispName(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"";
+   const popHtml='<div class="pop-t" data-no-i18n="1">'+esc(title)+'</div><div class="pop-s">'+(live?"🟢 В сети":"⚪ Был(а) "+ago(g0.gt||d.u.t))+esc(spd)+'</div>';
    const htmlPin='<div class="drv-b'+(live?"":" off")+'"><i></i><span data-no-i18n="1">'+esc(title)+'</span></div>';
    if(S._markers[d.id]){
-    S._markers[d.id].setLngLat([d.u.lon,d.u.lat]);
+    S._markers[d.id].setLngLat([g0.lon,g0.lat]);
     const el=S._markers[d.id].getElement();if(el)el.innerHTML=htmlPin;
     if(S._markers[d.id].getPopup())S._markers[d.id].getPopup().setHTML(popHtml);
    }else{
     const el=document.createElement("div");el.className="drv-pin";el.innerHTML=htmlPin;
-    S._markers[d.id]=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat([d.u.lon,d.u.lat]).setPopup(new maplibregl.Popup({offset:18}).setHTML(popHtml)).addTo(S._map);
+    S._markers[d.id]=new maplibregl.Marker({element:el,anchor:"center"}).setLngLat([g0.lon,g0.lat]).setPopup(new maplibregl.Popup({offset:18}).setHTML(popHtml)).addTo(S._map);
    }
   });
   Object.keys(S._markers).forEach(id=>{if(!seen[id]){S._markers[id].remove();delete S._markers[id]}});
@@ -491,7 +497,7 @@ function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._s
  async function drawMap(){
   if(isSubAdm()){return drawSubMap()}
   const Llist=devs();
-  const withGeo=Llist.filter(d=>typeof d.u.lat==="number"&&typeof d.u.lon==="number"&&(!S.MAP_ONLY_ONLINE||isLive(d)));
+  const withGeo=Llist.filter(d=>!!devGeo(d)&&(!S.MAP_ONLY_ONLINE||isLive(d)));
   if(!g("admMap")||(!S._map&&!S._lfProm)){
    g("view").innerHTML='<div class="map-wrap"><div id="admMap"></div><div class="map-bar"><button type="button" id="admSatBtn" class="map-btn" data-act="mapsat"></button><button type="button" id="mapFilterBtn" class="map-btn" data-act="mapfilter">⚪ Все водители</button></div></div><div id="mapCards"></div>';
    try{
@@ -515,7 +521,7 @@ function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._s
   try{syncMapMarkers()}catch(e){}
   let ch='<div class="sec">'+(S.MAP_ONLY_ONLINE?'Сейчас на линии (':'На карте (')+withGeo.length+')</div>';
   if(!withGeo.length)ch+='<div class="empty-box">'+(S.MAP_ONLY_ONLINE?'Сейчас нет водителей в сети с активной геолокацией.':'Пока ни одно устройство не передало координаты.')+'</div>';
-  else ch+=withGeo.map(d=>{const live=isLive(d),spd=typeof d.u.spd==="number"&&d.u.spd>2?" · "+d.u.spd+" км/ч":"";return'<div class="row" data-act="focus" data-id="'+esc(d.id)+'"><span class="dot'+(live?" on":"")+'"></span><div class="rm"><div class="rt" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="rs">'+(live?"сейчас на линии":"обновлено "+ago(d.u.gt||d.u.t))+esc(spd)+'</div></div></div>'}).join("");
+  else ch+=withGeo.map(d=>{const g0=devGeo(d)||{},live=isLive(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"";return'<div class="row" data-act="focus" data-id="'+esc(d.id)+'"><span class="dot'+(live?" on":"")+'"></span><div class="rm"><div class="rt" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="rs">'+(live?"сейчас на линии":"обновлено "+ago(g0.gt||d.u.t))+esc(spd)+'</div></div></div>'}).join("");
   if(g("mapCards"))g("mapCards").innerHTML=ch;
  }
 

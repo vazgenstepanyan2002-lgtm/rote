@@ -58,7 +58,7 @@
  const S = {
   CARS_LIST: DEFAULT_CREWS.map(x => x.code),
   CREWS_META: DEFAULT_CREWS.reduce((m, x) => { m[x.code] = { off: x.off, note: x.note }; return m; }, {}),
-  USERS: {}, ONLINE: {}, SRV_OFF: 0, LABELS: {}, ACCOUNTS: {}, CARS: {}, OCR_MAP: {}, OCR_Q: '', TARIFFS: {}, MY_ROLE: null,
+  USERS: {}, ONLINE: {}, GEO: {}, SRV_OFF: 0, LABELS: {}, ACCOUNTS: {}, CARS: {}, OCR_MAP: {}, OCR_Q: '', TARIFFS: {}, MY_ROLE: null,
   CHAT: [], CHAT_OPEN: false, DMS: {}, DM_UID: null, DM_TAB: 'adm',
   FU: 0, PUB: undefined, TAB: 'online', SEL: 'all', ONL_CAR: 'all', ONL_Q: '',
   ATT: {}, ATT_ERR: false, ATT_LOADING: false, ATT_SCROLLED_YM: '',
