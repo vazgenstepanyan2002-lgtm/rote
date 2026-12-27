@@ -277,7 +277,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const idxOther = sheets[0].rows.findIndex(r => r[0] === 'Другое · Матрас' && r[3] === 1 && r[5] === 500);
   const idxBeds = sheets[0].rows.findIndex(r => r[0] === 'Кровати · Односпальная' && r[3] === 3 && r[5] === 3000);
   assert.ok(idxOther !== -1 && idxBeds !== -1 && idxOther < idxBeds, 'порядок категорий должен совпадать с EB_CATALOG.CATEGORIES');
-  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[1] === '№ 101,\n102' && r[3] === 3 && r[5] === 3000));
+  assert.ok(sheets[0].rows.some(r => r[0].includes('Кровать Луна') && r[1] === '№ 101\n№ 102' && r[3] === 3 && r[5] === 3000));
   assert.ok(sheets[0].rows.some(r => r[0].includes('Матрас Стандарт') && r[1] === '№ 101' && r[3] === 1 && r[5] === 500));
   assert.ok(sheets[0].rows.some(r => r[0] === '✏️ Вручную' && r[3] === 1 && r[5] === 1500));
   assert.equal(sheets[0].totalRow[3], 5);
@@ -288,14 +288,13 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(r101[0][0], r101[1][0]);
   assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
   assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[3] === 'Район'));
-  // Цвета «Товары» совпадают с «Накладные», centerCols, maxColWidths и гиперссылки на лист «Накладные»
+  // Цвета «Товары» совпадают с «Накладные», centerCols, maxColWidths и нативные гиперссылки Excel
   assert.equal(sheets[0].rowTypes[idxOther], 'cat');
   assert.equal(sheets[0].rowTypes[idxOther + 1], '');
   assert.ok(sheets[0].maxColWidths && sheets[0].maxColWidths[0] === 46);
   assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[1] === 42);
   assert.deepEqual(Array.from(sheets[0].centerCols), [2]);
   assert.ok(Array.isArray(sheets[0].links) && sheets[0].links.length >= 2);
-  assert.equal(sheets[0].links[0].targetSheetKey, 'invoices');
 
   const html = ctx.window.TableViewer.renderRowsHtml(sheets[0].rows, false, sheets[0].rowTypes, 6, null, 'Пусто', 1, [2]);
   assert.ok(html.includes('data-tvdoc="101"') && html.includes('data-tvdoc="102"'));

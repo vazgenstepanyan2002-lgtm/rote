@@ -360,7 +360,7 @@
           return {
             ref: colLetter(lk.c) + (lk.r + 2),
             location: "'" + tgt.name.replace(/'/g, "''") + "'!A" + lk.targetRow,
-            display: String((sh.allRows && sh.allRows[lk.r + 1] && sh.allRows[lk.r + 1][lk.c]) || '')
+            display: String((sh.allRows && sh.allRows[lk.r + 1] && sh.allRows[lk.r + 1][lk.c]) || '').replace(/\n+/g, ', ')
           };
         }).filter(Boolean)
         : [];
@@ -951,7 +951,7 @@
     const fmtDocList = setObj => {
       const arr = sortDocNums(setObj);
       if (!arr.length) return '—';
-      return '№ ' + arr.join(',\n');
+      return arr.map(n => '№ ' + n).join('\n');
     };
 
     // Лист 2: Товары (сводно по категориям в порядке «Итогов»)
@@ -1494,8 +1494,8 @@
                 return `<td style="padding:7px 12px;white-space:nowrap;border:1px solid rgba(148,163,184,.2);${al}${col}">${esc(txt)}</td>`;
               }
               const isNum = typeof c === 'number';
-              if (idx === docLinkCol && rt !== 'cat' && typeof c === 'string' && c.startsWith('№ ')) {
-                const rawNums = c.slice(2).split(/,\s*\n?/).map(s => s.trim()).filter(Boolean);
+              if (idx === docLinkCol && rt !== 'cat' && typeof c === 'string' && c.includes('№ ')) {
+                const rawNums = c.split(/[\n,]+/).map(s => s.replace(/^№\s*/, '').trim()).filter(Boolean);
                 const linksHtml = rawNums.map(num => `<button type="button" data-tvdoc="${esc(num)}" style="background:none!important;border:none!important;padding:0!important;margin:0!important;color:#60a5fa!important;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;display:inline;width:auto!important;box-shadow:none!important">${esc('№ ' + num)}</button>`).join('<br>');
                 return `<td style="padding:9px 12px;white-space:nowrap;vertical-align:middle;border:1px solid rgba(148,163,184,.2);text-align:left">${linksHtml}</td>`;
               }
