@@ -209,7 +209,7 @@
     return cand;
   }
 
-  function buildWorksheetXml(allRows, hasTotal, mergeFirstCol, rowTypes = [], mergeCols = null) {
+  function buildWorksheetXml(allRows, hasTotal, mergeFirstCol, rowTypes = [], mergeCols = null, maxColWidths = null) {
     const colCount = allRows.reduce((m, r) => Math.max(m, (r && r.length) || 0), 0);
     const widths = new Array(colCount).fill(0);
     const mCols = Array.isArray(mergeCols) && mergeCols.length ? mergeCols : (mergeFirstCol ? [0] : []);
@@ -232,9 +232,10 @@
     }
 
     const colsXml = colCount > 0 ? '<cols>' + widths.map((w, i) => {
-      const cw = w <= 3.6
+      let cw = w <= 3.6
         ? Math.max(4.4, +(w + 2.2).toFixed(1))
         : Math.max(6.0, Math.min(255, +(w + 3.2).toFixed(1)));
+      if (maxColWidths && maxColWidths[i] > 0 && cw > maxColWidths[i]) cw = maxColWidths[i];
       return `<col min="${i + 1}" max="${i + 1}" width="${cw}" bestFit="1" customWidth="1"/>`;
     }).join('') + '</cols>' : '';
 
@@ -271,10 +272,11 @@
       const isTot = hasTotal && rIdx === allRows.length - 1;
       const rType = (!isHead && !isTot) ? (rowTypes[rIdx - 1] || '') : '';
       const cells = [];
+      let maxLines = 1;
       for (let c = 0; c < colCount; c++) {
         const ref = colLetter(c) + rNum;
         if (skipCells.has(rIdx + ':' + c)) {
-          cells.push(`<c r="${ref}" s="${c === 0 ? 6 : 14}"/>`);
+          cells.push(`<c r="${ref}" s="${c === 0 ? (mergeFirstCol ? 6 : 20) : (mColSet.has(c) && !mergeFirstCol ? 21 : 14)}"/>`);
           continue;
         }
         const val = row && row[c] !== undefined && row[c] !== null ? row[c] : '';
@@ -301,11 +303,18 @@
             if (str === '✕') styleId = 7;
             else if (str === '✓') styleId = 8;
             else if (str === 'В' || str === 'Հ' || str === 'Off') styleId = 9;
+            else if (mColSet.has(c)) styleId = c === 0 ? (mergeFirstCol ? 6 : 20) : 21;
+            else if (maxColWidths && maxColWidths[c] > 0) styleId = 22;
+          }
+          if (!isHead && !isTot && rType !== 'cat' && maxColWidths && maxColWidths[c] > 0 && str.length > maxColWidths[c] - 2) {
+            const ln = Math.min(4, Math.ceil(str.length / Math.max(10, maxColWidths[c] - 3)));
+            if (ln > maxLines) maxLines = ln;
           }
           cells.push(`<c r="${ref}" t="inlineStr" s="${styleId}"><is><t>${xmlEsc(str)}</t></is></c>`);
         }
       }
-      return `<row r="${rNum}">${cells.join('')}</row>`;
+      const rowAttr = maxLines > 1 ? ` r="${rNum}" ht="${maxLines * 15 + 6}" customHeight="1"` : ` r="${rNum}"`;
+      return `<row${rowAttr}>${cells.join('')}</row>`;
     }).join('');
 
     const mergeXml = merges.length
@@ -333,7 +342,8 @@
         !!(sh && sh.hasTotal),
         !!(sh && sh.mergeFirstCol),
         (sh && sh.rowTypes) || [],
-        sh ? sh.mergeCols : null
+        sh ? sh.mergeCols : null,
+        sh ? sh.maxColWidths : null
       )
     }));
 
@@ -392,7 +402,7 @@
       + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top style="thin"><color rgb="FF475569"/></top><bottom style="thin"><color rgb="FF475569"/></bottom><diagonal/></border>'
       + '</borders>'
       + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-      + '<cellXfs count="20">'
+      + '<cellXfs count="23">'
       + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
       + '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
       + '<xf numFmtId="0" fontId="5" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>'
@@ -413,6 +423,9 @@
       + '<xf numFmtId="164" fontId="3" fillId="7" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
       + '<xf numFmtId="164" fontId="0" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
       + '<xf numFmtId="164" fontId="1" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="center"/></xf>'
+      + '<xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
+      + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
+      + '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
       + '</cellXfs>'
       + '</styleSheet>';
 
@@ -962,7 +975,7 @@
         .sort((a, b) => a.name.localeCompare(b.name, 'ru') || (a.zone === 'Город' ? -1 : 1) - (b.zone === 'Город' ? -1 : 1))
         .forEach(it => {
           itemsRows.push(['   ' + it.name, fmtDocList(it.docs), it.zone, it.qty, it.price, it.sum]);
-          itemsTypes.push('hi');
+          itemsTypes.push('');
         });
     });
 
@@ -974,7 +987,7 @@
       itemsTypes.push('cat');
       manList.sort((a, b) => Math.abs(b.sum) - Math.abs(a.sum)).forEach(it => {
         itemsRows.push(['   ' + it.name, '—', it.zone, it.qty, it.price, it.sum]);
-        itemsTypes.push('hi');
+        itemsTypes.push('');
       });
     }
 
@@ -1038,7 +1051,8 @@
         rows: itemsRows,
         totalRow: ['ИТОГО', '', '', gQty, '', gSum],
         rowTypes: itemsTypes,
-        noTranslateCols: [0, 1]
+        noTranslateCols: [0, 1],
+        maxColWidths: { 0: 38, 1: 22 }
       });
     }
     if (docRows.length) {
@@ -1050,7 +1064,8 @@
         rowTypes: docTypes,
         nameCol: 4,
         noTranslateCols: [1],
-        mergeCols: [0, 3, 4]
+        mergeCols: [0, 3, 4],
+        maxColWidths: { 1: 36, 2: 24 }
       });
     }
     return out;
@@ -1117,7 +1132,8 @@
             hasTotal: !!sTotal,
             mergeFirstCol: sMergeFirst,
             rowTypes: sRowTypes,
-            mergeCols: sMergeCols
+            mergeCols: sMergeCols,
+            maxColWidths: sd.maxColWidths || null
           };
         });
         const lBlob = sheetDefs.length > 1

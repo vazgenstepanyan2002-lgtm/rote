@@ -288,4 +288,9 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(r101[0][0], r101[1][0]);
   assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
   assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[3] === 'Район'));
+  // Цвета «Товары» совпадают с «Накладные» (строки товаров имеют тип '', а шапки 'cat'), задан maxColWidths
+  assert.equal(sheets[0].rowTypes[idxOther], 'cat');
+  assert.equal(sheets[0].rowTypes[idxOther + 1], '');
+  assert.ok(sheets[0].maxColWidths && sheets[0].maxColWidths[0] === 38);
+  assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[1] === 36);
 });
