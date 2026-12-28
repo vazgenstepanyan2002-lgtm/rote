@@ -426,3 +426,14 @@ test('online.js (B-10): sendGeo пишет координаты в geo/$uid с �
   assert.ok(geoSrc.includes('Math.abs(lat) > 90 || Math.abs(lon) > 180'), 'sendGeo должен проверять диапазон координат');
   assert.ok(geoSrc.includes('rawSpd >= 0') && geoSrc.includes('Math.min(400'), 'sendGeo должен нормализовать отрицательную/большую скорость');
 });
+
+test('online.js: sendGeo без кэша, с форс-триггерами, 30s интервалом и _pushGeoFromNav', () => {
+  const onlineSrc = fs.readFileSync(path.join(ROOT, 'online.js'), 'utf8');
+  assert.ok(onlineSrc.includes('maximumAge: 0'), 'sendGeo должен запрашивать свежую позицию без кэша (maximumAge: 0)');
+  assert.equal(onlineSrc.includes('maximumAge: 15000'), false, 'старый кэш maximumAge: 15000 не должен использоваться в sendGeo');
+  assert.ok(onlineSrc.includes('setInterval(sendGeo, 30000);'), 'фоновый интервал опроса GPS должен остаться 30 секунд');
+  assert.ok(onlineSrc.includes('window._triggerGeo(true)'), 'после _fbAuthDone должна запускаться форсированная отправка GPS');
+  assert.ok(onlineSrc.includes('window.addEventListener("online", () => { if (!document.hidden) setTimeout(() => triggerGeo(true), 1000); });'), 'при восстановлении сети должна запускаться форсированная отправка GPS');
+  assert.ok(onlineSrc.includes('document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => triggerGeo(true), 800); });'), 'при возврате из фона должна запускаться форсированная отправка GPS');
+  assert.ok(onlineSrc.includes('window._pushGeoFromNav = function(') && onlineSrc.includes('firebase.database().ref("geo/" + aid).set(payload)'), 'навигатор должен пушить свежие координаты через _pushGeoFromNav в geo/$uid');
+});

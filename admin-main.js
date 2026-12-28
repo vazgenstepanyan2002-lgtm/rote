@@ -319,7 +319,7 @@
    if(type==='rem')delete S.ONLINE[uid];
    else S.ONLINE[uid]=val||{};
    if(S.TAB==='online')scheduleDraw(200);
-   else if(S.TAB==='map'&&!isSubAdm())scheduleDraw(350);
+   else if(S.TAB==='map'&&!isSubAdm())scheduleDraw(120);
   };
   listenMap('online',{
    add:(k,v)=>onOnlinePatch(k,v,'add'),
@@ -330,7 +330,7 @@
    const onGeoPatch=(uid,val,type)=>{
     if(type==='rem')delete S.GEO[uid];
     else S.GEO[uid]=val||{};
-    if(S.TAB==='map')scheduleDraw(350);
+    if(S.TAB==='map')scheduleDraw(120);
    };
    listenMap('geo',{
     add:(k,v)=>onGeoPatch(k,v,'add'),

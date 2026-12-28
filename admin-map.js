@@ -200,8 +200,8 @@ function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._s
    const g0=devGeo(d);if(!g0)return;
    const live=isLive(d);if(S.MAP_ONLY_ONLINE&&!live)return;
    seen[d.id]=true;cnt++;
-   const title=dispName(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"";
-   const popHtml='<div class="pop-t" data-no-i18n="1">'+esc(title)+'</div><div class="pop-s">'+(live?"🟢 В сети":"⚪ Был(а) "+ago(g0.gt||d.u.t))+esc(spd)+'</div>';
+   const title=dispName(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"",gpsAge=g0.gt?" · GPS "+ago(g0.gt):"";
+   const popHtml='<div class="pop-t" data-no-i18n="1">'+esc(title)+'</div><div class="pop-s">'+(live?"🟢 В сети"+esc(gpsAge):"⚪ Был(а) "+ago(g0.gt||d.u.t))+esc(spd)+'</div>';
    const htmlPin='<div class="drv-b'+(live?"":" off")+'"><i></i><span data-no-i18n="1">'+esc(title)+'</span></div>';
    if(S._markers[d.id]){
     S._markers[d.id].setLngLat([g0.lon,g0.lat]);
@@ -521,7 +521,7 @@ function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._s
   try{syncMapMarkers()}catch(e){}
   let ch='<div class="sec">'+(S.MAP_ONLY_ONLINE?'Сейчас на линии (':'На карте (')+withGeo.length+')</div>';
   if(!withGeo.length)ch+='<div class="empty-box">'+(S.MAP_ONLY_ONLINE?'Сейчас нет водителей в сети с активной геолокацией.':'Пока ни одно устройство не передало координаты.')+'</div>';
-  else ch+=withGeo.map(d=>{const g0=devGeo(d)||{},live=isLive(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"";return'<div class="row" data-act="focus" data-id="'+esc(d.id)+'"><span class="dot'+(live?" on":"")+'"></span><div class="rm"><div class="rt" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="rs">'+(live?"сейчас на линии":"обновлено "+ago(g0.gt||d.u.t))+esc(spd)+'</div></div></div>'}).join("");
+  else ch+=withGeo.map(d=>{const g0=devGeo(d)||{},live=isLive(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"",gpsAge=g0.gt?" · GPS "+ago(g0.gt):"";return'<div class="row" data-act="focus" data-id="'+esc(d.id)+'"><span class="dot'+(live?" on":"")+'"></span><div class="rm"><div class="rt" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="rs">'+(live?"сейчас на линии"+esc(gpsAge):"обновлено "+ago(g0.gt||d.u.t))+esc(spd)+'</div></div></div>'}).join("");
   if(g("mapCards"))g("mapCards").innerHTML=ch;
  }
 

@@ -1022,6 +1022,8 @@ test('admin (B-10): GPS изолирован в S.GEO только для гла
   assert.match(main, /if\(!isSubAdm\(\)\)\{[\s\S]{0,260}listenMap\('geo',/, 'admin-main.js должен подписываться на geo только для главного админа');
   assert.ok(main.includes("await db.ref('geo/'+id).remove().catch(()=>{});"), 'при удалении устройства должен удаляться geo/$uid');
   assert.ok(map.includes('const devGeo=d=>') && map.includes('S.GEO&&S.GEO[d.id]'), 'admin-map.js должен читать координаты из S.GEO через devGeo');
+  assert.match(main, /const onGeoPatch=[\s\S]{0,160}if\(S\.TAB==='map'\)scheduleDraw\(120\);/, 'onGeoPatch должен перерисовывать карту с задержкой 120мс');
+  assert.ok(map.includes('gpsAge=g0.gt?" · GPS "+ago(g0.gt):""'), 'admin-map.js должен показывать возраст последнего GPS для онлайн-водителя');
 
   const rulesPath = path.join(ROOT, 'EuroBaza для ИИ', 'Правила FireBase.md');
   if (fs.existsSync(rulesPath)) {

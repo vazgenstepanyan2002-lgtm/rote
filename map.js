@@ -1056,6 +1056,7 @@
     const nowTs=performance.now();
     const dtGps=n.lastGpsAt>0?(nowTs-n.lastGpsAt)/1000:0;
     const rawSpd=(pos.coords.speed!=null&&Number.isFinite(pos.coords.speed)&&pos.coords.speed>=0)?pos.coords.speed:null;
+    if(typeof window._pushGeoFromNav==="function")window._pushGeoFromNav(lat,lon,rawSpd!=null?rawSpd*3.6:null);
     const snapBrg=(n.hasHeading&&(rawSpd==null||rawSpd>=0.8))?n.bearing:null;
     const snap=n.coords.length>=2?snapToRoute(lat,lon,n.coords,snapBrg,500):null;
     const onRoute=snap&&snap.dist<=32;

@@ -173,6 +173,7 @@
         try { savedUid = localStorage.getItem('ADM_UID') || ''; savedKey = localStorage.getItem('USER_KEY') || ''; } catch(e){}
         const finish = () => {
           window._fbAuthDone = true;
+          if (window._triggerGeo) setTimeout(() => window._triggerGeo(true), 300);
           if (_authReadyRes) { _authReadyRes(u); _authReadyRes = null; }
           resolve(u);
         };
@@ -737,7 +738,7 @@
 // ADMIN-GEO: передача только текущего местоположения для карты админа
 (function(){
   const ls = k => { try { return localStorage.getItem(k); } catch(e){ return null; } };
-  let lastGeo = 0, geoInFlight = false;
+  let lastGeo = 0, geoInFlight = false, _forceGeo = false;
 
   async function canLocate(){
     if(window.GeoService)return window.GeoService.hasPermission();
@@ -751,18 +752,42 @@
     return false;
   }
 
+  function triggerGeo(force){
+    if (force) _forceGeo = true;
+    sendGeo();
+  }
+  window._triggerGeo = triggerGeo;
+
+  window._pushGeoFromNav = function(rawLat, rawLon, rawSpdKmh){
+    if (document.hidden || !navigator.onLine || !ls("USER_NAME")) return;
+    const now = Date.now();
+    if (now - lastGeo < 15000) return;
+    const aid = ls("ADM_UID");
+    if (!aid || !window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone || window._fbSessionMissing) return;
+    const lat = +(Number(rawLat).toFixed(6));
+    const lon = +(Number(rawLon).toFixed(6));
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    const spd = typeof rawSpdKmh === "number" && Number.isFinite(rawSpdKmh) && rawSpdKmh >= 0 ? Math.min(400, Math.round(rawSpdKmh)) : null;
+    lastGeo = now;
+    const payload = { lat, lon, gt: lastGeo };
+    if (spd !== null) payload.spd = spd;
+    firebase.database().ref("geo/" + aid).set(payload).catch(() => {});
+  };
+
   async function sendGeo(){
     if (geoInFlight || document.hidden || !navigator.onLine || !ls("USER_NAME")) return;
     const now = Date.now();
-    if (now - lastGeo < 25000) return;
+    const isForced = _forceGeo;
+    if (!isForced && now - lastGeo < 25000) return;
     geoInFlight = true;
     try {
       if (!(await canLocate())) { geoInFlight = false; return; }
       const aid = ls("ADM_UID");
       if (!aid || !window.firebase || !firebase.apps || !firebase.apps.length || !window._fbAuthDone || window._fbSessionMissing) { geoInFlight = false; return; }
+      _forceGeo = false;
 
       if (window.GeoService) {
-        window.GeoService.getPosition({ timeout: 10000, maximumAge: 15000 }).then(g => {
+        window.GeoService.getPosition({ timeout: 10000, maximumAge: 0 }).then(g => {
           if (ls("ADM_UID") !== aid) return;
           const lat = +(Number(g && g.lat).toFixed(6));
           const lon = +(Number(g && g.lon).toFixed(6));
@@ -788,13 +813,14 @@
         const payload = { lat, lon, gt: lastGeo };
         if (spd !== null) payload.spd = spd;
         firebase.database().ref("geo/" + aid).set(payload).catch(() => {}).finally(() => { geoInFlight = false; });
-      }, () => { geoInFlight = false; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 });
+      }, () => { geoInFlight = false; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     } catch(e) {
       geoInFlight = false;
     }
   }
 
   setInterval(sendGeo, 30000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(sendGeo, 1500); });
-  setTimeout(sendGeo, 4000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => triggerGeo(true), 800); });
+  window.addEventListener("online", () => { if (!document.hidden) setTimeout(() => triggerGeo(true), 1000); });
+  setTimeout(() => triggerGeo(true), 4000);
 })();
