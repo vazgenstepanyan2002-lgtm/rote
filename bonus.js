@@ -569,11 +569,14 @@
   const docDayKey=ts=>{if(!ts)return 'unknown';const d=new Date(ts),p=n=>n<10?'0'+n:String(n);return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
   const fmtDocDay=dk=>{if(dk==='unknown')return 'Без даты';const now=Date.now(),t=docDayKey(now),y=docDayKey(now-86400000);if(dk===t)return 'Сегодня';if(dk===y)return 'Вчера';const ps=dk.split('-');return ps.length===3?ps[2]+'.'+ps[1]+'.'+ps[0]:dk};
   const dTotS=dList.reduce((a,x)=>a+(+x.sum||0),0),dTotQ=dList.reduce((a,x)=>a+(+x.qty||0),0);
+  const docCounts={};
+  dList.forEach(x=>{if(x&&x.type!=='manual'){const dn=String(x.doc||'').trim().toLowerCase();if(dn)docCounts[dn]=(docCounts[dn]||0)+1}});
   const renderCard=x=>{
    const isMan=x.type==='manual';
    const dd=x.t?new Date(x.t):null,tm=dd?(String(dd.getHours()).padStart(2,'0')+':'+String(dd.getMinutes()).padStart(2,'0')):'';
    const zn=!isMan?((x.z===1||x.z===2||(x.p&&Object.keys(x.p).some(k=>k.endsWith('_2'))))?(x.z===2?'Район':'Город'):''):'';
-   const rp=(!isMan&&x.rep>1)?' <span class="sum-doc-rep">\u{1f501} Повтор'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
+   const dnKey=!isMan?String(x.doc||'').trim().toLowerCase():'';
+   const rp=(!isMan&&x.rep>1&&(docCounts[dnKey]||0)>1)?' <span class="sum-doc-rep">\u{1f501} Повтор'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
    const edBdg=(!isMan&&x.ed)?' <span class="sum-doc-ed">✏️ <span>Испр.</span></span>':'';
    const qv=+x.qty||0,sv=+x.sum||0;
    const rSum=(sv||qv)?'<span class="sum-v" style="'+(sv<0?'color:#fca5a5':'')+'">'+(isMan&&sv>0?'+':'')+fm(sv)+' '+CUR+'</span>':'';
@@ -910,11 +913,14 @@
      gMap[dk].sum+=(+x.sum||0);
      gMap[dk].qty+=(+x.qty||0);
     });
+    const docCounts={};
+    list.forEach(x=>{if(x&&x.type!=='manual'){const dn=String(x.doc||'').trim().toLowerCase();if(dn)docCounts[dn]=(docCounts[dn]||0)+1}});
     const renderCard=x=>{
      const isMan=x.type==='manual';
      const d=x.t?new Date(x.t):null,tm=d?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):'';
      const zn=!isMan?(x.z===1?'Город':(x.z===2?'Район':'')):'';
-     const rp=(!isMan&&x.rep>1)?'<span class="bd-rep">\u{1f501} <span>Повтор</span>'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
+     const dnKey=!isMan?String(x.doc||'').trim().toLowerCase():'';
+     const rp=(!isMan&&x.rep>1&&(docCounts[dnKey]||0)>1)?'<span class="bd-rep">\u{1f501} <span>Повтор</span>'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
      const edBdg=(!isMan&&x.ed)?'<span class="bd-rep" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.42);color:#7dd3fc">✏️ <span>Испр.</span></span>':'';
      const qv=+x.qty||0,sv=+x.sum||0;
      const signS=sv>0?'+':'',signQ=qv>0?'+':'';

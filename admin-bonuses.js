@@ -523,6 +523,15 @@ async function cancelAdmDoc(code,dk,btn){
    const pToSub=(cur.p&&typeof cur.p==='object'&&Object.keys(cur.p).length)?cur.p:null;
    const nextDocs=Object.assign({},srcCar.docs);
    delete nextDocs[dk];
+   const delNum=cur.type!=='manual'?String(cur.doc||'').trim().toLowerCase():'';
+   if(delNum){
+    const sameKeys=Object.keys(nextDocs).filter(k=>nextDocs[k]&&nextDocs[k].type!=='manual'&&String(nextDocs[k].doc||'').trim().toLowerCase()===delNum).sort((a,b)=>(+nextDocs[a].t||0)-(+nextDocs[b].t||0));
+    sameKeys.forEach((k,idx)=>{
+     const cloned=Object.assign({},nextDocs[k]);
+     if(idx===0)delete cloned.rep;else cloned.rep=idx+1;
+     nextDocs[k]=cloned;
+    });
+   }
    const nextQty=(srcCar.qty&&typeof srcCar.qty==='object')?Object.assign({},srcCar.qty):{};
    if(pToSub){
     Object.keys(pToSub).forEach(k=>{
@@ -591,12 +600,15 @@ function openAdmSumModal(code,subKey,openDocs,opts){
  const canDel=isCur&&!isSubAdm();
  const admDocDayKey=ts=>{if(!ts)return "unknown";const d=new Date(ts),p=n=>n<10?"0"+n:String(n);return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())};
  const fmtAdmDocDay=dk=>{if(dk==="unknown")return "Без даты";const now=Date.now(),t=admDocDayKey(now),y=admDocDayKey(now-86400000);if(dk===t)return "Сегодня";if(dk===y)return "Вчера";const ps=dk.split("-");return ps.length===3?ps[2]+"."+ps[1]+"."+ps[0]:dk};
+ const docCounts={};
+ dList.forEach(x=>{if(x&&x.type!=='manual'){const dn=String(x.doc||'').trim().toLowerCase();if(dn)docCounts[dn]=(docCounts[dn]||0)+1}});
  const renderAdmDocCard=x=>{
   const isMan=x.type==='manual';
   const dd=x.t?new Date(x.t):null,tm=dd?(String(dd.getHours()).padStart(2,'0')+':'+String(dd.getMinutes()).padStart(2,'0')):'';
   const docZ=!isMan?admDocZone(x):1;
   const zn=!isMan?((x.z===1||x.z===2||(x.p&&Object.keys(x.p).some(k=>k.endsWith('_2'))))?(docZ===2?'Район':'Город'):''):'';
-  const rp=(!isMan&&x.rep>1)?' <span class="sum-doc-rep">\u{1f501} Повтор'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
+  const dnKey=!isMan?String(x.doc||'').trim().toLowerCase():'';
+  const rp=(!isMan&&x.rep>1&&(docCounts[dnKey]||0)>1)?' <span class="sum-doc-rep">\u{1f501} Повтор'+(x.rep>2?' \u00d7'+x.rep:'')+'</span>':'';
   const edBdg=(!isMan&&x.ed)?' <span class="sum-doc-ed">✏️ <span>Испр.</span></span>':'';
   const qv=+x.qty||0,sv=+x.sum||0;
   const rSum=(sv||qv)?'<span class="sum-v" style="'+(sv<0?'color:#fca5a5':'')+'">'+(isMan&&sv>0?'+':'')+fm(sv)+' '+CUR+'</span>':'';
