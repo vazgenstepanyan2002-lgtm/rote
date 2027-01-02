@@ -590,6 +590,14 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   return true;
  };
  if(!isCur)syncHistDocsFromCache();
+ const _svg=(p,sz)=>'<svg width="'+(sz||15)+'" height="'+(sz||15)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+ const icTruck=_svg('<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>',18);
+ const icSave=_svg('<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',14);
+ const icExcel=_svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',14);
+ const icTrash=_svg('<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',14);
+ const icDoc=_svg('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',15);
+ const icPin=_svg('<path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>',15);
+ const icWarn=_svg('<path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>',15);
  const build=(op)=>{
   const c=parseCar(code);
   const prevMK=isCur?carPrevMonth(code,c.qty>0||c.sum>0):"";
@@ -646,10 +654,10 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const isDayOpen=openDocDays.has(gr.dk);
   return '<div class="adm-doc-day'+(isDayOpen?'':' col')+'" data-doc-day="'+esc(gr.dk)+'"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">'+(isDayOpen?'▾':'▸')+'</span><span>'+esc(fmtAdmDocDay(gr.dk))+'</span><span class="adm-doc-day-cnt">'+gr.items.length+'</span></span>'+dR+'</div><div class="adm-doc-day-b">'+gr.items.map(renderAdmDocCard).join('')+'</div></div>';
  }).join('');
- const docsHtml=dList.length?'<div class="sum-cat'+(op?' open':'')+'" data-docs-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(op?'▾':'\u25b8')+'</span><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
-  +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" value="'+esc(docQ)+'" placeholder="🔍 Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
+ const docsHtml=dList.length?'<div class="sum-cat'+(op?' open':'')+'" data-docs-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(op?'▾':'\u25b8')+'</span><div><div class="sum-cat-n"><span class="sum-ic">'+icDoc+'</span><span>История накладных</span></div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r'+(dTotS?'':' sum-cat-r-cnt')+'">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
+  +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" value="'+esc(docQ)+'" placeholder="Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
   +docsDaysHtml+'<div class="mut" data-doc-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>'
-  :((!isCur&&histDocsState==="loading")?'<div class="sum-cat"><div class="sum-cat-h" style="cursor:default"><div class="sum-cat-l"><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Загрузка...</div></div></div></div></div>':'');
+  :((!isCur&&histDocsState==="loading")?'<div class="sum-cat"><div class="sum-cat-h" style="cursor:default"><div class="sum-cat-l"><div><div class="sum-cat-n"><span class="sum-ic">'+icDoc+'</span><span>История накладных</span></div><div class="sum-cat-s">Загрузка...</div></div></div></div></div>':'');
  const ahMap=(isCur&&code!=="ADMIN")?collectCarAddrHist(code):{};
  const ahDays=Object.keys(ahMap).sort().reverse();
  const ahTotPts=ahDays.reduce((a,d)=>a+((ahMap[d]||[]).length),0);
@@ -660,29 +668,29 @@ function openAdmSumModal(code,subKey,openDocs,opts){
    const hay=esc((it.name+" "+(it.by||"")).toLowerCase());
    return '<div class="sum-it sum-doc-card" data-addr-card="1" data-addr-hay="'+hay+'" style="cursor:default"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0;word-break:break-word" data-no-i18n="1">'+esc(it.name)+'</div><span class="ah-time">'+esc(_ahFmtTime(it.ts))+'</span></div>'+(it.by?'<div class="sum-doc-ft"><span class="sum-f" data-no-i18n="1">'+esc(it.by)+'</span></div>':'')+'</div>';
   }).join('');
-  const delDayBtn=ahSub?'<button type="button" class="ah-day-del" data-ah-day-del="'+esc(day)+'" aria-label="Удалить день">🗑️</button>':'';
+  const delDayBtn=ahSub?'<button type="button" class="ah-day-del" data-ah-day-del="'+esc(day)+'" aria-label="Удалить день">'+icTrash+'</button>':'';
   const isAhOpen=openAddrDays.has(day);
   return '<div class="adm-doc-day'+(isAhOpen?'':' col')+'" data-addr-day="'+esc(day)+'"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">'+(isAhOpen?'▾':'▸')+'</span><span>'+esc(_ahFmtDay(day))+'</span><span class="adm-doc-day-cnt">'+list.length+'</span></span>'+delDayBtn+'</div><div class="adm-doc-day-b">'+rows+'</div></div>';
  }).join('');
- const addrHtml=(isCur&&code!=="ADMIN")?'<div class="sum-cat'+(ahOpenState?' open':'')+'" data-addr-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(ahOpenState?'▾':'\u25b8')+'</span><div><div class="sum-cat-n">📍 История адресов</div><div class="sum-cat-s">'+(ahTotPts?('Адресов: '+ahTotPts+' · Дней: '+ahDays.length):'Адресов пока нет')+'</div></div></div><div class="sum-cat-r">'+ahTotPts+' шт</div></div><div class="sum-cat-b">'
-  +(ahTotPts>2?'<input class="sum-srch" data-addrsrch="1" type="search" value="'+esc(addrQ)+'" placeholder="🔍 Поиск по адресу или водителю..." style="margin:6px 0 8px!important">':'')
+ const addrHtml=(isCur&&code!=="ADMIN")?'<div class="sum-cat'+(ahOpenState?' open':'')+'" data-addr-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(ahOpenState?'▾':'\u25b8')+'</span><div><div class="sum-cat-n"><span class="sum-ic">'+icPin+'</span><span>История адресов</span></div><div class="sum-cat-s">'+(ahTotPts?('Адресов: '+ahTotPts+' · Дней: '+ahDays.length):'Адресов пока нет')+'</div></div></div><div class="sum-cat-r sum-cat-r-cnt">'+ahTotPts+' шт</div></div><div class="sum-cat-b">'
+  +(ahTotPts>2?'<input class="sum-srch" data-addrsrch="1" type="search" value="'+esc(addrQ)+'" placeholder="Поиск по адресу или водителю..." style="margin:6px 0 8px!important">':'')
   +(ahDays.length?ahDaysHtml:'<div class="mut ah-empty">История адресов экипажа пуста.</div>')
-  +(ahSub&&ahDays.length?'<button type="button" class="cp-btn ah-clr-btn" data-ah-clr="1">🗑️ Очистить историю</button>':'')
+  +(ahSub&&ahDays.length?'<button type="button" class="cp-btn ah-clr-btn" data-ah-clr="1"><span class="sum-ic">'+icTrash+'</span><span>Очистить историю</span></button>':'')
   +'<div class="mut ah-empty" data-addr-empty="1" style="display:none">Ничего не найдено</div></div></div>':'';
  const headLbl=isCur?'<span>Текущий месяц</span> · <span>не сохранён</span>':('<span>'+esc(title)+'</span> · <span>сохранено</span> <span>'+esc(ago(rec.t))+'</span>');
- const prevBanner=(isCur&&prevMK)?'<div style="margin:0 0 10px;padding:9px 12px;border-radius:12px;background:rgba(245,158,11,.13);border:1px solid rgba(251,191,36,.38);color:#fde047;font-size:12.5px;line-height:1.4">⚠️ <b>Бонусы с прошлого месяца (<span data-no-i18n="1">'+esc(monthName(prevMK))+'</span>).</b> Проверьте накладные и сохраните итоги.</div>':'';
+ const prevBanner=(isCur&&prevMK)?'<div style="display:flex;align-items:flex-start;gap:8px;margin:0 0 10px;padding:9px 12px;border-radius:12px;background:rgba(245,158,11,.13);border:1px solid rgba(251,191,36,.38);color:#fde047;font-size:12.5px;line-height:1.4"><span class="sum-ic" style="color:#fde047;margin-top:1px">'+icWarn+'</span><span><b>Бонусы с прошлого месяца (<span data-no-i18n="1">'+esc(monthName(prevMK))+'</span>).</b> Проверьте накладные и сохраните итоги.</span></div>':'';
  const head="<div class=\"sum-dash\"><div class=\"sum-lbl\">"+headLbl+"</div><div class=\"sum-top\"><div class=\"sum-val\" id=\"admTotVal\">"+fm(totS)+" <span>"+CUR+"</span></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b id=\"admTotQty\">"+fm(totQ)+"</b><span>штук</span></div><div class=\"sum-kpi\"><b id=\"admTotCat\">"+rows.length+"</b><span>катег.</span></div></div></div></div>";
   return head+prevBanner+docsHtml+addrHtml+detail(rows);
  };
  const subHdHtml=c.crew.length?('<span>Экипаж</span>: <span data-no-i18n="1">'+esc(c.crew.join(", "))+'</span>'):'<span>Экипаж не назначен</span>';
  const ov=document.createElement("div");ov.id="admSumOv";ov.className="ov";ov.dataset.car=code;
  const stopDocsWatch=(isCur&&typeof Adm.watchCarDocs==="function")?Adm.watchCarDocs(code):null;
- const saveH=(isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumSave\" class=\"ach-clr\""+((c.qty>0||c.sum>0)?"":" hidden")+" style=\"background:rgba(245,158,11,.18);border-color:rgba(251,191,36,.45);color:#fde047;margin-right:6px\">💾 Сохранить</button>":"";
- const delH=(!isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumDel\" class=\"ach-clr\" style=\"margin-right:6px\">🗑️ Удалить</button>":"";
- const expH="<button type=\"button\" id=\"admSumCsv\" class=\"ach-clr\" style=\"background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7;margin-right:6px\">📥 Excel</button>";
+ const saveH=(isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumSave\" class=\"ach-clr\""+((c.qty>0||c.sum>0)?"":" hidden")+" style=\"background:rgba(245,158,11,.18);border-color:rgba(251,191,36,.45);color:#fde047\">"+icSave+"<span>Сохранить</span></button>":"";
+ const delH=(!isCur&&!isSubAdm())?"<button type=\"button\" id=\"admSumDel\" class=\"ach-clr\">"+icTrash+"<span>Удалить</span></button>":"";
+ const expH="<button type=\"button\" id=\"admSumCsv\" class=\"ach-clr\" style=\"background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7\">"+icExcel+"<span>Excel</span></button>";
  const initHtml=build(openDocs);
  lastHtml=initHtml;
- ov.innerHTML="<div class=\"dlg ach-box\" style=\"max-width:440px;height:88vh\"><div class=\"ach-hd\"><div class=\"ach-hd-l\"><div class=\"ach-hd-ic\">🚚</div><div><b>Экипаж <span data-no-i18n=\"1\">"+esc(code)+"</span></b><small>"+subHdHtml+"</small></div></div><div class=\"ach-acts\">"+saveH+expH+delH+"<button type=\"button\" id=\"admSumX\" class=\"ach-x\">✕</button></div></div><div id=\"admSumB\" class=\"ach-list\" style=\"background-image:none;padding:12px;display:block\">"+initHtml+"</div></div>";
+ ov.innerHTML="<div class=\"dlg ach-box\" style=\"max-width:440px;height:88vh\"><div class=\"ach-hd\"><div class=\"ach-hd-l\"><div class=\"ach-hd-ic\">"+icTruck+"</div><div><b>Экипаж <span data-no-i18n=\"1\">"+esc(code)+"</span></b><small>"+subHdHtml+"</small></div></div><div class=\"ach-acts\"><button type=\"button\" id=\"admSumX\" class=\"ach-x\">✕</button></div></div><div class=\"sum-act-bar\">"+saveH+expH+delH+"</div><div id=\"admSumB\" class=\"ach-list sum-body\">"+initHtml+"</div></div>";
  document.body.appendChild(ov);
  const close=()=>{if(stopDocsWatch)stopDocsWatch();ov.classList.remove("show");setTimeout(()=>ov.remove(),180)};
  ov._stopWatch=()=>{if(stopDocsWatch)stopDocsWatch()};

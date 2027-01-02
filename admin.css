@@ -291,9 +291,11 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .sum-cat-l{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
 .sum-cat-l>div{min-width:0;flex:1}
 .sum-chv{color:#64748b;font-size:13px;width:14px;text-align:center;flex-shrink:0}
-.sum-cat-n{font-size:14px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum-cat-n{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum-ic{display:inline-flex;align-items:center;justify-content:center;color:#94a3b8;flex-shrink:0}
 .sum-cat-s{font-size:11.5px;color:#8b9bb4;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sum-cat-r{font-size:14.5px;font-weight:800;color:#34d399;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.sum-cat-r{font-size:14.5px;font-weight:800;color:#fde047;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.sum-cat-r-cnt{color:#94a3b8;font-size:13px;font-weight:700}
 .sum-cat-b{display:none;padding:4px 13px 11px;border-top:1px solid rgba(255,255,255,.07)}
 .sum-cat.open .sum-cat-b{display:block}
 .sum-it{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)}
@@ -370,7 +372,7 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .sum-val span{font-size:17px;color:#fde047}
 .sum-kpis{display:flex;gap:7px;flex-shrink:0}
 .sum-kpi{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:7px 10px;text-align:center;min-width:54px}
-.sum-kpi b{display:block;font-size:15px;font-weight:800;color:#34d399;font-variant-numeric:tabular-nums}
+.sum-kpi b{display:block;font-size:15px;font-weight:800;color:#cbd5e1;font-variant-numeric:tabular-nums}
 .sum-kpi span{font-size:10.5px;color:#8b9bb4}
 
 /* ADM-OCR-PICKER */
@@ -823,8 +825,15 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .adm-doc-day.col .adm-doc-day-h{padding-bottom:3px}
 .adm-doc-day.col .adm-doc-day-b{display:none}
 .ah-time{font-size:11.5px;color:#7dd3fc;font-weight:700;flex-shrink:0;font-variant-numeric:tabular-nums}
-.ah-day-del{background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.35);color:#fca5a5;border-radius:8px;padding:2px 7px;font-size:11px;cursor:pointer;line-height:1.3;flex-shrink:0}
-.ah-clr-btn{margin-top:8px;background:rgba(239,68,68,.12);border-color:rgba(248,113,113,.35);color:#fca5a5}
+.ah-day-del{display:inline-flex;align-items:center;justify-content:center;background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.35);color:#fca5a5;border-radius:8px;padding:3px 7px;font-size:11px;cursor:pointer;line-height:1.3;flex-shrink:0}
+.ah-clr-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;background:rgba(239,68,68,.12);border-color:rgba(248,113,113,.35);color:#fca5a5}
+#admSumOv .ach-hd small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+#admSumOv .ach-hd-ic{color:#93c5fd;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.22)}
+.sum-act-bar{display:flex;align-items:center;gap:8px;padding:8px 14px 10px;background:#111827;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0}
+.sum-act-bar .ach-clr{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 10px;border-radius:11px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.sum-act-bar .ach-clr[hidden]{display:none!important}
+.sum-body{background-image:none;display:block;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))}
+.adm-sum{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
 .ah-empty{text-align:center;padding:12px}
 @media(max-width:420px){.ach-hd small{font-size:10.5px}.sum-lbl{font-size:10.5px;letter-spacing:.25px}}
 
