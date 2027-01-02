@@ -759,7 +759,7 @@
   if(S.TAB==='online')drawOnline();
   else if(S.TAB==='map')Adm.drawMap();
   else if(S.TAB==='att')Adm.drawAtt();
-  else if(S.TAB==='totals'){if(!isSubAdm()&&S.TOT_SUB==='crews')drawCrews(true);else Adm.drawTotals()}
+  else if(S.TAB==='totals')Adm.drawTotals();
   else if(S.TAB==='ocr')Adm.drawOcr();
   else if(S.TAB==='push')Adm.drawPushMgr();
   else if(S.TAB==='crews')drawCrews();
@@ -1059,7 +1059,8 @@ function openSelectModal(){
   listEl.innerHTML=html;
  }
  function refreshCrewsMgr(){
-  if((S.TAB==='crews'||(S.TAB==='totals'&&S.TOT_SUB==='crews'))&&!isSubAdm()){
+  if(S.TAB==='totals'){scheduleDraw(60);return}
+  if(S.TAB==='crews'&&!isSubAdm()){
    renderCrewsListInto(g('cmgList'),g('cmgTitle'));
   }
  }
@@ -1442,6 +1443,13 @@ function openSelectModal(){
   else if(a==='block'){e.stopPropagation();if(isSubAdm())return;const id=b.dataset.id,k=b.dataset.key,isBlk=b.dataset.blk==='1',du=S.USERS[id]||{};const who=dispName(parseDev(id,du));const ok=await ask(isBlk?'Разблокировать водителя и телефон «'+who+'»?':'Заблокировать водителя и этот телефон («'+who+'»)? Он сразу выйдет и не сможет войти даже под новым именем.',{title:isBlk?'Разблокировка':'Блокировка',okText:isBlk?'Разблокировать':'Заблокировать',danger:!isBlk});if(!ok)return;try{const nv=isBlk?null:true;await db.ref('users/'+id+'/blocked').set(nv);if(k)await db.ref('accounts/'+k+'/blocked').set(nv);if(du.devId)await db.ref('accounts/__dev_'+du.devId).set(isBlk?null:{blocked:true});if(!isBlk)await db.ref('online/'+id).remove();toast(isBlk?'Разблокировано':'Заблокировано')}catch(err){toast('Ошибка сохранения',true)}}
   else if(a==='pin'){e.stopPropagation();if(isSubAdm())return;const k=b.dataset.key,cur=S.ACCOUNTS[k]&&S.ACCOUNTS[k].pin||'';const np=await askInput('Смена ПИН-кода','Введите новый 4-значный код для водителя',cur,'Например: 1234');if(np===null)return;const clean=np.replace(/\D/g,'');if(clean.length!==4){toast('Нужно ровно 4 цифры',true);return}try{await db.ref('accounts/'+k+'/pin').set(clean);toast('ПИН-код обновлён')}catch(err){toast('Ошибка сохранения',true)}}
   else if(a==='month'){S.OPEN[b.dataset.key]=!S.OPEN[b.dataset.key];draw()}
+  else if(a==='crew-add'){e.stopPropagation();if(!isSubAdm())openCrewEditModal(null)}
+  else if(a==='crew-edit'){e.stopPropagation();if(!isSubAdm())openCrewEditModal(b.dataset.code)}
+  else if(a==='crew-arch'){e.stopPropagation();if(!isSubAdm())archiveCrew(b.dataset.code)}
+  else if(a==='crew-restore'){e.stopPropagation();if(!isSubAdm())restoreCrew(b.dataset.code)}
+  else if(a==='crew-del-arch'){e.stopPropagation();if(!isSubAdm())deleteCrew(b.dataset.code,true)}
+  else if(a==='crew-arch-tog'){S.OPEN['arch_crews']=!S.OPEN['arch_crews'];draw()}
+  else if(a==='crew-sum'){e.stopPropagation();const code=b.dataset.code;if(code)(async()=>{await ensureCarsHistLoaded([code]);const bkt=ensureCarBucket(code);if((!bkt.docs||!Object.keys(bkt.docs).length)&&db){try{const s=await db.ref('cars/'+code+'/docs').once('value');bkt.docs=(s&&s.val())||{}}catch(er){}}const c=Adm.parseCar(code),hasCur=c.qty>0||c.sum>0||Object.keys(bkt.docs||{}).length>0;if(hasCur){Adm.openAdmSumModal(code,'cur',true);return}const ks=Object.keys(c.hist||{}).filter(k=>c.hist[k]).sort((a1,b1)=>{const x=c.hist[a1],y=c.hist[b1];return(y.m||'')<(x.m||'')?-1:(y.m||'')>(x.m||'')?1:(y.t||0)-(x.t||0)});if(ks.length)Adm.openAdmSumModal(code,ks[0],true,{mergeMonth:true});else Adm.openAdmSumModal(code,'cur')})();}
   else if(a==='tot-sub'){const sub=b.dataset.sub==='crews'?'crews':'totals';if(S.TOT_SUB!==sub){S.TOT_SUB=sub;draw()}}
   else if(a==='subopen'){Adm.openAdmSumModal(S.SEL,b.dataset.sub)}
   else if(a==='subback'){delete S.OPEN['sub|'+S.SEL];draw()}
