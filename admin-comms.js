@@ -110,9 +110,11 @@
     const curDlv = getDmSeenDlv();
     curDlv[uid]=mx;
     setDmSeenDlv(curDlv);
+    if(db)try{const p=db.ref('adminSeen/'+(isSubAdm()?'subadmin':'admin')+'/dmDlv/'+uid).set(mx);if(p&&p.catch)p.catch(()=>{})}catch(e){}
    } else {
     S._admDmSeenAdm[uid]=mx;
     try{localStorage.setItem('ADM_DM_SEEN_ADM',JSON.stringify(S._admDmSeenAdm))}catch(e){}
+    if(db)try{const p=db.ref('adminSeen/admin/dmAdm/'+uid).set(mx);if(p&&p.catch)p.catch(()=>{})}catch(e){}
    }
   }
   updAdmDmTabBadges();
@@ -243,8 +245,55 @@
  function markAdmChatSeen(){
   if(!S.CHAT.length)return;
   const mx=Math.max.apply(null,S.CHAT.map(m=>+m.t||0));
-  if(mx>0)try{localStorage.setItem(getAdmChatSeenKey(),String(mx))}catch(e){}
+  if(mx>0){
+   try{localStorage.setItem(getAdmChatSeenKey(),String(mx))}catch(e){}
+   if(db)try{const p=db.ref('adminSeen/'+(isSubAdm()?'subadmin':'admin')+'/chat').set(mx);if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  }
   updAdmChatBdg();
+ }
+ function applyCloudSeen(v){
+  const cld=(v&&typeof v==='object')?v:{};
+  const sub=isSubAdm();
+  const roleKey=sub?'subadmin':'admin';
+  const patch={};
+  const chatKey=getAdmChatSeenKey();
+  let curC=0;try{curC=+(localStorage.getItem(chatKey)||0)||0}catch(e){}
+  const cldC=+cld.chat||0;
+  if(cldC>curC){try{localStorage.setItem(chatKey,String(cldC))}catch(e){}}
+  else if(curC>cldC){patch.chat=curC}
+  if(!sub){
+   const curSL=subLogSeen();
+   const cldSL=+cld.subLog||0;
+   if(cldSL>curSL){try{localStorage.setItem(SUB_LOG_SEEN_KEY,String(cldSL))}catch(e){}}
+   else if(curSL>cldSL){patch.subLog=curSL}
+   const cldAdm=(cld.dmAdm&&typeof cld.dmAdm==='object')?cld.dmAdm:{};
+   const locAdm=(S._admDmSeenAdm&&typeof S._admDmSeenAdm==='object')?S._admDmSeenAdm:{};
+   let admChg=false;
+   const keysA=new Set([...Object.keys(locAdm),...Object.keys(cldAdm)]);
+   keysA.forEach(uid=>{
+    const lt=+locAdm[uid]||0,ct=+cldAdm[uid]||0;
+    if(ct>lt){locAdm[uid]=ct;admChg=true}
+    else if(lt>ct){patch['dmAdm/'+uid]=lt}
+   });
+   if(admChg){S._admDmSeenAdm=locAdm;try{localStorage.setItem('ADM_DM_SEEN_ADM',JSON.stringify(locAdm))}catch(e){}}
+  }
+  const cldDlv=(cld.dmDlv&&typeof cld.dmDlv==='object')?cld.dmDlv:{};
+  const locDlv=getDmSeenDlv();
+  let dlvChg=false;
+  const keysD=new Set([...Object.keys(locDlv),...Object.keys(cldDlv)]);
+  keysD.forEach(uid=>{
+   const lt=+locDlv[uid]||0,ct=+cldDlv[uid]||0;
+   if(ct>lt){locDlv[uid]=ct;dlvChg=true}
+   else if(lt>ct){patch['dmDlv/'+uid]=lt}
+  });
+  if(dlvChg)setDmSeenDlv(locDlv);
+  if(Object.keys(patch).length&&db){
+   try{const p=db.ref('adminSeen/'+roleKey).update(patch);if(p&&p.catch)p.catch(()=>{})}catch(e){}
+  }
+  updAdmChatBdg();
+  updSubLogBdg();
+  updAdmDmTabBadges();
+  if(S.TAB==='online'&&typeof Adm.drawOnline==='function')Adm.drawOnline();
  }
  function crewBadgeHtml(car){
   const c=String(car||'').trim().toUpperCase();
@@ -1036,7 +1085,7 @@
 
  Object.assign(Adm, {
   admNotify, getDmNotifStorageKey, dmUnread, markAdmDmSeen, updAdmDmTabBadges, onDmSnap, onDmChannelSnap,
-  updAdmChatBdg, markAdmChatSeen, renderAdmChat, openAdmChat, openAdmDm, handlePushNav, flushPendingPushNav,
+  updAdmChatBdg, markAdmChatSeen, applyCloudSeen, renderAdmChat, openAdmChat, openAdmDm, handlePushNav, flushPendingPushNav,
   renderSubLog, drawSubLog, openSubLogModal, openPushMgrModal, drawPushMgr, openAdmMenu
  });
 })(window.Adm);

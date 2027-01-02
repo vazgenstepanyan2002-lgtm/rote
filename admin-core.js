@@ -190,7 +190,9 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
  function markSubLogSeen(){
   if(isSubAdm())return;
   const mx=S.SUB_LOG.length?Math.max.apply(null,S.SUB_LOG.map(x=>+x.t||0)):Date.now();
-  try{localStorage.setItem(SUB_LOG_SEEN_KEY,String(Math.max(mx,Date.now())))}catch(e){}
+  const ts=Math.max(mx,Date.now());
+  try{localStorage.setItem(SUB_LOG_SEEN_KEY,String(ts))}catch(e){}
+  if(db)try{const p=db.ref('adminSeen/admin/subLog').set(ts);if(p&&p.catch)p.catch(()=>{})}catch(e){}
   updSubLogBdg();
  }
  function logSubAct(cat,act,title,detail,extra){

@@ -347,6 +347,43 @@ test('admin-comms.js: метки прочитанного ADM_DM_SEEN_ADM, ADM_D
   assert.equal(JSON.parse(sharedLs.ADM_DM_SEEN_DLV).u1, 2500);
 });
 
+test('admin-comms.js: applyCloudSeen восстанавливает метки прочитанного из Firebase при пустом localStorage', async () => {
+  const dmFixture = {
+    u1: {
+      adm: { m1: { txt: 'Привет', t: 1000, adm: false } },
+      dlv: { d1: { txt: 'Доставка', t: 2000, adm: false } }
+    }
+  };
+
+  // Главный админ после переустановки (пустой localStorage)
+  const lsAdm = {};
+  const envAdm = createMockEnv(lsAdm);
+  await envAdm.triggerAuth({ isAnonymous: false, email: 'vazgenstepanyan2002@gmail.com', uid: 'adm1' });
+  const AdmMain = envAdm.sandbox.window.Adm;
+  AdmMain.onDmSnap(dmFixture);
+  assert.equal(AdmMain.dmUnread('u1'), 2);
+  AdmMain.applyCloudSeen({ chat: 5000, subLog: 6000, dmAdm: { u1: 1000 }, dmDlv: { u1: 2000 } });
+  assert.equal(AdmMain.dmUnread('u1'), 0);
+  assert.equal(lsAdm.ADM_CHAT_SEEN, '5000');
+  assert.equal(lsAdm.ADM_SUBLOG_SEEN, '6000');
+  assert.equal(JSON.parse(lsAdm.ADM_DM_SEEN_ADM).u1, 1000);
+  assert.equal(JSON.parse(lsAdm.ADM_DM_SEEN_DLV).u1, 2000);
+
+  // Субадмин после переустановки (пустой localStorage): не трогает админские ключи
+  const lsSub = {};
+  const envSub = createMockEnv(lsSub);
+  await envSub.triggerAuth({ isAnonymous: false, email: 'diannakirakosyan@gmail.com', uid: 'sub1' });
+  const AdmSub = envSub.sandbox.window.Adm;
+  AdmSub.onDmSnap(dmFixture);
+  assert.equal(AdmSub.dmUnread('u1'), 1);
+  AdmSub.applyCloudSeen({ chat: 7000, dmDlv: { u1: 2000 } });
+  assert.equal(AdmSub.dmUnread('u1'), 0);
+  assert.equal(lsSub.SUBADM_CHAT_SEEN, '7000');
+  assert.equal(JSON.parse(lsSub.SUBADM_DM_SEEN_DLV).u1, 2000);
+  assert.equal(lsSub.ADM_DM_SEEN_ADM, undefined);
+  assert.equal(lsSub.ADM_SUBLOG_SEEN, undefined);
+});
+
 test('ocr.js + admin-bonuses.js: единый window.OCR_UTILS экспортирует нормализаторы, без открытых API-ключей в публичном коде', () => {
   const { sandbox } = createMockEnv();
   const U = sandbox.window.OCR_UTILS;

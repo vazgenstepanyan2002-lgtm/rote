@@ -432,6 +432,7 @@
   }else{
    S.SUB_LOG=[];S.SUB_LOG_ERR=false;updSubLogBdg();
   }
+  listen('adminSeen/'+(isSubAdm()?'subadmin':'admin'),v=>{if(typeof Adm.applyCloudSeen==='function')Adm.applyCloudSeen(v)});
   {
    const chatBase=db.ref('chat');
    const chatRef=typeof chatBase.limitToLast==='function'?chatBase.limitToLast(55):chatBase;

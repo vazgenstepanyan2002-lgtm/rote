@@ -1158,3 +1158,6 @@ body.adm-map-fs{overflow:hidden!important}
 .sum-empty-ic svg{width:22px;height:22px}
 .sum-empty-t{font-size:15px;font-weight:700;color:#f1f5f9}
 .sum-empty-s{font-size:12.5px;line-height:1.4;color:#94a3b8;max-width:260px}
+#admSumOv .tot-hero-stats{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+#admSumOv .tot-hero-stat{display:inline-flex;align-items:baseline;gap:4px;font-size:12px;color:#94a3b8;line-height:1.2}
+#admSumOv .tot-hero-stat b{color:#fff;font-weight:700;font-size:13.5px}
