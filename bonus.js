@@ -32,7 +32,6 @@
  const ICO = CAT.ICO || {};
  let B=[];
  try{const v=window.StorageService?window.StorageService.getJSON('BON',[]):JSON.parse(localStorage.getItem('BON')||'[]');if(Array.isArray(v))B=v.filter(c=>c&&Array.isArray(c.subs))}catch(e){}
- window._reloadBonState=()=>{try{const v=window.StorageService?window.StorageService.getJSON('BON',[]):JSON.parse(localStorage.getItem('BON')||'[]');B=Array.isArray(v)?v.filter(c=>c&&Array.isArray(c.subs)):[]}catch(e){B=[]}};
  const fbReady=()=>!!(window.firebase&&firebase.apps&&firebase.apps.length&&window._fbAuthDone);
  let _qtyBuf={},_qtyCar='',_qtyTimer=null,_qtyWaitAuth=false,_bonOpBusy=false;
  function flushQty(targetCar){
@@ -169,6 +168,13 @@
  }
  sync();
  try{localStorage.removeItem('BON')}catch(e){}
+ window._reloadBonState=()=>{
+  B=[];
+  sync();
+  if(CAR_CODE&&fbReady())bindCarPool(CAR_CODE);
+  const m=g('bnMdl');
+  if(m&&m.classList.contains('open'))render();
+ };
 
  function upd(){
   let t=0,q=0;
@@ -193,6 +199,7 @@
   +'<span class="bn-pv">'+(lab?'<small class="bn-pl">'+lab+'</small>':'')+fm(num(s['price'+k]))+'</span></div>';
 
  function render(){
+  if(!B.length&&PRE.length)sync();
   const l=g('bnList'),st=l.scrollTop;
   l.innerHTML=B.map((c,ci)=>{
    let h='<div class="bn-c'+(c.col?'':' open')+'" data-pk="'+c.pk+'"><div class="bn-ch" data-act="col" data-c="'+ci+'">'

@@ -389,3 +389,9 @@ test('bonus.js: exportBonusMonthCsv подгружает накладные и �
   assert.ok(bonSrc.includes("TableViewer.buildDocsSheets"), 'exportBonusMonthCsv должна вызывать TableViewer.buildDocsSheets');
   assert.ok(bonSrc.includes("tvOpts.sheets=[{name:'Итоги'"), 'exportBonusMonthCsv должна передавать sheets в TableViewer.open');
 });
+
+test('bonus.js: window._reloadBonState при пустом localStorage.BON не обнуляет список категорий B', () => {
+  const bonSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.match(bonSrc, /window\._reloadBonState=\(\)=>\{\s*B=\[\];\s*sync\(\);/, '_reloadBonState должен вызывать sync() для восстановления B из PRE');
+  assert.match(bonSrc, /function render\(\)\{\s*if\(!B\.length&&PRE\.length\)sync\(\);/, 'render() должен страховать от пустого B');
+});

@@ -1,7 +1,12 @@
 [
   {
-    "v": "20270102141407",
+    "v": "20270102142138",
     "items": [
+      {
+        "ru": "OCR (Этап 3): редактирование номера накладной и кнопка + Добавить позицию",
+        "hy": "OCR (Փուլ 3). խմբագրել հաշիվ-ապրանքագրի համարը և + Ավելացնել ապրանք կոճակը",
+        "en": "OCR (Stage 3): editing the invoice number and the + Add item button"
+      },
       {
         "ru": "OCR (Этап 2): камера visibilitychange, EXIF compressImage, окно пакета и MEDIA_RESOLUTION_HIGH",
         "hy": "OCR (Փուլ 2). տեսախցիկի տեսանելիության փոփոխություն, EXIF ​​《compressImage》, փաթեթի պատուհան և MEDIA_RESOLUTION_HIGH",
