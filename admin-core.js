@@ -57,6 +57,7 @@
  // ===== Единое состояние админ-панели (window.Adm.S) =====
  const S = {
   CARS_LIST: DEFAULT_CREWS.map(x => x.code),
+  ARCHIVED_CREWS: [],
   CREWS_META: DEFAULT_CREWS.reduce((m, x) => { m[x.code] = { off: x.off, note: x.note }; return m; }, {}),
   USERS: {}, ONLINE: {}, GEO: {}, SRV_OFF: 0, LABELS: {}, ACCOUNTS: {}, CARS: {}, OCR_MAP: {}, OCR_Q: '', TARIFFS: {}, MY_ROLE: null,
   CHAT: [], CHAT_OPEN: false, DMS: {}, DM_UID: null, DM_TAB: 'adm',
@@ -106,6 +107,19 @@
    items=DEFAULT_CREWS.map(x=>({code:x.code,off:x.off,note:x.note}));
   }
   S.CARS_LIST=items.map(x=>x.code);
+  const arch=[];
+  const archSeen=new Set(S.CARS_LIST);
+  if(cfg&&typeof cfg==='object'&&Array.isArray(cfg.archived)){
+   cfg.archived.forEach(x=>{
+    const cd=String((x&&x.code)||'').trim().toUpperCase();
+    if(!isValidCrewCode(cd)||archSeen.has(cd))return;
+    archSeen.add(cd);
+    const off=(typeof x.off==='number'&&x.off>=-1&&x.off<=6)?x.off:-1;
+    const note=String((x&&x.note)||'').trim().slice(0,40);
+    arch.push({code:cd,off:off,note:note,archivedAt:Number(x.archivedAt)||0});
+   });
+  }
+  S.ARCHIVED_CREWS=arch;
   const meta={};
   items.forEach(x=>{meta[x.code]={off:x.off,note:x.note}});
   S.CREWS_META=meta;
@@ -120,7 +134,7 @@
    note:(S.CREWS_META[cd]&&S.CREWS_META[cd].note)||''
   }));
  }
- async function saveCrewsConfig(list){
+ async function saveCrewsConfig(list, archived){
   const clean=[];
   const seen=new Set();
   (list||[]).forEach(x=>{
@@ -131,7 +145,19 @@
    const note=String((x&&x.note)||'').trim().slice(0,40);
    clean.push({code:cd,off:off,note:note});
   });
+  const archSrc=(archived===undefined)?(S.ARCHIVED_CREWS||[]):archived;
+  const cleanArch=[];
+  const archSeen=new Set(seen);
+  (archSrc||[]).forEach(x=>{
+   const cd=String((x&&x.code)||'').trim().toUpperCase();
+   if(!isValidCrewCode(cd)||archSeen.has(cd))return;
+   archSeen.add(cd);
+   const off=(typeof x.off==='number'&&x.off>=-1&&x.off<=6)?x.off:-1;
+   const note=String((x&&x.note)||'').trim().slice(0,40);
+   cleanArch.push({code:cd,off:off,note:note,archivedAt:Number(x.archivedAt)||0});
+  });
   const payload=clean.length?{v:1,list:clean,updatedAt:Date.now()}:{v:1,empty:true,updatedAt:Date.now()};
+  if(cleanArch.length)payload.archived=cleanArch;
   await db.ref('labels/__crews').set(payload);
  }
  function getCrewDefOff(code){

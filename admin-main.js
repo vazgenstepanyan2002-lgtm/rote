@@ -991,6 +991,9 @@ function openSelectModal(){
   const wObj=(S.ATT&&S.ATT.workers)||{};
   let busyCnt=0;
   const icEd='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+  const icArch='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="5" rx="1"/><path d="M4 9v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>';
+  const icRest='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>';
+  const icSum='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6M9 16h6"/></svg>';
   const icDel='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   const cards=ordered.map(({cd})=>{
    const offLbl=getCrewOffLbl(cd);
@@ -1017,6 +1020,7 @@ function openSelectModal(){
     +'</div></div>'
     +'<div class="cmg-acts">'
     +'<button type="button" class="cmg-act ed" data-cmg="edit" data-code="'+esc(cd)+'" aria-label="Настроить">'+icEd+'</button>'
+    +'<button type="button" class="cmg-act ar" data-cmg="arch" data-code="'+esc(cd)+'" aria-label="В архив" title="В архив">'+icArch+'</button>'
     +'<button type="button" class="cmg-act dl" data-cmg="del" data-code="'+esc(cd)+'" aria-label="Удалить">'+icDel+'</button>'
     +'</div></div>';
   });
@@ -1025,11 +1029,32 @@ function openSelectModal(){
   if(sBusy)sBusy.textContent=String(busyCnt);
   if(sFree)sFree.textContent=String(Math.max(0,S.CARS_LIST.length-busyCnt));
   if(tEl)tEl.textContent='Все экипажи ('+S.CARS_LIST.length+')';
-  if(!cards.length){
-   listEl.innerHTML='<div class="empty-box">Экипажей пока нет. Нажмите «Добавить новый экипаж».</div>';
-   return;
+  const archList=S.ARCHIVED_CREWS||[];
+  let html=cards.length?cards.join(''):'<div class="empty-box">Экипажей пока нет. Нажмите «Добавить новый экипаж».</div>';
+  if(archList.length){
+   const archCards=archList.map(x=>{
+    const cd=x.code,carInfo=Adm.parseCar(cd);
+    const histCnt=Object.keys(carInfo.hist||{}).filter(k=>carInfo.hist[k]).length;
+    const dStr=x.archivedAt?new Date(x.archivedAt).toLocaleDateString('ru-RU'):'';
+    const metaParts=[];
+    if(carInfo.sum>0||carInfo.qty>0)metaParts.push('<span>'+money(carInfo.sum)+'</span> · <span style="color:#94a3b8">'+fm(carInfo.qty)+' шт</span>');
+    if(histCnt>0)metaParts.push('<span style="color:#94a3b8">Месяцев: '+histCnt+'</span>');
+    return '<div class="cmg-card cmg-arch">'
+     +'<div class="cmg-card-l"><span class="cmg-code" data-no-i18n="1">'+esc(cd)+'</span>'
+     +'<div class="cmg-info"><div class="cmg-top"><span class="cmg-nm"><span>Экипаж</span> <span data-no-i18n="1">'+esc(cd)+'</span></span><span class="cmg-arch-bdg">Архив</span></div>'
+     +(x.note?'<div class="cmg-note" data-no-i18n="1">'+esc(x.note)+'</div>':'')
+     +(dStr?'<div class="cmg-sub">В архиве с '+esc(dStr)+'</div>':'')
+     +(metaParts.length?'<div class="cmg-meta">'+metaParts.join(' · ')+'</div>':'')
+     +'</div></div>'
+     +'<div class="cmg-acts">'
+     +'<button type="button" class="cmg-act sm" data-cmg="sum" data-code="'+esc(cd)+'" aria-label="Итоги" title="Итоги">'+icSum+'</button>'
+     +'<button type="button" class="cmg-act rs" data-cmg="restore" data-code="'+esc(cd)+'" aria-label="Восстановить" title="Восстановить">'+icRest+'</button>'
+     +'<button type="button" class="cmg-act dl" data-cmg="del-arch" data-code="'+esc(cd)+'" aria-label="Удалить навсегда" title="Удалить навсегда">'+icDel+'</button>'
+     +'</div></div>';
+   });
+   html+='<div class="sec cmg-arch-sec">Архив экипажей ('+archList.length+')</div>'+archCards.join('');
   }
-  listEl.innerHTML=cards.join('');
+  listEl.innerHTML=html;
  }
  function refreshCrewsMgr(){
   if(S.TAB==='crews'&&!isSubAdm()){
@@ -1047,6 +1072,7 @@ function openSelectModal(){
    +'<button type="button" class="cmg-add-btn" id="cmgAddBtn">'+icPlus+'<span>Добавить новый экипаж</span></button>'
    +'<div class="sec" id="cmgTitle">Все экипажи ('+S.CARS_LIST.length+')</div>'
    +'<div class="cmg-list in-view" id="cmgList"></div>';
+  ensureCarsHistLoaded([...S.CARS_LIST,...(S.ARCHIVED_CREWS||[]).map(x=>x.code)]);
   renderCrewsListInto(g('cmgList'),g('cmgTitle'));
   const ab=g('cmgAddBtn');if(ab)ab.onclick=()=>openCrewEditModal(null);
   const lb=g('cmgList');
@@ -1054,6 +1080,10 @@ function openSelectModal(){
    const btn=e.target.closest('[data-cmg]');if(!btn)return;
    const act=btn.dataset.cmg,code=btn.dataset.code;
    if(act==='edit')openCrewEditModal(code);
+   else if(act==='arch')archiveCrew(code);
+   else if(act==='restore')restoreCrew(code);
+   else if(act==='sum')ensureCarsHistLoaded([code]).then(()=>Adm.openAdmSumModal(code,'cur'));
+   else if(act==='del-arch')deleteCrew(code,true);
    else if(act==='del')deleteCrew(code);
   };
  }
@@ -1137,6 +1167,10 @@ function openSelectModal(){
     errEl.textContent='Экипаж «'+newCode+'» уже существует';
     codeInp.focus();return;
    }
+   if((!isEdit||isRename)&&(S.ARCHIVED_CREWS||[]).some(x=>x.code===newCode)){
+    errEl.textContent='Экипаж «'+newCode+'» в архиве — восстановите его в списке ниже';
+    codeInp.focus();return;
+   }
    if(isRename){
     const okRen=await ask('Переименовать экипаж «'+oldCode+'» → «'+newCode+'»?\n\nВсе водители, бонусы, архив и сотрудники табеля будут перенесены на новый код.',{title:'Переименование экипажа',okText:'Переименовать'});
     if(!okRen)return;
@@ -1208,19 +1242,69 @@ function openSelectModal(){
   requestAnimationFrame(()=>{ov.classList.add('show');if(!isEdit)codeInp.focus()});
  }
  let _delCrewBusy=false;
- async function deleteCrew(carCode){
+ async function archiveCrew(carCode){
   if(isSubAdm()||_delCrewBusy)return;
   const code=String(carCode||'').trim().toUpperCase();
   if(!code||!S.CARS_LIST.includes(code))return;
   _delCrewBusy=true;
   try{
+   const drvIds=devs().filter(d=>String(d.u.car||'').toUpperCase()===code).map(d=>d.id);
+   const wObj=(S.ATT&&S.ATT.workers)||{};
+   const manIds=Object.keys(wObj).filter(wid=>wObj[wid]&&String(wObj[wid].car||'').toUpperCase()===code);
+   const lines=['Перенести экипаж «'+code+'» в архив?'];
+   if(drvIds.length||manIds.length){
+    const p=[];
+    if(drvIds.length)p.push('водителей: '+drvIds.length);
+    if(manIds.length)p.push('рабочих в табеле: '+manIds.length);
+    lines.push('• Будут переведены в «Без экипажа» ('+p.join(', ')+').');
+   }
+   lines.push('• Все бонусы, накладные и история по месяцам сохранятся. Экипаж можно восстановить в любой момент.');
+   const ok=await ask(lines.join('\n\n'),{title:'Архивация экипажа',okText:'В архив'});
+   if(!ok)return;
+   try{
+    const nextList=getCrewsConfigList().filter(x=>x.code!==code);
+    const archItem={code,off:getCrewDefOff(code),note:(S.CREWS_META[code]&&S.CREWS_META[code].note)||'',archivedAt:Date.now()};
+    const nextArch=[archItem,...(S.ARCHIVED_CREWS||[]).filter(x=>x.code!==code)];
+    await saveCrewsConfig(nextList,nextArch);
+    const ops=[];
+    drvIds.forEach(uid=>ops.push(db.ref('users/'+uid+'/car').set(null)));
+    manIds.forEach(wid=>ops.push(db.ref('attendance/workers/'+wid+'/car').set('')));
+    if(ops.length)await Promise.all(ops);
+    if(S.SEL===code)S.SEL='all';
+    if(S.ONL_CAR===code)S.ONL_CAR='all';
+    toast('Экипаж '+code+' перенесён в архив');
+   }catch(err){toast('Ошибка архивации',true)}
+  }finally{_delCrewBusy=false}
+ }
+ async function restoreCrew(carCode){
+  if(isSubAdm()||_delCrewBusy)return;
+  const code=String(carCode||'').trim().toUpperCase();
+  const item=(S.ARCHIVED_CREWS||[]).find(x=>x.code===code);
+  if(!item)return;
+  _delCrewBusy=true;
+  try{
+   const nextArch=(S.ARCHIVED_CREWS||[]).filter(x=>x.code!==code);
+   const nextList=[...getCrewsConfigList().filter(x=>x.code!==code),{code:item.code,off:item.off,note:item.note||''}];
+   await saveCrewsConfig(nextList,nextArch);
+   toast('Экипаж '+code+' восстановлен');
+  }catch(err){toast('Ошибка восстановления',true)}
+  finally{_delCrewBusy=false}
+ }
+ async function deleteCrew(carCode,fromArchive){
+  if(isSubAdm()||_delCrewBusy)return;
+  const code=String(carCode||'').trim().toUpperCase();
+  if(!code)return;
+  if(fromArchive){if(!(S.ARCHIVED_CREWS||[]).some(x=>x.code===code))return}
+  else if(!S.CARS_LIST.includes(code))return;
+  _delCrewBusy=true;
+  try{
   await ensureCarsHistLoaded([code]);
-  const drvIds=devs().filter(d=>String(d.u.car||'').toUpperCase()===code).map(d=>d.id);
+  const drvIds=fromArchive?[]:devs().filter(d=>String(d.u.car||'').toUpperCase()===code).map(d=>d.id);
   const wObj=(S.ATT&&S.ATT.workers)||{};
-  const manIds=Object.keys(wObj).filter(wid=>wObj[wid]&&String(wObj[wid].car||'').toUpperCase()===code);
+  const manIds=fromArchive?[]:Object.keys(wObj).filter(wid=>wObj[wid]&&String(wObj[wid].car||'').toUpperCase()===code);
   const carInfo=Adm.parseCar(code);
   const histCnt=Object.keys(carInfo.hist||{}).filter(k=>carInfo.hist[k]).length;
-  const lines=['Удалить экипаж «'+code+'»?'];
+  const lines=[fromArchive?'Удалить экипаж «'+code+'» из архива навсегда?':'Удалить экипаж «'+code+'»?'];
   if(drvIds.length||manIds.length){
    const p=[];
    if(drvIds.length)p.push('водителей: '+drvIds.length);
@@ -1236,8 +1320,13 @@ function openSelectModal(){
   const ok=await ask(lines.join('\n\n'),{title:'Удаление экипажа',okText:'Удалить',danger:true});
   if(!ok)return;
   try{
-   const nextList=getCrewsConfigList().filter(x=>x.code!==code);
-   await saveCrewsConfig(nextList);
+   if(fromArchive){
+    const nextArch=(S.ARCHIVED_CREWS||[]).filter(x=>x.code!==code);
+    await saveCrewsConfig(getCrewsConfigList(),nextArch);
+   }else{
+    const nextList=getCrewsConfigList().filter(x=>x.code!==code);
+    await saveCrewsConfig(nextList);
+   }
    const ops=[];
    drvIds.forEach(uid=>ops.push(db.ref('users/'+uid+'/car').set(null)));
    manIds.forEach(wid=>ops.push(db.ref('attendance/workers/'+wid+'/car').set('')));
