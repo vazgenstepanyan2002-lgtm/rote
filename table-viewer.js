@@ -277,7 +277,7 @@
 
     const keyOf = r => (rowGroupKeys ? String(rowGroupKeys[r - 1] || '') : String((allRows[r] && allRows[r][0]) || ''));
     const lastDataIdxGlobal = hasTotal ? allRows.length - 2 : allRows.length - 1;
-    const blockZebra = {}, blockEnd = {};
+    const blockZebra = {}, blockStart = {}, blockEnd = {};
     if (blockStyle && allRows.length > 1) {
       const blockIdOf = {};
       let bIdx = -1, prevK = null;
@@ -291,7 +291,8 @@
       }
       for (let r = 1; r <= lastDataIdxGlobal; r++) {
         const rt = rowTypes[r - 1] || '';
-        if (rt === 'cat') { blockEnd[r] = true; continue; }
+        if (rt === 'cat') { blockStart[r] = true; blockEnd[r] = true; continue; }
+        blockStart[r] = (r === 1) || ((rowTypes[r - 2] || '') === 'cat') || (blockIdOf[r - 1] !== blockIdOf[r]);
         blockEnd[r] = (r === lastDataIdxGlobal) || ((rowTypes[r] || '') === 'cat') || (blockIdOf[r + 1] !== blockIdOf[r]);
       }
     }
@@ -301,7 +302,9 @@
       const isHead = rIdx === 0;
       const isTot = hasTotal && rIdx === allRows.length - 1;
       const rType = (!isHead && !isTot) ? (rowTypes[rIdx - 1] || '') : '';
-      const isZ = blockStyle && !isHead && !isTot && rType === '' && !!blockZebra[rIdx];
+      const isBlockRow = blockStyle && !isHead && !isTot && rType === '';
+      const isZ = isBlockRow && !!blockZebra[rIdx];
+      const isStart = blockStyle && !isHead && !isTot && !!blockStart[rIdx];
       const isEnd = blockStyle && !isHead && !isTot && !!blockEnd[rIdx];
       const cells = [];
       let maxLines = 1;
@@ -309,7 +312,7 @@
         const ref = colLetter(c) + rNum;
         if (skipCells.has(rIdx + ':' + c)) {
           const skipBase = c === 0 ? (mergeFirstCol ? 6 : (maxColWidths && maxColWidths[0] ? 22 : 20)) : (mColSet.has(c) && !mergeFirstCol ? (centerSet.has(c) ? 5 : 14) : 14);
-          cells.push(`<c r="${ref}" s="${resolveStyle(skipBase, isZ, isEnd)}"/>`);
+          cells.push(`<c r="${ref}" s="${resolveStyle(skipBase, isZ, isStart, isEnd, isBlockRow)}"/>`);
           continue;
         }
         const val = row && row[c] !== undefined && row[c] !== null ? row[c] : '';
@@ -325,11 +328,11 @@
         if (isNum) {
           if (rType === '' && !isHead && !isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 18 : 14;
           if (isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 19 : 15;
-          cells.push(`<c r="${ref}" s="${resolveStyle(styleId, isZ, isEnd)}"><v>${val}</v></c>`);
+          cells.push(`<c r="${ref}" s="${resolveStyle(styleId, isZ, isStart, isEnd, isBlockRow)}"><v>${val}</v></c>`);
         } else {
           const str = String(val);
           if (str === '' && !isHead && !isTot && rType !== 'cat' && rType !== 'hi') {
-            cells.push(`<c r="${ref}" s="${resolveStyle(styleId, isZ, isEnd)}"/>`);
+            cells.push(`<c r="${ref}" s="${resolveStyle(styleId, isZ, isStart, isEnd, isBlockRow)}"/>`);
             continue;
           }
           if (!isHead && !isTot && rType === '') {
@@ -347,13 +350,18 @@
           }
           if (!isHead && !isTot && rType !== 'cat' && maxColWidths && maxColWidths[c] > 0 && (str.includes('\n') || str.length > maxColWidths[c] - 2)) {
             const limit = Math.max(10, maxColWidths[c] - 3);
-            const ln = Math.min(6, str.split('\n').reduce((acc, part) => acc + Math.max(1, Math.ceil(part.length / limit)), 0));
+            const rawLn = Math.min(8, str.split('\n').reduce((acc, part) => acc + Math.max(1, Math.ceil(part.length / limit)), 0));
+            const ln = (c === 0 && !isEnd) ? Math.ceil(rawLn / 2) : rawLn;
             if (ln > maxLines) maxLines = ln;
           }
-          cells.push(`<c r="${ref}" t="inlineStr" s="${resolveStyle(styleId, isZ, isEnd)}"><is><t>${xmlEsc(str)}</t></is></c>`);
+          cells.push(`<c r="${ref}" t="inlineStr" s="${resolveStyle(styleId, isZ, isStart, isEnd, isBlockRow)}"><is><t>${xmlEsc(str)}</t></is></c>`);
         }
       }
-      const rowAttr = (maxColWidths && (isHead || rType === 'cat')) ? ` r="${rNum}" ht="24" customHeight="1"` : ` r="${rNum}"`;
+      const rowAttr = (maxColWidths && (isHead || rType === 'cat'))
+        ? ` r="${rNum}" ht="24" customHeight="1"`
+        : ((!isHead && !isTot && rType === '' && maxLines > 1)
+          ? ` r="${rNum}" ht="${Math.round(maxLines * 15.5 + 8)}" customHeight="1"`
+          : ` r="${rNum}"`);
       return `<row${rowAttr}>${cells.join('')}</row>`;
     }).join('');
 
@@ -405,13 +413,22 @@
     ];
     const extraXfs = [];
     const styleCache = new Map();
-    const resolveStyle = (baseId, isZebra, isBlockEnd) => {
-      if (!isZebra && !isBlockEnd) return baseId;
-      const key = baseId + ':' + (isZebra ? 1 : 0) + ':' + (isBlockEnd ? 1 : 0);
+    const resolveStyle = (baseId, isZebra, isStart, isEnd, isBlockRow) => {
+      let bId = 1;
+      if (isBlockRow) {
+        if (isStart && isEnd) bId = 2;
+        else if (isStart && !isEnd) bId = 3;
+        else if (!isStart && !isEnd) bId = 4;
+        else bId = 5;
+      } else if (isEnd) {
+        bId = 2;
+      }
+      if (!isZebra && bId === 1) return baseId;
+      const key = baseId + ':' + (isZebra ? 1 : 0) + ':' + bId;
       if (styleCache.has(key)) return styleCache.get(key);
       let xf = baseXfs[baseId] || baseXfs[0];
       if (isZebra) xf = xf.replace('fillId="8"', 'fillId="9"');
-      if (isBlockEnd) xf = xf.replace('borderId="1"', 'borderId="2"');
+      if (bId !== 1) xf = xf.replace('borderId="1"', 'borderId="' + bId + '"');
       const id = baseXfs.length + extraXfs.length;
       extraXfs.push(xf);
       styleCache.set(key, id);
@@ -501,12 +518,15 @@
       + '<fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/></patternFill></fill>'
       + '<fill><patternFill patternType="solid"><fgColor rgb="FFECFDF5"/></patternFill></fill>'
       + '<fill><patternFill patternType="solid"><fgColor rgb="FFFFFFFF"/></patternFill></fill>'
-      + '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F5F9"/></patternFill></fill>'
+      + '<fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/></patternFill></fill>'
       + '</fills>'
-      + '<borders count="3">'
+      + '<borders count="6">'
       + '<border><left/><right/><top/><bottom/><diagonal/></border>'
       + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top style="thin"><color rgb="FF475569"/></top><bottom style="thin"><color rgb="FF475569"/></bottom><diagonal/></border>'
       + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top style="thin"><color rgb="FF475569"/></top><bottom style="medium"><color rgb="FF334155"/></bottom><diagonal/></border>'
+      + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top style="thin"><color rgb="FF475569"/></top><bottom/><diagonal/></border>'
+      + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top/><bottom/><diagonal/></border>'
+      + '<border><left style="thin"><color rgb="FF475569"/></left><right style="thin"><color rgb="FF475569"/></right><top/><bottom style="medium"><color rgb="FF334155"/></bottom><diagonal/></border>'
       + '</borders>'
       + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
       + `<cellXfs count="${baseXfs.length + extraXfs.length}">${baseXfs.join('')}${extraXfs.join('')}</cellXfs>`
@@ -1518,6 +1538,8 @@
       const centerSet = new Set(Array.isArray(centerCols) ? centerCols : []);
       const spans = new Array(rows.length).fill(1);
       const blockZebra = new Array(rows.length).fill(false);
+      const blockStart = new Array(rows.length).fill(true);
+      const blockEnd = new Array(rows.length).fill(true);
       if (mColSet.size) {
         const keyOf = idx => (rowGroupKeys ? String(rowGroupKeys[idx] || '') : String((rows[idx] && rows[idx][0]) || ''));
         let i = 0;
@@ -1532,23 +1554,31 @@
           }
           i = j + 1;
         }
+        const blockIdOf = new Array(rows.length).fill(-1);
         let bIdx = -1, prevK = null;
         for (let r = 0; r < rows.length; r++) {
           if ((rowTypes[r] || '') === 'cat') { prevK = null; bIdx = -1; continue; }
           const k = keyOf(r);
           if (!k || k !== prevK) { bIdx++; prevK = k; }
+          blockIdOf[r] = bIdx;
           blockZebra[r] = (bIdx % 2 === 1);
+        }
+        for (let r = 0; r < rows.length; r++) {
+          if ((rowTypes[r] || '') === 'cat') { blockStart[r] = true; blockEnd[r] = true; continue; }
+          blockStart[r] = (r === 0) || ((rowTypes[r - 1] || '') === 'cat') || (blockIdOf[r - 1] !== blockIdOf[r]);
+          blockEnd[r] = (r === rows.length - 1) || ((rowTypes[r + 1] || '') === 'cat') || (blockIdOf[r + 1] !== blockIdOf[r]);
         }
       } else {
         for (let r = 0; r < rows.length; r++) blockZebra[r] = (r % 2 === 1);
       }
       return rows.map((r, rIdx) => {
         const rt = rowTypes[rIdx] || '';
+        const rowBorder = blockEnd[rIdx] ? 'border-bottom:1px solid rgba(148,163,184,.35);' : '';
         const bg = rt === 'cat'
           ? 'background:rgba(16,185,129,.16);border-top:1px solid rgba(52,211,153,.32);border-bottom:1px solid rgba(52,211,153,.22);'
           : (rt === 'hi'
             ? 'background:rgba(56,189,248,.07);border-bottom:1px solid rgba(255,255,255,.06);'
-            : (blockZebra[rIdx] ? 'background:rgba(255,255,255,.04);border-bottom:1px solid rgba(255,255,255,.06);' : 'border-bottom:1px solid rgba(255,255,255,.06);'));
+            : (blockZebra[rIdx] ? 'background:rgba(255,255,255,.04);' + rowBorder : rowBorder));
         return `
           <tr style="${bg}">
             ${r.map((c, idx) => {
@@ -1602,7 +1632,10 @@
               }
               const isCtr = centerSet.has(idx) && rt !== 'cat';
               const wrapSt = (!isNum && !isCtr && rt !== 'cat') ? 'max-width:240px;white-space:normal;word-break:break-word;' : 'white-space:nowrap;';
-              return `<td style="padding:9px 14px;${wrapSt}vertical-align:middle;color:#cbd5e1;border:1px solid rgba(148,163,184,.2);${isCtr ? 'text-align:center;' : (isNum ? 'text-align:right;' : 'text-align:left;')}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${esc(isNum ? fm(c) : c)}</td>`;
+              const hBorders = (mColSet.size && rt === '')
+                ? ((blockStart[rIdx] ? 'border-top:1px solid rgba(148,163,184,.2);' : 'border-top:none;') + (blockEnd[rIdx] ? 'border-bottom:1.5px solid rgba(148,163,184,.35);' : 'border-bottom:none;'))
+                : 'border-top:1px solid rgba(148,163,184,.2);border-bottom:1px solid rgba(148,163,184,.2);';
+              return `<td style="padding:9px 14px;${wrapSt}vertical-align:middle;color:#cbd5e1;border-left:1px solid rgba(148,163,184,.2);border-right:1px solid rgba(148,163,184,.2);${hBorders}${isCtr ? 'text-align:center;' : (isNum ? 'text-align:right;' : 'text-align:left;')}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${esc(isNum ? fm(c) : c)}</td>`;
             }).join('')}
           </tr>
         `;

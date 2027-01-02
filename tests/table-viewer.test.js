@@ -307,9 +307,11 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
 
   const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 7, sheets[1].mergeCols, 'Пусто', -1, null, null);
   assert.ok(docHtml.includes('font-size:10px'), 'Адрес и телефон должны рендериться маленьким компактным шрифтом');
+  assert.ok(docHtml.includes('border-bottom:none;') && docHtml.includes('border-top:none;'), 'Между товарами одной накладной не должно быть горизонтальной линии');
   const trMatches = docHtml.match(/<tr style="[^"]*">/g) || [];
   assert.ok(trMatches.length >= 4, 'В Накладных должно быть минимум 4 строки (день + 2 товара 101 + 102)');
-  assert.equal(trMatches[1], trMatches[2], 'Обе строки одной накладной № 101 должны иметь одинаковый фон (без зебры внутри накладной)');
+  assert.equal(trMatches[1], '<tr style="">', 'У первой строки накладной № 101 не должно быть нижней линии');
+  assert.ok(trMatches[2].includes('border-bottom:1px solid') && !trMatches[2].includes('rgba(255,255,255,.04)'), 'У второй строки накладной № 101 тот же фон и разделитель конца блока');
   assert.ok(trMatches[3].includes('rgba(255,255,255,.04)'), 'Следующая накладная № 102 должна получить фон зебры');
 
   const multiBlob = ctx.window.TableViewer._test.createMultiXlsxBlob([
@@ -341,6 +343,6 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const multiText = Buffer.from(await multiBlob.arrayBuffer()).toString('utf8');
   assert.ok(multiText.includes('display="№ 101"'), 'для № 101 должна быть отдельная гиперссылка');
   assert.ok(multiText.includes('display="№ 102"'), 'для № 102 должна быть отдельная гиперссылка');
-  assert.ok(multiText.includes('FFF1F5F9'), 'в styles.xml должен быть цвет зебры #F1F5F9');
+  assert.ok(multiText.includes('FFE2E8F0'), 'в styles.xml должен быть цвет зебры #E2E8F0');
   assert.ok(multiText.includes('style="medium"'), 'в styles.xml должна быть жирная граница medium между блоками');
 });
