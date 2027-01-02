@@ -733,7 +733,7 @@
   };
   let html='';
   groups.forEach(gr=>{
-   html+='<div class="slog-day"><span>'+esc(gr.label)+'</span><b data-no-i18n="1">'+gr.items.length+'</b></div>';
+   html+='<div class="slog-day"><span>'+esc(gr.label)+'</span><b data-no-i18n="1">'+gr.items.length+'</b></div><div class="ios-grp-list slog-day-grp">';
    gr.items.forEach(x=>{
     const d=x.t?new Date(+x.t):null;
     const tm=d?(String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')):'—';
@@ -750,6 +750,7 @@
      +'<div class="slog-bot">'+(detHtml||'<div class="slog-det"></div>')+'<div class="slog-tags">'+tags+'</div></div>'
      +'</div></div>';
    });
+   html+='</div>';
   });
   box.innerHTML=html;
  }
