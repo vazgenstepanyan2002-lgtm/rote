@@ -348,6 +348,7 @@
   try{
    await firebase.database().ref('cars/'+targetCar).update({qty:null,docs:null,t:Date.now()});
    if(CAR_CODE===targetCar){
+    delete _curDocsCache[targetCar];
     _qtyBuf={};_qtyCar='';
     _manBuf={};_manCar='';
     B.forEach(c=>c.subs.forEach(s=>{s.qty=0;s.qty2=0}));
@@ -565,7 +566,16 @@
   root.addEventListener('input',e=>{if(e.target&&e.target.matches('[data-docsrch]')){applyDocFilter(e.target.value);return}if(e.target&&e.target.id==='bnSrch'){q=e.target.value.trim().toLowerCase();apply()}});
  }
  let CUR_VIEW={k:"cur",title:"Текущий месяц",rows:null};
- let _histDocsCache={};
+ let _histDocsCache={},_curDocsCache={};
+ function preloadCurDocs(car){
+  const c=car||CAR_CODE;
+  if(!c||!fbReady())return Promise.resolve(null);
+  return firebase.database().ref('cars/'+c+'/docs').once('value').then(snap=>{
+   const val=(snap&&typeof snap.val==='function'?snap.val():null)||{};
+   _curDocsCache[c]=val;
+   return val;
+  }).catch(()=>null);
+ }
  function buildArchiveDocsHtml(docsObj,loading){
   if(loading)return '<div class="sum-cat"><div class="sum-cat-h" style="cursor:default"><div class="sum-cat-l"><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Загрузка...</div></div></div></div></div>';
   const dObj=(docsObj&&typeof docsObj==='object')?docsObj:{};
@@ -656,8 +666,10 @@
   const isCur=!histKey;
   const cacheKey=histKey&&CAR_CODE?(CAR_CODE+'|'+histKey):'';
   const hasCached=cacheKey&&Object.prototype.hasOwnProperty.call(_histDocsCache,cacheKey);
+  const hasCurCached=isCur&&CAR_CODE&&Object.prototype.hasOwnProperty.call(_curDocsCache,CAR_CODE);
   if((histKey&&docsCount>0)||(isCur&&CAR_CODE&&fbReady())){
-   const docsBox='<div id="bnHistDocsBox">'+(histKey?buildArchiveDocsHtml(hasCached?_histDocsCache[cacheKey]:null,!hasCached):'')+'</div>';
+   const initDocsHtml=histKey?buildArchiveDocsHtml(hasCached?_histDocsCache[cacheKey]:null,!hasCached):(hasCurCached?buildArchiveDocsHtml(_curDocsCache[CAR_CODE],false):'');
+   const docsBox='<div id="bnHistDocsBox">'+initDocsHtml+'</div>';
    const idx=html.indexOf('<div class="sum-tools">');
    html=idx>=0?(html.slice(0,idx)+docsBox+html.slice(idx)):(html+docsBox);
   }
@@ -686,9 +698,13 @@
    const targetCar=CAR_CODE;
    firebase.database().ref('cars/'+targetCar+'/docs').once('value').then(snap=>{
     const val=(snap&&typeof snap.val==='function'?snap.val():null)||{};
+    _curDocsCache[targetCar]=val;
     if(CUR_VIEW.k==='cur'&&CAR_CODE===targetCar){
      const hd=g('bnHistDocsBox');
-     if(hd)hd.innerHTML=buildArchiveDocsHtml(val,false);
+     if(hd){
+      const nextHtml=buildArchiveDocsHtml(val,false);
+      if(hd.innerHTML!==nextHtml)hd.innerHTML=nextHtml;
+     }
     }
    }).catch(()=>{});
   }
@@ -731,6 +747,7 @@
    if(hasDocs)patch['histDocs/'+id]=rawDocs;
    await firebase.database().ref('cars/'+targetCar).update(patch);
    if(CAR_CODE===targetCar){
+    delete _curDocsCache[targetCar];
     _qtyBuf={};_qtyCar='';
     _manBuf={};_manCar='';
     HIST()[id]=rec;
@@ -751,6 +768,7 @@
  }
  function openSum(){
   if(window.checkUserPerm&&!checkUserPerm('bon_sum'))return;
+  preloadCurDocs(CAR_CODE);
   histView();
   const o=g('bnSm');
   if(window.bindSheetDrag)window.bindSheetDrag(o,o.querySelector('.bn-b'),o.querySelector('.bn-hd'),()=>closeSum(true));
