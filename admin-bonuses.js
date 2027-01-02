@@ -1084,14 +1084,13 @@ function drawTotals(){
   const draft=_tarState.draft,savedSnap=_tarState.savedSnap;
 
   const icSrch="<svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/></svg>";
-  g("view").innerHTML="<div class=\"sum-dash\"><div class=\"sum-lbl\">Тарифы бонусов</div><div class=\"sum-top\"><div><div style=\"font-size:13.5px;font-weight:600;color:#cbd5e1;line-height:1.35\" id=\"tarSub\"></div></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b data-no-i18n=\"1\">"+Object.keys(draft).length+"</b><span>позиций</span></div><div class=\"sum-kpi\"><b id=\"tarModKpi\" style=\"color:#fde047\" data-no-i18n=\"1\">0</b><span>изм.</span></div></div></div></div>"
+  g("view").innerHTML="<div class=\"tot-hero\"><div class=\"tot-hero-l\"><div class=\"tot-hero-lbl\">Тарифы бонусов</div><div class=\"tot-hero-val\" style=\"font-size:17px\"><span data-no-i18n=\"1\" style=\"color:#fff;font-weight:800\">"+Object.keys(draft).length+"</span> <span>поз.</span> · <b id=\"tarModKpi\" style=\"color:#fde047\" data-no-i18n=\"1\">0</b> <span>изм.</span></div><div class=\"tot-hero-sub\" id=\"tarSub\"></div></div></div>"
    +"<div class=\"tar-ctrl\">"
    +"<div class=\"tar-srch\"><span class=\"tar-srch-ic\">"+icSrch+"</span><input id=\"tarQ\" type=\"search\" placeholder=\"Поиск...\" value=\""+esc(_tarState.q)+"\"><button type=\"button\" id=\"tarQClr\" class=\"tar-srch-clr\""+(_tarState.q?"":" hidden")+">✕</button></div>"
-   +"<button type=\"button\" id=\"tarOnlyBtn\" class=\"tar-flt-btn\">Только изменённые</button>"
+   +"<button type=\"button\" id=\"tarOnlyBtn\" class=\"tar-flt-btn\">Только изм.</button>"
    +"</div>"
    +"<div id=\"tarList\" class=\"tar-list\"></div>"
    +"<div class=\"tar-foot\">"
-   +"<div class=\"tar-note\">Применяется сразу для текущих расчётов и новых накладных. Сохранённые архивы не меняются.</div>"
    +"<div class=\"tar-foot-acts\">"
    +"<button type=\"button\" id=\"tarResetAll\" class=\"tar-rst-btn\">↺ Сбросить всё</button>"
    +"<button type=\"button\" id=\"tarSaveBtn\" class=\"tar-save-btn\">Сохранить тарифы</button>"
