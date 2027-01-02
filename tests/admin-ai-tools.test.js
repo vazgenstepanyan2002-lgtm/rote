@@ -86,10 +86,10 @@ function createHarness(opts = {}) {
   return { Adm: ctx.window.Adm, writes, pushed, removed, setSubAdm: (v) => { subAdm = v; } };
 }
 
-test('admin-ai tools: AI_TOOLS содержит все 19 функций с валидной схемой parameters', () => {
+test('admin-ai tools: AI_TOOLS содержит все 25 функций с валидной схемой parameters', () => {
   const { Adm } = createHarness();
   assert.ok(Array.isArray(Adm.AI_TOOLS));
-  assert.equal(Adm.AI_TOOLS.length, 19);
+  assert.equal(Adm.AI_TOOLS.length, 25);
   const names = Array.from(Adm.AI_TOOLS.map(t => t.name)).sort();
   assert.deepEqual(names, [
     'add_ocr_rule',
@@ -100,8 +100,14 @@ test('admin-ai tools: AI_TOOLS содержит все 19 функций с ва
     'delete_delivery_idx',
     'delete_ocr_rule',
     'export_excel',
+    'find_nearest_crew',
+    'forget_note',
     'manage_crew',
+    'manual_bonus_adjust',
     'open_screen',
+    'recalc_ocr_docs',
+    'remember_note',
+    'search_archive',
     'send_chat',
     'send_dm',
     'send_dm_crew',
@@ -188,6 +194,16 @@ test('admin-ai tools: execAiAction блокирует субадмина и ко
 
   const crewRes = await h.Adm.execAiAction({ name: 'set_driver_crew', args: { driver_uid: 'u1', crew_code: '58' } });
   assert.ok(crewRes && crewRes.undo && crewRes.undo.kind === 'set');
+
+  await h.Adm.execAiAction({ name: 'remember_note', args: { text: 'У 57 ремонт до пятницы' } });
+  assert.ok(h.writes.some(w => w.op === 'set' && w.p.startsWith('labels/__aiMemory/')));
+
+  await h.Adm.execAiAction({ name: 'forget_note', args: { note_id: 'm_1' } });
+  assert.ok(h.removed.includes('labels/__aiMemory/m_1'));
+
+  await h.Adm.execAiAction({ name: 'manual_bonus_adjust', args: { crew_code: '57', category_code: 'door', zone: 1, delta_qty: 2, note: 'бонус' } });
+  assert.ok(h.writes.some(w => w.op === 'update' && w.p === 'cars/57'));
+
   assert.equal(typeof h.Adm.openAnalyticsModal, 'function');
   assert.equal((src.match(/querySelector\('#admAiMic'\)/g) || []).length, 1);
 });
