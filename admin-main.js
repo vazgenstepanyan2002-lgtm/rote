@@ -547,27 +547,23 @@
   const qn=S.ONL_Q.trim().toLowerCase(),FL2=qn?FL.filter(d=>(dispName(d)+' '+(d.u.car||'')+' '+devName(d.u.ua)).toLowerCase().includes(qn)):FL;
   const rowsHtml=(!FL2.length?'<div class="mut box">'+(L.length?'Ничего не найдено.':'Данных пока нет.')+'</div>':'')+FL2.map(d=>{
    const live=isLive(d),acc=accByUid(d.id),blk=!!((acc&&acc.blocked)||d.u.blocked);
-   const pill=(txt,st)=>'<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:8px;font-size:11px;font-weight:600;line-height:1.2;white-space:nowrap;'+st+'">'+txt+'</span>';
-   const pBase='background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);color:#cbd5e1;';
-   const pPin ='background:rgba(250,204,21,.12);border:1px solid rgba(250,204,21,.3);color:#fde047;font-weight:700;';
-   const pOn  ='background:rgba(16,185,129,.14);border:1px solid rgba(52,211,153,.32);color:#6ee7b7;';
-   const pAdr ='background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.28);color:#7dd3fc;';
-
    const sub=isSubAdm();
-   const row1=new Array(
-    pill('📱 '+esc(devInfo(d.u.ua)),pBase),
-    pill('🌐 '+esc((d.u.lang||'ru').toUpperCase()),pBase)
-   );
-   if(!sub&&acc&&acc.pin)row1.push(pill('🔑 '+esc(acc.pin),pPin));
-
    const car=String(d.u.car||'').toUpperCase();
-   const pCar=car?'background:rgba(16,185,129,.18);border:1px solid rgba(52,211,153,.45);color:#6ee7b7;font-weight:800;':'background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.35);color:#fbbf24;font-weight:700;';
-   const row2=new Array(
-    pill(live?'🟢 В сети':'🕒 '+esc(ago(d.u.t)),live?pOn:pBase),
-    pill('📦 '+esc(verFmt(d.u.v)),pBase)
-   );
-   if(d.u.addr!=null)row2.push(pill('📍 '+esc(d.u.addr),pAdr));
+   const metaParts=[
+    live?'<span class="u-live">В сети</span>':esc(ago(d.u.t)),
+    esc(devInfo(d.u.ua)),
+    esc((d.u.lang||'ru').toUpperCase()),
+    esc(String(verFmt(d.u.v)||'').replace(/.20dd/,''))
+   ].filter(Boolean);
+   const metaHtml='<div class="u-meta">'+metaParts.join('<span class="u-sep">·</span>')+'</div>';
+   const chips=[];
+   if(!sub&&acc&&acc.pin)chips.push('<span class="u-chip u-pin" data-no-i18n="1">🔑 '+esc(acc.pin)+'</span>');
+   if(d.u.addr!=null){const addrN=Number(d.u.addr)||0;chips.push('<span class="u-chip '+(addrN>0?'u-adr':'u-adr-z')+'">📍 '+esc(d.u.addr)+'</span>');}
    const pCfg=(S.LABELS&&S.LABELS.__push&&typeof S.LABELS.__push==='object')?S.LABELS.__push:null;
+   if(!sub&&pCfg&&(pCfg.enabled===false||(pCfg.off&&pCfg.off[d.id]))){
+    chips.push('<span class="u-chip u-off">🔕 Push выкл</span>');
+   }
+   const chipsHtml=chips.length?'<div class="u-chips">'+chips.join('')+'</div>':'';
    if(!sub&&pCfg&&(pCfg.enabled===false||(pCfg.off&&pCfg.off[d.id]))){
     row2.push(pill('🔕 Push выкл','background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#fca5a5;'));
    }
@@ -593,13 +589,14 @@
     ?'<button class="xb" style="background:rgba(16,185,129,.18);border-color:rgba(52,211,153,.4);color:#34d399;display:inline-flex;align-items:center;justify-content:center" data-act="block" data-id="'+esc(d.id)+'" data-key="'+esc(acc?acc.key:'')+'" data-blk="1" aria-label="Разблокировать">'+icOk+'</button>'
     :'<button class="xb" style="background:rgba(249,115,22,.16);border-color:rgba(249,115,22,.38);color:#fb923c;display:inline-flex;align-items:center;justify-content:center" data-act="block" data-id="'+esc(d.id)+'" data-key="'+esc(acc?acc.key:'')+'" data-blk="0" aria-label="Заблокировать">'+icBlk+'</button>');
    const delBtn=sub?'':'<button class="xb" style="display:inline-flex;align-items:center;justify-content:center" data-act="del" data-id="'+esc(d.id)+'" aria-label="Удалить">'+icX+'</button>';
-   const sumVal=car==="ADMIN"?'<span style="font-size:12px;font-weight:700;color:#94a3b8">Админ</span>':money(car ? Adm.parseCar(car).sum : d.cur.sum);
+   const rawSum=car==="ADMIN"?0:(car?Adm.parseCar(car).sum:d.cur.sum);
+   const isZeroOrAdm=car==="ADMIN"||!(Number(rawSum)>0);
+   const sumVal=car==="ADMIN"?'Админ':money(rawSum);
 
-   return '<div class="row'+(blk?' blk-row':'')+'" style="cursor:default"><span class="dot'+(live&&!blk?' on':'')+'"></span>'
-    +'<div class="rm"><div class="rt" style="margin-bottom:6px;display:flex;align-items:center;gap:6px"><div'+(sub?' style="min-width:0;flex:1"':' data-act="rename" data-id="'+esc(d.id)+'" style="min-width:0;flex:1;cursor:pointer"')+'>'+dispHtml(d)+blkBadge+'</div>'+permBtn+(car==="ADMIN"?(sub?'<span style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:11px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span></span>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;cursor:pointer;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span><span style="opacity:.65;font-size:10px">▾</span></button>'):car?'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(16,185,129,.16);border:1px solid rgba(52,211,153,.32);color:#6ee7b7;font-size:12.5px;font-weight:800;letter-spacing:.4px;cursor:pointer;line-height:1"><span style="font-size:14px">🚚</span><span data-no-i18n="1">'+esc(car)+'</span><span style="opacity:.65;font-size:10px">▾</span></button>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;background:rgba(245,158,11,.13);border:1px dashed rgba(251,191,36,.42);color:#fbbf24;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1"><span>🚚</span><span>Экипаж</span><span style="opacity:.7;font-size:10px">▾</span></button>')+'</div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:4px">'+row1.join('')+'</div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:4px">'+row2.join('')+'</div></div>'
-    +'<div class="rv">'+sumVal+'</div>'
+   return '<div class="row'+(blk?' blk-row':'')+'" style="cursor:default">'
+    +'<div class="rm"><div class="rt" style="margin-bottom:4px;display:flex;align-items:center;gap:6px"><span class="dot'+(live&&!blk?' on':'')+'"></span><div'+(sub?' style="min-width:0;flex:1"':' data-act="rename" data-id="'+esc(d.id)+'" style="min-width:0;flex:1;cursor:pointer"')+'>'+dispHtml(d)+blkBadge+'</div>'+permBtn+(car==="ADMIN"?(sub?'<span style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:11px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span></span>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;cursor:pointer;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span><span style="opacity:.65;font-size:10px">▾</span></button>'):car?'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(16,185,129,.16);border:1px solid rgba(52,211,153,.32);color:#6ee7b7;font-size:12.5px;font-weight:800;letter-spacing:.4px;cursor:pointer;line-height:1"><span style="font-size:14px">🚚</span><span data-no-i18n="1">'+esc(car)+'</span><span style="opacity:.65;font-size:10px">▾</span></button>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;background:rgba(245,158,11,.13);border:1px dashed rgba(251,191,36,.42);color:#fbbf24;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1"><span>🚚</span><span>Экипаж</span><span style="opacity:.7;font-size:10px">▾</span></button>')+'</div>'
+    +metaHtml+chipsHtml+'</div>'
+    +'<div class="rv'+(isZeroOrAdm?' rv-zero':'')+'">'+sumVal+'</div>'
     +dmBtn+editNameBtn+pinBtn+blkBtn+delBtn+'</div>';
   }).join('');
   const tail='</div>'+(L.length&&!isSubAdm()?'<div class="mut hint">Нажмите на имя водителя, чтобы задать префикс. Кнопка ✏️ меняет имя профиля.</div>':'');
