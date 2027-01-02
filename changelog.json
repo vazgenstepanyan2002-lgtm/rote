@@ -3,29 +3,34 @@
     "v": "20270102195844",
     "items": [
       {
-        "ru": "perf(bonus): предзагрузка и кэш накладных текущего месяца без скачка при открытии",
-        "hy": "perf (բոնուս). նախապես բեռնեք և պահեք ընթացիկ ամսվա հաշիվ-ապրանքագրերը առանց ցատկի բացման ժամանակ",
-        "en": "perf(bonus): preload and cache current month's invoices without jump when opening"
+        "ru": "Новый компактный дизайн админки и субадминки в стиле Telegram / iOS Dark с тёмным фоном и обновлённым порядком вкладок",
+        "hy": "Ադմինի և ենթաադմինի նոր կոմպակտ դիզայն Telegram / iOS Dark ոճով՝ մուգ ֆոնով և թարմացված ներդիրների դասավորությամբ",
+        "en": "New compact Telegram / iOS Dark design for Admin and Sub-admin panels with dark background and updated tab order"
       },
       {
-        "ru": "Откат изменений главного экрана админки",
-        "hy": "Հետադարձ փոփոխությունների հիմնական ադմինիստրատորի էկրանին",
-        "en": "Rolling back changes to the main admin screen"
+        "ru": "Объединённый раздел «Экипажи» с архивом экипажей, историей всех месяцев и чистым пустым состоянием",
+        "hy": "Միավորված «Անձնակազմեր» բաժին՝ անձնակազմերի արխիվով, բոլոր ամիսների պատմությամբ և կոկիկ դատարկ վիճակով",
+        "en": "Unified «Crews» section with crew archive, full multi-month history, and clean empty state"
       },
       {
-        "ru": "Компактный главный экран админки: 1-строчная шапка, 5 вкладок, меню, чип Excel и тихие нули",
-        "hy": "Կոմպակտ հիմնական ադմինիստրատորի էկրան՝ 1 տող վերնագիր, 5 ներդիր, մենյու, Excel չիպ և հանգիստ զրոներ",
-        "en": "Compact main admin screen: 1-line header, 5 tabs, menu, Excel chip and quiet zeros"
+        "ru": "Облачная синхронизация меток прочитанного в админке и субадминке — старые уведомления больше не возвращаются после переустановки",
+        "hy": "Կարդացվածի նշումների ամպային համաժամեցում ադմինում և ենթաադմինում․ հին ծանուցումներն այլևս չեն վերադառնում վերատեղադրումից հետո",
+        "en": "Cloud sync of read markers for Admin and Sub-admin — old notifications no longer reappear after reinstall"
       },
       {
-        "ru": "Палитра категорий из калькулятора Бонусы в админке",
-        "hy": "Կատեգորիաների ներկապնակ Բոնուսների հաշվիչից ադմինիստրատորի վահանակում",
-        "en": "Palette of categories from the Bonuses calculator in the admin panel"
+        "ru": "Обновлённые окна «Бонусы», «Итоги» и «Детализация» в едином стиле: показ накладных за текущий месяц с предзагрузкой без скачка",
+        "hy": "Թարմացված «Բոնուսներ», «Ամփոփում» և «Մանրամասներ» պատուհաններ միասնական ոճով․ ընթացիկ ամսվա ապրանքագրերի ցուցադրում առանց ցատկի",
+        "en": "Updated «Bonuses», «Totals», and «Details» windows in a unified style with preloaded current-month invoices and zero layout jump"
       },
       {
-        "ru": "Обычный вид подписей категорий товаров в накладных",
-        "hy": "Ապրանքների կատեգորիաների համար ապրանքագրերի ստորագրությունների սովորական տեսակը",
-        "en": "The usual type of signatures for product categories in invoices"
+        "ru": "Новое окно выбора языка в админке (как в основном приложении), исправленный свайп вниз и отключение случайного свайпа вкладок",
+        "hy": "Լեզվի ընտրության նոր պատուհան ադմինում (ինչպես հիմնական հավելվածում), շտկված ներքև սվայպ և անջատված պատահական ներդիրների սվայպ",
+        "en": "New language picker modal in Admin (matching the main app), smoother swipe-down dismissal, and disabled accidental tab swipes"
+      },
+      {
+        "ru": "История накладных и адресов по умолчанию свёрнута, а пустая «История адресов» скрывается автоматически",
+        "hy": "Ապրանքագրերի և հասցեների պատմությունը լռելյայն ծալված է, իսկ դատարկ «Հասցեների պատմությունը» ավտոմատ թաքցվում է",
+        "en": "Invoice and address history sections are collapsed by default, and empty Address History hides automatically"
       }
     ]
   },
