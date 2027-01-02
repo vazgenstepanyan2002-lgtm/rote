@@ -212,5 +212,7 @@ test('admin-bonuses.js и admin-main.js: атомарная работа с hist
   assert.match(admBon, /<div class=\\"tot-hero\\"><div class=\\"tot-hero-l\\"><div class=\\"tot-hero-lbl\\">/);
   assert.match(bonusJs, /<div class="sum-dash"><div class="sum-lbl">/);
   assert.match(bonusJs, /bnHistDocsBox/);
+  assert.match(bonusJs, /CUR_VIEW\.k==='cur'&&CAR_CODE===targetCar/);
+  assert.match(bonusJs, /firebase\.database\(\)\.ref\('cars\/'\+targetCar\+'\/docs'\)\.once\('value'\)/);
   assert.match(bonusJs, /#bnCats \.sum-cat/);
 });

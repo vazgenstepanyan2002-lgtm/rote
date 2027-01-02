@@ -648,10 +648,11 @@
   if(dt)dt.textContent=title||'Итоги';
   if(ds)ds.textContent=sub||'Детализация начислений';
   let html=buildModernDetail(rows,title,sub,false);
+  const isCur=!histKey;
   const cacheKey=histKey&&CAR_CODE?(CAR_CODE+'|'+histKey):'';
   const hasCached=cacheKey&&Object.prototype.hasOwnProperty.call(_histDocsCache,cacheKey);
-  if(histKey&&docsCount>0){
-   const docsBox='<div id="bnHistDocsBox">'+buildArchiveDocsHtml(hasCached?_histDocsCache[cacheKey]:null,!hasCached)+'</div>';
+  if((histKey&&docsCount>0)||(isCur&&CAR_CODE&&fbReady())){
+   const docsBox='<div id="bnHistDocsBox">'+(histKey?buildArchiveDocsHtml(hasCached?_histDocsCache[cacheKey]:null,!hasCached):'')+'</div>';
    const idx=html.indexOf('<div class="sum-tools">');
    html=idx>=0?(html.slice(0,idx)+docsBox+html.slice(idx)):(html+docsBox);
   }
@@ -676,6 +677,15 @@
      if(hd)hd.innerHTML='';
     }
    });
+  }else if(isCur&&CAR_CODE&&fbReady()){
+   const targetCar=CAR_CODE;
+   firebase.database().ref('cars/'+targetCar+'/docs').once('value').then(snap=>{
+    const val=(snap&&typeof snap.val==='function'?snap.val():null)||{};
+    if(CUR_VIEW.k==='cur'&&CAR_CODE===targetCar){
+     const hd=g('bnHistDocsBox');
+     if(hd)hd.innerHTML=buildArchiveDocsHtml(val,false);
+    }
+   }).catch(()=>{});
   }
  }
  function showMonth(k){
