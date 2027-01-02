@@ -1515,7 +1515,7 @@ function openSelectModal(){
   };
   const bindAdmSheetDrag = (overlay, onClose) => {
     if (!overlay || overlay._admDragBound) return;
-    const box = overlay.querySelector(".dlg") || overlay.firstElementChild;
+    const box = overlay.querySelector(".dlg, .tv-box") || overlay.firstElementChild;
     if (!box) return;
     overlay._admDragBound = true;
     let startY = 0, startX = 0, startT = 0, dy = 0, boxH = 420, touchId = null;
@@ -1531,7 +1531,7 @@ function openSelectModal(){
       overlay.style.pointerEvents = "";
       if (!keepAnimOff) overlay.classList.remove("sheet-dragging", "closing", "drag-closing");
     };
-    const HD_SEL = ".sum-hd, .ach-hd, .sel-hd, .aop-hd, .perm-hd, .ai-hd, .crew-hd";
+    const HD_SEL = ".sum-hd, .ach-hd, .sel-hd, .aop-hd, .perm-hd, .ai-hd, .crew-hd, .tv-hd";
     const paint = () => {
       dragRaf = 0;
       box.style.transform = "translate3d(0," + dy + "px,0)";
@@ -1652,6 +1652,8 @@ function openSelectModal(){
         });
       }
     }
+    const tv = document.getElementById("tvMdl");
+    if (tv) bindAdmSheetDrag(tv, () => { const b = tv.querySelector("#tvClose"); if (b) b.click(); else tv.remove(); });
   };
   const scheduleSync = () => { if (!rafId) rafId = requestAnimationFrame(sync); };
   new MutationObserver(scheduleSync).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
