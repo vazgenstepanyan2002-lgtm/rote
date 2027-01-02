@@ -189,4 +189,5 @@ test('admin-ai tools: execAiAction блокирует субадмина и ко
   const crewRes = await h.Adm.execAiAction({ name: 'set_driver_crew', args: { driver_uid: 'u1', crew_code: '58' } });
   assert.ok(crewRes && crewRes.undo && crewRes.undo.kind === 'set');
   assert.equal(typeof h.Adm.openAnalyticsModal, 'function');
+  assert.equal((src.match(/querySelector\('#admAiMic'\)/g) || []).length, 1);
 });

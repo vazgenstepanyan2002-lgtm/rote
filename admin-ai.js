@@ -1250,32 +1250,6 @@
     await ensureAiProjectData(false);
     if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
     snap = buildAdminSnapshot();
-    const micBtn = ov.querySelector('#admAiMic');
-  const SR = (typeof window !== 'undefined') && (window.SpeechRecognition || window.webkitSpeechRecognition);
-  let _rec = null;
-  if (micBtn && !SR) micBtn.hidden = true;
-  if (micBtn && SR) {
-   micBtn.onclick = () => {
-    if (_rec) { try { _rec.stop(); } catch (e) {} return; }
-    try {
-     const r = new SR();
-     const l = window.getLang ? window.getLang() : 'ru';
-     r.lang = l === 'hy' ? 'hy-AM' : l === 'en' ? 'en-US' : 'ru-RU';
-     r.interimResults = false;
-     r.maxAlternatives = 1;
-     _rec = r;
-     micBtn.classList.add('rec');
-     toast(trAdm('Слушаю...'));
-     r.onresult = ev => {
-      const txt = ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
-      if (txt && inp) { inp.value = (inp.value ? inp.value + ' ' : '') + txt.trim(); autoSize(); }
-     };
-     r.onerror = () => {};
-     r.onend = () => { _rec = null; micBtn.classList.remove('rec'); };
-     r.start();
-    } catch (e) { _rec = null; micBtn.classList.remove('rec'); }
-   };
-  }
   updAiSub();
    }
    const ansObj = await callGeminiAdmin((S.AI_HISTORY || []).filter(x => !x.err), snap, ctrl);
@@ -1327,32 +1301,6 @@
    await ensureAiProjectData(true);
    if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
    const snap = buildAdminSnapshot();
-   const micBtn = ov.querySelector('#admAiMic');
-  const SR = (typeof window !== 'undefined') && (window.SpeechRecognition || window.webkitSpeechRecognition);
-  let _rec = null;
-  if (micBtn && !SR) micBtn.hidden = true;
-  if (micBtn && SR) {
-   micBtn.onclick = () => {
-    if (_rec) { try { _rec.stop(); } catch (e) {} return; }
-    try {
-     const r = new SR();
-     const l = window.getLang ? window.getLang() : 'ru';
-     r.lang = l === 'hy' ? 'hy-AM' : l === 'en' ? 'en-US' : 'ru-RU';
-     r.interimResults = false;
-     r.maxAlternatives = 1;
-     _rec = r;
-     micBtn.classList.add('rec');
-     toast(trAdm('Слушаю...'));
-     r.onresult = ev => {
-      const txt = ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
-      if (txt && inp) { inp.value = (inp.value ? inp.value + ' ' : '') + txt.trim(); autoSize(); }
-     };
-     r.onerror = () => {};
-     r.onend = () => { _rec = null; micBtn.classList.remove('rec'); };
-     r.start();
-    } catch (e) { _rec = null; micBtn.classList.remove('rec'); }
-   };
-  }
   updAiSub();
    const subHist = (S.AI_HISTORY || []).slice(0, idx).filter(x => !x.err);
    const ansObj = await callGeminiAdmin(subHist, snap, ctrl);
@@ -1541,32 +1489,6 @@
    syncBtn.disabled = true;
    try {
     await ensureAiProjectData(true);
-    const micBtn = ov.querySelector('#admAiMic');
-  const SR = (typeof window !== 'undefined') && (window.SpeechRecognition || window.webkitSpeechRecognition);
-  let _rec = null;
-  if (micBtn && !SR) micBtn.hidden = true;
-  if (micBtn && SR) {
-   micBtn.onclick = () => {
-    if (_rec) { try { _rec.stop(); } catch (e) {} return; }
-    try {
-     const r = new SR();
-     const l = window.getLang ? window.getLang() : 'ru';
-     r.lang = l === 'hy' ? 'hy-AM' : l === 'en' ? 'en-US' : 'ru-RU';
-     r.interimResults = false;
-     r.maxAlternatives = 1;
-     _rec = r;
-     micBtn.classList.add('rec');
-     toast(trAdm('Слушаю...'));
-     r.onresult = ev => {
-      const txt = ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
-      if (txt && inp) { inp.value = (inp.value ? inp.value + ' ' : '') + txt.trim(); autoSize(); }
-     };
-     r.onerror = () => {};
-     r.onend = () => { _rec = null; micBtn.classList.remove('rec'); };
-     r.start();
-    } catch (e) { _rec = null; micBtn.classList.remove('rec'); }
-   };
-  }
   updAiSub();
     toast(trAdm('Данные обновлены'));
    } finally {
