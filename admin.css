@@ -1174,3 +1174,20 @@ body.adm-map-fs{overflow:hidden!important}
 .adm-lg-name{flex:1;font-size:15px;font-weight:600;color:#f1f5f9}
 .adm-lg-chk{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid rgba(148,163,184,.35);color:transparent;transition:.15s}
 .adm-lg-r button.on .adm-lg-chk{background:#38bdf8;border-color:#38bdf8;color:#06121f}
+/* Единый Telegram / iOS Dark стиль для Меню, смены пароля, чатов и Табеля */
+.sel-dlg{background:#111927!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:20px!important;overflow:hidden}
+.sel-hd{padding:12px 14px!important;background:#0f172a!important;border-bottom:1px solid rgba(255,255,255,.07)!important}
+.sel-x{width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;border-radius:50%!important;background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.1)!important;color:#e2e8f0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:14px!important}
+.sel-list{padding:12px!important;gap:8px!important}
+.sel-it{background:rgba(24,34,52,.88)!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:14px!important;padding:11px 12px!important}
+#pwOv .dlg{background:#111927!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:22px!important;padding:20px 16px 16px!important}
+#pwOv .dlg-inp{height:42px!important;border-radius:12px!important;background:#0b111d!important;border:1px solid rgba(255,255,255,.1)!important}
+#pwOv .dlg-act button{height:40px!important;border-radius:12px!important}
+#achOv .ach-box,#admDmOv .ach-box{background:#0b111d!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:22px!important;overflow:hidden}
+#achOv .ach-hd,#admDmOv .ach-hd{padding:12px 14px!important;background:#0f172a!important;border-bottom:1px solid rgba(255,255,255,.07)!important}
+#achOv .ach-x,#admDmOv .ach-x{width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;border-radius:50%!important;background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.1)!important;color:#e2e8f0!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;font-size:14px!important}
+#achOv .ach-ft,#admDmOv .ach-ft{padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))!important;background:#0f172a!important;border-top:1px solid rgba(255,255,255,.07)!important}
+#achOv .ach-inp,#admDmOv .ach-inp{height:40px!important;border-radius:20px!important;background:#0b111d!important;border:1px solid rgba(255,255,255,.1)!important;padding:0 14px!important}
+#achOv .ach-m,#admDmOv .ach-m{border-radius:16px!important;padding:9px 12px!important}
+.att-bar{background:rgba(12,19,34,.90)!important;border:1px solid rgba(148,163,184,.14)!important;border-radius:16px!important;padding:10px 12px!important}
+.att-tbl-w{background:rgba(12,19,34,.90)!important;border:1px solid rgba(148,163,184,.14)!important;border-radius:16px!important}

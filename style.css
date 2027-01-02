@@ -3746,3 +3746,14 @@ html.eb-upd-fade body>*:not(#updSplash){transition:opacity .38s cubic-bezier(.22
 #bnDocsMdl #bdList{padding:12px 14px 18px!important}
 #mPick .cm-b.bn-pk{background:#0f172a!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:20px!important;box-shadow:0 24px 56px rgba(0,0,0,.8)!important}
 #mPick .bn-pkr select,#mPick .bn-pkr input{height:40px!important;border-radius:11px!important;background:#0b111d!important;border:1px solid rgba(255,255,255,.1)!important;color:#f8fafc!important}
+/* Единый компактный стиль главного окна Бонусов (#bnMdl) */
+#bnMdl>.bn-b{background:#0b111d!important;border:1px solid rgba(255,255,255,.1)!important;box-shadow:0 24px 60px rgba(0,0,0,.85)!important}
+#bnMdl>.bn-b::before{display:none!important}
+#bnMdl>.bn-b>.bn-hd{padding:12px 14px!important;background:#0f172a!important;border-bottom:1px solid rgba(255,255,255,.07)!important}
+#bnMdl>.bn-b>.bn-hd .bn-x-btn{width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;border-radius:50%!important;background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.1)!important;color:#e2e8f0!important;font-size:14px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+#bnMdl>.bn-b>.bn-hd .bn-cam-btn{width:34px!important;height:34px!important;border-radius:11px!important}
+#bnList{padding:12px 14px!important;gap:9px!important}
+#bnList .bn-c{border-radius:15px!important;background:rgba(15,23,36,.92)!important;border:1px solid rgba(255,255,255,.08)!important;box-shadow:none!important}
+#bnMdl>.bn-b>.bn-ft{padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px))!important;background:#0f172a!important;border-top:1px solid rgba(255,255,255,.07)!important}
+#bnMdl>.bn-b>.bn-ft .bn-tr:first-child{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:13px;padding:8px 12px}
+#bnMdl>.bn-b>.bn-ft .bn-btns button{height:42px!important;border-radius:12px!important;font-size:13.5px!important}
