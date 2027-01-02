@@ -1521,13 +1521,15 @@ function openSelectModal(){
     let startY = 0, startX = 0, startT = 0, dy = 0, boxH = 420, touchId = null;
     let vY = 0, vT = 0, instVel = 0, dragging = false, dragRaf = 0, snapTimer = null;
     const cancelRaf = () => { if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; } };
-    const resetStyles = () => {
+    const resetStyles = keepAnimOff => {
       cancelRaf();
       box.style.transform = "";
       box.style.transition = "";
+      if (!keepAnimOff) box.style.removeProperty("animation");
       overlay.style.opacity = "";
       overlay.style.transition = "";
-      overlay.classList.remove("sheet-dragging", "drag-closing");
+      overlay.style.pointerEvents = "";
+      if (!keepAnimOff) overlay.classList.remove("sheet-dragging", "closing", "drag-closing");
     };
     const hasScrolledAncestor = (target) => {
       let el = target;
@@ -1540,14 +1542,15 @@ function openSelectModal(){
     const paint = () => {
       dragRaf = 0;
       box.style.transform = "translate3d(0," + dy + "px,0)";
-      overlay.style.opacity = String(Math.max(0.2, 1 - (dy / Math.max(200, boxH)) * 0.8));
+      const ratio = Math.min(1, dy / Math.max(200, boxH));
+      overlay.style.opacity = String(Math.max(0.15, 1 - ratio * 0.85));
     };
     const findTouch = list => {
       for (let i = 0; i < list.length; i++) if (list[i].identifier === touchId) return list[i];
       return null;
     };
     box.addEventListener("touchstart", e => {
-      if (e.touches.length !== 1 || overlay.classList.contains("drag-closing")) return;
+      if (e.touches.length !== 1 || overlay.classList.contains("closing") || overlay.classList.contains("drag-closing")) return;
       if (e.target && e.target.closest && e.target.closest("button, a, input, textarea, select, [contenteditable]")) return;
       if (hasScrolledAncestor(e.target)) return;
       if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
@@ -1571,6 +1574,7 @@ function openSelectModal(){
         if (curY > 7 && Math.abs(curY) > Math.abs(curX)) {
           dragging = true;
           overlay.classList.add("sheet-dragging");
+          box.style.setProperty("animation", "none", "important");
           box.style.transition = "none";
           overlay.style.transition = "none";
         } else if (Math.abs(curX) > 12 || curY < -8) {
@@ -1598,20 +1602,29 @@ function openSelectModal(){
       dragging = false; startT = 0; touchId = null;
       if (shouldClose) {
         overlay.classList.remove("sheet-dragging");
-        overlay.classList.add("drag-closing");
+        overlay.classList.add("closing", "drag-closing");
+        overlay.style.pointerEvents = "none";
         const rem = Math.max(0, boxH - dy);
-        const dur = Math.max(200, Math.min(320, Math.round(rem / Math.max(0.9, (instVel || 0.9) * 0.8))));
+        const dur = Math.max(260, Math.min(380, Math.round(rem / Math.max(0.85, (instVel || 0.85) * 0.75))));
+        box.style.transform = "translate3d(0," + dy + "px,0)";
+        void box.offsetWidth;
         box.style.transition = "transform " + dur + "ms cubic-bezier(.22,1,.36,1)";
         box.style.transform = "translate3d(0,100%,0)";
         overlay.style.transition = "opacity " + dur + "ms ease";
         overlay.style.opacity = "0";
-        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); if (typeof onClose === "function") onClose(); }, dur);
+        snapTimer = setTimeout(() => {
+          snapTimer = null;
+          if (typeof onClose === "function") onClose();
+          resetStyles(false);
+        }, dur + 25);
       } else {
-        box.style.transition = "transform 240ms cubic-bezier(.16,1,.3,1)";
+        box.style.transform = "translate3d(0," + dy + "px,0)";
+        void box.offsetWidth;
+        box.style.transition = "transform 320ms cubic-bezier(.22,1,.36,1)";
         box.style.transform = "translate3d(0,0,0)";
-        overlay.style.transition = "opacity 240ms ease";
+        overlay.style.transition = "opacity 280ms ease";
         overlay.style.opacity = "";
-        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 240);
+        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(true); }, 340);
       }
     };
     box.addEventListener("touchend", finish, { passive: true });
