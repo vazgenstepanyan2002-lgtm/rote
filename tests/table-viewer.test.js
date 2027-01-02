@@ -312,7 +312,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 7, sheets[1].mergeCols, 'Пусто', -1, sheets[1].centerCols, null);
   assert.ok(docHtml.includes('font-size:10px'), 'Адрес и телефон должны рендериться маленьким компактным шрифтом');
   assert.ok(docHtml.includes('#38bdf8') && docHtml.includes('text-align:center'), 'Номер накладной должен быть по центру сине-голубым цветом');
-  assert.ok(docHtml.includes('<b style="color:#38bdf8">1) </b>Кровать Луна') && docHtml.includes('<br><b style="color:#38bdf8">2) </b>Матрас Стандарт'), 'Товары одной накладной переносятся через <br> с сине-голубой нумерацией');
+  assert.ok(docHtml.includes('<b style="color:#38bdf8">1) </b>Кровать Луна') && docHtml.includes('margin-top:4px;') && docHtml.includes('<b style="color:#38bdf8">2) </b>Матрас Стандарт'), 'Товары одной накладной идут с отступом и сине-голубой нумерацией');
 
   const multiBlob = ctx.window.TableViewer._test.createMultiXlsxBlob([
     {

@@ -243,6 +243,7 @@
       let cw = w <= 3.6
         ? Math.max(4.4, +(w + 2.2).toFixed(1))
         : Math.max(6.0, Math.min(255, +(w + 3.2).toFixed(1)));
+      if (centerSet.has(i) && !(maxColWidths && maxColWidths[i] > 0)) cw = Math.min(255, +(cw + 3.0).toFixed(1));
       if (maxColWidths && maxColWidths[i] > 0 && cw > maxColWidths[i]) cw = maxColWidths[i];
       return `<col min="${i + 1}" max="${i + 1}" width="${cw}" bestFit="1" customWidth="1"/>`;
     }).join('') + '</cols>' : '';
@@ -317,7 +318,7 @@
         }
         const val = row && row[c] !== undefined && row[c] !== null ? row[c] : '';
         const isShort = widths[c] <= 3.5 && !(mColSet.has(c) && c > 0);
-        let styleId = isHead ? (isShort ? 2 : 1) : (isTot ? (isShort ? 4 : 3) : (isShort ? 5 : 0));
+        let styleId = isHead ? ((isShort || centerSet.has(c)) ? 2 : 1) : (isTot ? (isShort ? 4 : 3) : (isShort ? 5 : 0));
         if (mergeFirstCol && c === 0 && !isHead && !isTot) styleId = 6;
         if (mergeFirstCol && c === 0 && isHead) styleId = 2;
         const isNum = typeof val === 'number' && isFinite(val);
@@ -326,7 +327,7 @@
         else if (rType === 'hi') styleId = isNum ? (isFrac ? 17 : 13) : 12;
 
         if (isNum) {
-          if (rType === '' && !isHead && !isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 18 : 14;
+          if (rType === '' && !isHead && !isTot && (!isShort || colCount <= 4)) styleId = centerSet.has(c) ? 5 : (isFrac ? 18 : 14);
           if (isTot && (!isShort || colCount <= 4)) styleId = isFrac ? 19 : 15;
           cells.push(`<c r="${ref}" s="${resolveStyle(styleId, isZ, isStart, isEnd, isBlockRow)}"><v>${val}</v></c>`);
         } else {
@@ -364,9 +365,10 @@
             const parts = str.split('\n');
             const runs = parts.map((ln, li) => {
               const nl = li > 0 ? '\n' : '';
+              const gap = (li > 0 && /^\d+\)\s/.test(ln)) ? `<r><rPr><sz val="5"/><rFont val="Calibri"/></rPr><t xml:space="preserve">\n</t></r>` : '';
               const m = ln.match(/^(\d+\)\s)(.*)$/);
-              if (!m) return `<r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + ln)}</t></r>`;
-              return `<r><rPr><b/><sz val="11"/><color rgb="FF0284C7"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + m[1])}</t></r><r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(m[2])}</t></r>`;
+              if (!m) return gap + `<r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + ln)}</t></r>`;
+              return gap + `<r><rPr><b/><sz val="11"/><color rgb="FF0284C7"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + m[1])}</t></r><r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(m[2])}</t></r>`;
             });
             isXml = `<is>${runs.join('')}</is>`;
           }
@@ -376,7 +378,7 @@
       const rowAttr = (maxColWidths && (isHead || rType === 'cat'))
         ? ` r="${rNum}" ht="24" customHeight="1"`
         : ((!isHead && !isTot && rType === '' && maxLines > 1)
-          ? ` r="${rNum}" ht="${Math.round(maxLines * 15.5 + 8)}" customHeight="1"`
+          ? ` r="${rNum}" ht="${Math.round(maxLines * 15.5 + 14)}" customHeight="1"`
           : ` r="${rNum}"`);
       return `<row${rowAttr}>${cells.join('')}</row>`;
     }).join('');
@@ -1262,7 +1264,7 @@
         nameCol: 4,
         noTranslateCols: [1],
         mergeCols: null,
-        centerCols: [0, 3],
+        centerCols: [0, 3, 4, 5],
         maxColWidths: { 0: 32, 1: 68, 2: 36 },
         blockStyle: true
       });
@@ -1703,7 +1705,13 @@
                 : 'border-top:1px solid rgba(148,163,184,.2);border-bottom:1px solid rgba(148,163,184,.2);';
               const cellHtml = isNum
                 ? esc(fm(c))
-                : s.split('\n').map(ln => ln.replace(/^(\d+\)\s)(.*)$/, (all, n, rest) => `<b style="color:#38bdf8">${esc(n)}</b>${esc(rest)}`).replace(/^(?!<b style="color:#38bdf8">)(.*)$/, all => esc(all))).join('<br>');
+                : (isNumList
+                  ? s.split('\n').map((ln, li) => {
+                    const stGap = (li > 0 && /^\d+\)\s/.test(ln)) ? 'margin-top:4px;' : '';
+                    const inner = ln.replace(/^(\d+\)\s)(.*)$/, (all, n, rest) => `<b style="color:#38bdf8">${esc(n)}</b>${esc(rest)}`).replace(/^(?!<b style="color:#38bdf8">)(.*)$/, all => esc(all));
+                    return `<div style="${stGap}line-height:1.3">${inner}</div>`;
+                  }).join('')
+                  : esc(s).replace(/\n/g, '<br>'));
               return `<td style="padding:9px 14px;${wrapSt}vertical-align:middle;color:#cbd5e1;border-left:1px solid rgba(148,163,184,.2);border-right:1px solid rgba(148,163,184,.2);${hBorders}${isCtr ? 'text-align:center;' : (isNum ? 'text-align:right;' : 'text-align:left;')}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${cellHtml}</td>`;
             }).join('')}
           </tr>
