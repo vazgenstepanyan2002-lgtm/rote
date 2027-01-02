@@ -1513,6 +1513,112 @@ function openSelectModal(){
     if (btn) btn.click();
     else top.click();
   };
+  const bindAdmSheetDrag = (overlay, onClose) => {
+    if (!overlay || overlay._admDragBound) return;
+    const box = overlay.querySelector(".dlg") || overlay.firstElementChild;
+    if (!box) return;
+    overlay._admDragBound = true;
+    let startY = 0, startX = 0, startT = 0, dy = 0, boxH = 420, touchId = null;
+    let vY = 0, vT = 0, instVel = 0, dragging = false, dragRaf = 0, snapTimer = null;
+    const cancelRaf = () => { if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; } };
+    const resetStyles = () => {
+      cancelRaf();
+      box.style.transform = "";
+      box.style.transition = "";
+      overlay.style.opacity = "";
+      overlay.style.transition = "";
+      overlay.classList.remove("sheet-dragging", "drag-closing");
+    };
+    const hasScrolledAncestor = (target) => {
+      let el = target;
+      while (el && el !== box && el !== overlay) {
+        if (el.scrollHeight > el.clientHeight + 2 && el.scrollTop > 2) return true;
+        el = el.parentElement;
+      }
+      return false;
+    };
+    const paint = () => {
+      dragRaf = 0;
+      box.style.transform = "translate3d(0," + dy + "px,0)";
+      overlay.style.opacity = String(Math.max(0.2, 1 - (dy / Math.max(200, boxH)) * 0.8));
+    };
+    const findTouch = list => {
+      for (let i = 0; i < list.length; i++) if (list[i].identifier === touchId) return list[i];
+      return null;
+    };
+    box.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1 || overlay.classList.contains("drag-closing")) return;
+      if (e.target && e.target.closest && e.target.closest("button, a, input, textarea, select, [contenteditable]")) return;
+      if (hasScrolledAncestor(e.target)) return;
+      if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
+      cancelRaf();
+      const t = e.touches[0];
+      touchId = t.identifier;
+      startY = vY = t.clientY;
+      startX = t.clientX;
+      startT = vT = Date.now();
+      instVel = 0; dy = 0;
+      boxH = box.offsetHeight || 420;
+      dragging = false;
+    }, { passive: true });
+    box.addEventListener("touchmove", e => {
+      if (touchId === null || !startT) return;
+      const t = findTouch(e.touches);
+      if (!t) return;
+      const curY = t.clientY - startY, curX = t.clientX - startX;
+      const now = Date.now();
+      if (!dragging) {
+        if (curY > 7 && Math.abs(curY) > Math.abs(curX)) {
+          dragging = true;
+          overlay.classList.add("sheet-dragging");
+          box.style.transition = "none";
+          overlay.style.transition = "none";
+        } else if (Math.abs(curX) > 12 || curY < -8) {
+          startT = 0; touchId = null; return;
+        } else return;
+      }
+      if (e.cancelable) e.preventDefault();
+      dy = Math.max(0, curY);
+      const dtV = now - vT;
+      if (dtV >= 40) { instVel = (t.clientY - vY) / dtV; vY = t.clientY; vT = now; }
+      if (!dragRaf) dragRaf = requestAnimationFrame(paint);
+    }, { passive: false });
+    const finish = e => {
+      if (!dragging) { startT = 0; touchId = null; return; }
+      cancelRaf();
+      const dtV = Date.now() - vT;
+      if (dtV > 0 && e.changedTouches) {
+        const ct = findTouch(e.changedTouches);
+        if (ct) instVel = (ct.clientY - vY) / Math.max(1, dtV);
+      }
+      const distClose = dy > Math.min(120, boxH * 0.25);
+      const flickClose = dy > 28 && instVel > 0.35;
+      const pulledBack = instVel < -0.25;
+      const shouldClose = e.type !== "touchcancel" && !pulledBack && (distClose || flickClose);
+      dragging = false; startT = 0; touchId = null;
+      if (shouldClose) {
+        overlay.classList.remove("sheet-dragging");
+        overlay.classList.add("drag-closing");
+        const rem = Math.max(0, boxH - dy);
+        const dur = Math.max(200, Math.min(320, Math.round(rem / Math.max(0.9, (instVel || 0.9) * 0.8))));
+        box.style.transition = "transform " + dur + "ms cubic-bezier(.22,1,.36,1)";
+        box.style.transform = "translate3d(0,100%,0)";
+        overlay.style.transition = "opacity " + dur + "ms ease";
+        overlay.style.opacity = "0";
+        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); if (typeof onClose === "function") onClose(); }, dur);
+      } else {
+        box.style.transition = "transform 240ms cubic-bezier(.16,1,.3,1)";
+        box.style.transform = "translate3d(0,0,0)";
+        overlay.style.transition = "opacity 240ms ease";
+        overlay.style.opacity = "";
+        snapTimer = setTimeout(() => { snapTimer = null; resetStyles(); }, 240);
+      }
+    };
+    box.addEventListener("touchend", finish, { passive: true });
+    box.addEventListener("touchcancel", finish, { passive: true });
+  };
+  window.admBindSheetDrag = bindAdmSheetDrag;
+
   let ovSeq = 0, rafId = 0;
   const tracked = new Map();
   const sync = () => {
@@ -1525,6 +1631,7 @@ function openSelectModal(){
       }
     }
     for (const el of openSet) {
+      bindAdmSheetDrag(el, () => closeAdmOv(el));
       if (!tracked.has(el)) {
         const id = el.dataset.nbOvId || ("admOv:" + (++ovSeq));
         el.dataset.nbOvId = id;
@@ -1538,4 +1645,46 @@ function openSelectModal(){
   const scheduleSync = () => { if (!rafId) rafId = requestAnimationFrame(sync); };
   new MutationObserver(scheduleSync).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] });
   sync();
+
+  const viewEl = document.getElementById("view");
+  if (viewEl && viewEl.addEventListener) {
+    let swX = 0, swY = 0, swActive = false;
+    const hasHorizScroll = (target) => {
+      let el = target;
+      while (el && el !== viewEl) {
+        if (el.scrollWidth > el.clientWidth + 8) return true;
+        el = el.parentElement;
+      }
+      return false;
+    };
+    viewEl.addEventListener("touchstart", e => {
+      swActive = false;
+      if (e.touches.length !== 1) return;
+      if (getOpenOvs().length) return;
+      const curTab = window.Adm && window.Adm.S ? window.Adm.S.TAB : "";
+      if (curTab === "map" || curTab === "att") return;
+      if (e.target && e.target.closest && e.target.closest("input, textarea, select")) return;
+      if (hasHorizScroll(e.target)) return;
+      swX = e.touches[0].clientX;
+      swY = e.touches[0].clientY;
+      swActive = true;
+    }, { passive: true });
+    viewEl.addEventListener("touchend", e => {
+      if (!swActive || !e.changedTouches || !e.changedTouches.length) return;
+      swActive = false;
+      const dx = e.changedTouches[0].clientX - swX;
+      const dy = e.changedTouches[0].clientY - swY;
+      if (Math.abs(dx) < 65 || Math.abs(dx) <= Math.abs(dy) * 1.6) return;
+      const tabs = Array.from(document.querySelectorAll(".tabs button")).filter(b => !b.hidden && b.style.display !== "none");
+      if (tabs.length < 2) return;
+      const curTab = window.Adm && window.Adm.S ? window.Adm.S.TAB : "";
+      const idx = tabs.findIndex(b => b.dataset && b.dataset.tab === curTab);
+      if (idx < 0) return;
+      const nextIdx = dx < 0 ? idx + 1 : idx - 1;
+      if (nextIdx >= 0 && nextIdx < tabs.length) {
+        tabs[nextIdx].click();
+        if (window.Adm && typeof window.Adm.admVib === "function") window.Adm.admVib(8);
+      }
+    }, { passive: true });
+  }
 })();
