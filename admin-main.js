@@ -550,20 +550,14 @@
    const sub=isSubAdm();
    const car=String(d.u.car||'').toUpperCase();
    const metaParts=[
-    live?'<span class="u-live">В сети</span>':esc(ago(d.u.t)),
     esc(devInfo(d.u.ua)),
     esc((d.u.lang||'ru').toUpperCase()),
     esc(String(verFmt(d.u.v)||'').replace(/.20dd/,''))
    ].filter(Boolean);
-   const metaHtml='<div class="u-meta">'+metaParts.join('<span class="u-sep">·</span>')+'</div>';
-   const chips=[];
-   if(!sub&&acc&&acc.pin)chips.push('<span class="u-chip u-pin" data-no-i18n="1">🔑 '+esc(acc.pin)+'</span>');
-   if(d.u.addr!=null){const addrN=Number(d.u.addr)||0;chips.push('<span class="u-chip '+(addrN>0?'u-adr':'u-adr-z')+'">📍 '+esc(d.u.addr)+'</span>');}
    const pCfg=(S.LABELS&&S.LABELS.__push&&typeof S.LABELS.__push==='object')?S.LABELS.__push:null;
-   if(!sub&&pCfg&&(pCfg.enabled===false||(pCfg.off&&pCfg.off[d.id]))){
-    chips.push('<span class="u-chip u-off">🔕 Push выкл</span>');
-   }
-   const chipsHtml=chips.length?'<div class="u-chips">'+chips.join('')+'</div>':'';
+   const pushOffHtml=(!sub&&pCfg&&(pCfg.enabled===false||(pCfg.off&&pCfg.off[d.id])))?' <span class="u-chip u-off">🔕 Push выкл</span>':'';
+   const metaHtml='<div class="u-meta">'+metaParts.join('<span class="u-sep">·</span>')+pushOffHtml+'</div>';
+   const timeHtml='<span class="u-time'+(live?' live':'')+'">'+(live?'В сети':esc(ago(d.u.t)))+'</span>';
    if(!sub&&pCfg&&(pCfg.enabled===false||(pCfg.off&&pCfg.off[d.id]))){
     row2.push(pill('🔕 Push выкл','background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.3);color:#fca5a5;'));
    }
@@ -594,8 +588,8 @@
    const sumVal=car==="ADMIN"?'Админ':money(rawSum);
 
    return '<div class="row'+(blk?' blk-row':'')+'" style="cursor:default">'
-    +'<div class="rm"><div class="rt" style="margin-bottom:4px;display:flex;align-items:center;gap:6px"><span class="dot'+(live&&!blk?' on':'')+'"></span><div'+(sub?' style="min-width:0;flex:1"':' data-act="rename" data-id="'+esc(d.id)+'" style="min-width:0;flex:1;cursor:pointer"')+'>'+dispHtml(d)+blkBadge+'</div>'+permBtn+(car==="ADMIN"?(sub?'<span style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:11px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span></span>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;cursor:pointer;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span><span style="opacity:.65;font-size:10px">▾</span></button>'):car?'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(16,185,129,.16);border:1px solid rgba(52,211,153,.32);color:#6ee7b7;font-size:12.5px;font-weight:800;letter-spacing:.4px;cursor:pointer;line-height:1"><span style="font-size:14px">🚚</span><span data-no-i18n="1">'+esc(car)+'</span><span style="opacity:.65;font-size:10px">▾</span></button>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;background:rgba(245,158,11,.13);border:1px dashed rgba(251,191,36,.42);color:#fbbf24;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1"><span>🚚</span><span>Экипаж</span><span style="opacity:.7;font-size:10px">▾</span></button>')+'</div>'
-    +metaHtml+chipsHtml+'</div>'
+    +'<div class="rm"><div class="rt" style="margin-bottom:3px;display:flex;align-items:center;gap:6px"><span class="dot'+(live&&!blk?' on':'')+'"></span><div'+(sub?' style="min-width:0;flex:1;display:flex;align-items:baseline;gap:6px;overflow:hidden"':' data-act="rename" data-id="'+esc(d.id)+'" style="min-width:0;flex:1;display:flex;align-items:baseline;gap:6px;overflow:hidden;cursor:pointer"')+'><span class="u-nm">'+dispHtml(d)+'</span>'+blkBadge+timeHtml+'</div>'+permBtn+(car==="ADMIN"?(sub?'<span style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:11px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span></span>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(139,92,246,.16);border:1px solid rgba(167,139,250,.32);color:#c4b5fd;font-size:12.5px;font-weight:800;letter-spacing:.3px;cursor:pointer;line-height:1"><span style="font-size:13px">🛡️</span><span data-no-i18n="1">Admin</span><span style="opacity:.65;font-size:10px">▾</span></button>'):car?'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:10px;background:rgba(16,185,129,.16);border:1px solid rgba(52,211,153,.32);color:#6ee7b7;font-size:12.5px;font-weight:800;letter-spacing:.4px;cursor:pointer;line-height:1"><span style="font-size:14px">🚚</span><span data-no-i18n="1">'+esc(car)+'</span><span style="opacity:.65;font-size:10px">▾</span></button>':'<button type="button" data-act="setcar" data-id="'+esc(d.id)+'" style="flex-shrink:0;display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:10px;background:rgba(245,158,11,.13);border:1px dashed rgba(251,191,36,.42);color:#fbbf24;font-size:11.5px;font-weight:700;cursor:pointer;line-height:1"><span>🚚</span><span>Экипаж</span><span style="opacity:.7;font-size:10px">▾</span></button>')+'</div>'
+    +metaHtml+'</div>'
     +'<div class="rv'+(isZeroOrAdm?' rv-zero':'')+'">'+sumVal+'</div>'
     +dmBtn+editNameBtn+pinBtn+blkBtn+delBtn+'</div>';
   }).join('');
