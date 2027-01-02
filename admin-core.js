@@ -153,8 +153,16 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
  const SUB_LOG_SEEN_KEY='ADM_SUBLOG_SEEN';
  const subLogSeen=()=>{try{return +(localStorage.getItem(SUB_LOG_SEEN_KEY)||0)||0}catch(e){return 0}};
  const subLogUnread=()=>{if(isSubAdm()||!S.SUB_LOG.length)return 0;const s=subLogSeen();return S.SUB_LOG.filter(x=>(+x.t||0)>s).length};
+ function updMenuBdg(){
+  const mb=g('admMenuBdg');if(!mb)return;
+  const subN=isSubAdm()?0:subLogUnread();
+  const ocrN=typeof Adm.getOcrPending==='function'?Adm.getOcrPending().length:0;
+  const tot=subN+ocrN;
+  mb.hidden=!tot;
+  mb.textContent=tot>99?'99+':String(tot);
+ }
  function updSubLogBdg(){
-  const mb=g('admMenuBdg');if(mb)mb.hidden=true;
+  updMenuBdg();
   const b=g('subLogTabBdg');if(!b)return;
   if(isSubAdm()){b.hidden=true;return}
   const n=subLogUnread();
@@ -601,7 +609,7 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   DEFAULT_CREWS, CREW_OFF, WD_SHORT,
   isValidCrewCode, syncCrewsFromLabels, getCrewsConfigList, saveCrewsConfig,
   getCrewDefOff, getCrewOff, getCrewOffLbl, getCarsList,
-  SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updSubLogBdg, markSubLogSeen, logSubAct,
+  SUB_LOG_SEEN_KEY, subLogSeen, subLogUnread, updMenuBdg, updSubLogBdg, markSubLogSeen, logSubAct,
   OCR_CAT_NAMES, ADM_EMAIL, SUB_EMAIL, isSubAdm, admRawName, admTag,
   admVib, toast, showErr, denied,
   parseDev, accByUid, profName, dispName, dispHtml, srvNow, isLive, devs, aggMonths,

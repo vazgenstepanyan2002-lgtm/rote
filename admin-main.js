@@ -762,6 +762,7 @@
   if(sub&&S.SEL==='ADMIN')S.SEL='all';
   if(auth.currentUser&&!auth.currentUser.isAnonymous&&!g('panel').hidden)syncTabSubscriptions();
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',!!b.dataset.tab&&b.dataset.tab===S.TAB));
+  const mb=g('admMenuBtn');if(mb)mb.classList.toggle('on',['ocr','tariffs','sublog','ver','diag'].includes(S.TAB));
   const st=window.scrollY;
   const keepAttScroll=S.TAB==='att'&&!!g('attWrap');
   if(S.TAB!=='map'&&typeof Adm.destroyMap==='function')Adm.destroyMap();
@@ -1408,8 +1409,7 @@ function openSelectModal(){
   else if(a==='att-csv'){Adm.attExportCsv()}
   else if(a==='att-copy'){Adm.attCopyReport()}
  });
- document.querySelectorAll('.tabs button').forEach(b=>b.onclick=async ()=>{
-  const nextTab=b.dataset.tab;
+ async function switchTab(nextTab){
   if(!nextTab||nextTab===S.TAB)return;
   if(isSubAdm()&&(nextTab==='crews'||nextTab==='sublog'))return;
   if(S.TAB==='tariffs'&&typeof Adm.hasUnsavedTariffs==='function'&&Adm.hasUnsavedTariffs()){
@@ -1419,7 +1419,9 @@ function openSelectModal(){
   }
   S.TAB=nextTab;
   draw();
- });
+ }
+ Adm.switchTab=switchTab;
+ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
 
  // ===== Вход и выход =====
  const AUTH_ERR={
