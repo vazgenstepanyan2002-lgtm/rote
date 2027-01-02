@@ -1531,14 +1531,7 @@ function openSelectModal(){
       overlay.style.pointerEvents = "";
       if (!keepAnimOff) overlay.classList.remove("sheet-dragging", "closing", "drag-closing");
     };
-    const hasScrolledAncestor = (target) => {
-      let el = target;
-      while (el && el !== box && el !== overlay) {
-        if (el.scrollHeight > el.clientHeight + 2 && el.scrollTop > 2) return true;
-        el = el.parentElement;
-      }
-      return false;
-    };
+    const HD_SEL = ".sum-hd, .ach-hd, .sel-hd, .aop-hd, .perm-hd, .ai-hd, .crew-hd";
     const paint = () => {
       dragRaf = 0;
       box.style.transform = "translate3d(0," + dy + "px,0)";
@@ -1552,10 +1545,15 @@ function openSelectModal(){
     box.addEventListener("touchstart", e => {
       if (e.touches.length !== 1 || overlay.classList.contains("closing") || overlay.classList.contains("drag-closing")) return;
       if (e.target && e.target.closest && e.target.closest("button, a, input, textarea, select, [contenteditable]")) return;
-      if (hasScrolledAncestor(e.target)) return;
+      const hd = box.querySelector(HD_SEL);
+      const t0 = e.touches[0];
+      const inTopZone = hd
+        ? !!(e.target && e.target.closest && e.target.closest(HD_SEL))
+        : (t0.clientY - box.getBoundingClientRect().top <= 76);
+      if (!inTopZone) return;
       if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
       cancelRaf();
-      const t = e.touches[0];
+      const t = t0;
       touchId = t.identifier;
       startY = vY = t.clientY;
       startX = t.clientX;
