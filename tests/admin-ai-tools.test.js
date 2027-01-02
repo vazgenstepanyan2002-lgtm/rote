@@ -182,6 +182,11 @@ test('admin-ai tools: execAiAction блокирует субадмина и ко
   await h.Adm.execAiAction({ name: 'clear_client_errors', args: { confirm: true } });
   assert.ok(h.removed.includes('clientErrors'));
 
-  await h.Adm.execAiAction({ name: 'set_tariff', args: { category_code: 'door', p1: 120, p2: 180 } });
+  const tarRes = await h.Adm.execAiAction({ name: 'set_tariff', args: { category_code: 'door', p1: 120, p2: 180 } });
   assert.ok(h.writes.some(w => w.op === 'set' && w.p === 'config/tariffs/door' && w.v.p1 === 120 && w.v.p2 === 180));
+  assert.ok(tarRes && tarRes.undo && tarRes.undo.kind === 'tariff');
+
+  const crewRes = await h.Adm.execAiAction({ name: 'set_driver_crew', args: { driver_uid: 'u1', crew_code: '58' } });
+  assert.ok(crewRes && crewRes.undo && crewRes.undo.kind === 'set');
+  assert.equal(typeof h.Adm.openAnalyticsModal, 'function');
 });

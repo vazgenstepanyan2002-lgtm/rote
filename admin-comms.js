@@ -1060,6 +1060,7 @@
   const lName=curL==='hy'?'Հայերեն':(curL==='en'?'English':'Русский');
   const ov=document.createElement('div');ov.className='ov';
   const items='<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык</div><div class="sel-it-sb" data-no-i18n="1">'+lName+'</div></div></div></div>'
+   +(!isSubAdm()?'<div class="sel-it" data-op="anl"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(139,92,246,.16);border-color:rgba(167,139,250,.4);color:#ddd6fe">📊</span><div><div class="sel-it-nm">Аналитика</div><div class="sel-it-sb">Графики и итоги за месяц</div></div></div></div>':'')
    +'<div class="sel-it" data-op="pw"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.38);color:#fde047">🔑</span><div><div class="sel-it-nm">Сменить пароль</div><div class="sel-it-sb">'+(u&&u.email?'<span data-no-i18n="1">'+esc(u.email)+'</span>':'Безопасность аккаунта')+'</div></div></div></div>'
    +'<div class="sel-it" data-op="out" style="border-color:rgba(239,68,68,.3)"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.38);color:#f87171">🚪</span><div><div class="sel-it-nm" style="color:#fca5a5">Выйти из админки</div><div class="sel-it-sb">Завершить текущую сессию</div></div></div></div>';
   ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>⚙️ Меню управления</b><button type="button" class="sel-x">✕</button></div><div class="sel-list">'+items+'</div></div>';
@@ -1072,6 +1073,7 @@
    const op=it.dataset.op;
    close();
    if(op==='push-mgr'){openPushMgrModal()}
+   else if(op==='anl'){if(typeof Adm.openAnalyticsModal==='function')Adm.openAnalyticsModal()}
    else if(op==='lang'){openAdmLangModal()}
    else if(op==='pw'){openChangePw()}
    else if(op==='out'){
