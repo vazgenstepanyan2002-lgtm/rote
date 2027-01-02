@@ -101,12 +101,16 @@
     return tokens.every(t=>hay.includes(t));
    }):allKeys;
    if(!keys.length){box.innerHTML='<div class="empty-box">'+(allKeys.length?'Ничего не найдено по запросу.':'Словарь пуст. Правила появятся после сканирования накладных или добавления вручную.')+'</div>';return;}
-   box.innerHTML='<div class="ios-grp-list">'+keys.map(k=>{
-    const cd=S.OCR_MAP[k];
-    return '<div class="ocr-rule-row" data-act="ocr-edit" data-k="'+esc(k)+'">'
-     +'<div class="rm"><div class="ocr-rule-t" data-no-i18n="1">'+esc(k)+'</div>'
-     +'<div class="ocr-rule-c">'+esc(OCR_CAT_NAMES[cd]||cd)+'</div></div>'
-     +'<button type="button" class="ocr-del-btn" data-act="ocr-del" data-k="'+esc(k)+'" aria-label="Удалить">✕</button></div>';
+   const icEd='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+   box.innerHTML='<div class="ocr-list">'+keys.map(k=>{
+    const cd=S.OCR_MAP[k],pk=String(cd||'').split('_')[0]||'other';
+    return '<div class="ocr-card" data-pk="'+esc(pk)+'" data-act="ocr-edit" data-k="'+esc(k)+'">'
+     +'<div class="rm"><div class="ocr-rule-t" data-no-i18n="1">'+esc(k.replace(/_/g,' '))+'</div>'
+     +'<div class="ocr-chip">'+esc(OCR_CAT_NAMES[cd]||cd)+'</div></div>'
+     +'<div class="ocr-acts">'
+     +'<button type="button" class="ocr-act-btn ed" data-act="ocr-edit" data-k="'+esc(k)+'" aria-label="Изменить">'+icEd+'</button>'
+     +'<button type="button" class="ocr-act-btn dl" data-act="ocr-del" data-k="'+esc(k)+'" aria-label="Удалить">✕</button>'
+     +'</div></div>';
    }).join('')+'</div>';
   };
   if(wasFocused&&g('ocrRulesList')){renderList();return;}
