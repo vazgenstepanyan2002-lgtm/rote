@@ -98,13 +98,13 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 /* Сбалансированная сетка 4+4 для субадмина */
 .tabs.sub-tabs{grid-template-columns:repeat(12,1fr)}
 .tabs.sub-tabs button[data-tab="online"]{grid-column:span 3;order:1}
-.tabs.sub-tabs button[data-tab="map"]{grid-column:span 3;order:2}
-.tabs.sub-tabs button[data-tab="att"]{grid-column:span 3;order:3}
-.tabs.sub-tabs button[data-tab="totals"]{grid-column:span 3;order:4}
-.tabs.sub-tabs button[data-tab="ocr"]{grid-column:span 3;order:5}
-.tabs.sub-tabs button[data-tab="ver"]{grid-column:span 3;order:6}
-.tabs.sub-tabs button[data-tab="tariffs"]{grid-column:span 3;order:7}
-.tabs.sub-tabs button[data-tab="diag"]{grid-column:span 3;order:8}
+.tabs.sub-tabs button[data-tab="totals"]{grid-column:span 3;order:2}
+.tabs.sub-tabs button[data-tab="ocr"]{grid-column:span 3;order:3}
+.tabs.sub-tabs button[data-tab="tariffs"]{grid-column:span 3;order:4}
+.tabs.sub-tabs button[data-tab="att"]{grid-column:span 3;order:5}
+.tabs.sub-tabs button[data-tab="map"]{grid-column:span 3;order:6}
+.tabs.sub-tabs button[data-tab="diag"]{grid-column:span 3;order:7}
+.tabs.sub-tabs button[data-tab="ver"]{grid-column:span 3;order:8}
 
 /* Плитки статистики */
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:13px}

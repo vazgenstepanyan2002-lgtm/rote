@@ -704,7 +704,7 @@
   updSubLogBdg();
   updTarTabBdg();
   const sub=isSubAdm();
-  if(sub&&(S.TAB==='crews'||S.TAB==='sublog'))S.TAB='online';
+  if(sub&&(S.TAB==='crews'||S.TAB==='sublog'||S.TAB==='push'))S.TAB='online';
   if(S.TAB!=='sublog')S.SUB_LOG_OPEN=false;
   if(_nbLastTab===null){_nbLastTab=S.TAB}
   else if(S.TAB!==_nbLastTab){
@@ -1493,7 +1493,7 @@ function openSelectModal(){
  document.querySelectorAll('.tabs button').forEach(b=>b.onclick=async ()=>{
   const nextTab=b.dataset.tab;
   if(!nextTab||nextTab===S.TAB)return;
-  if(isSubAdm()&&(nextTab==='crews'||nextTab==='sublog'))return;
+  if(isSubAdm()&&(nextTab==='crews'||nextTab==='sublog'||nextTab==='push'))return;
   if(S.TAB==='tariffs'&&typeof Adm.hasUnsavedTariffs==='function'&&Adm.hasUnsavedTariffs()){
    const ok=await ask('Есть несохранённые изменения тарифов. Перейти без сохранения?',{title:'Несохранённые правки',okText:'Перейти',danger:true});
    if(!ok)return;
@@ -1742,44 +1742,5 @@ function openSelectModal(){
   sync();
 
   const viewEl = document.getElementById("view");
-  if (viewEl && viewEl.addEventListener) {
-    let swX = 0, swY = 0, swActive = false;
-    const hasHorizScroll = (target) => {
-      let el = target;
-      while (el && el !== viewEl) {
-        if (el.scrollWidth > el.clientWidth + 8) return true;
-        el = el.parentElement;
-      }
-      return false;
-    };
-    viewEl.addEventListener("touchstart", e => {
-      swActive = false;
-      if (e.touches.length !== 1) return;
-      if (getOpenOvs().length) return;
-      const curTab = window.Adm && window.Adm.S ? window.Adm.S.TAB : "";
-      if (curTab === "map" || curTab === "att") return;
-      if (e.target && e.target.closest && e.target.closest("input, textarea, select")) return;
-      if (hasHorizScroll(e.target)) return;
-      swX = e.touches[0].clientX;
-      swY = e.touches[0].clientY;
-      swActive = true;
-    }, { passive: true });
-    viewEl.addEventListener("touchend", e => {
-      if (!swActive || !e.changedTouches || !e.changedTouches.length) return;
-      swActive = false;
-      const dx = e.changedTouches[0].clientX - swX;
-      const dy = e.changedTouches[0].clientY - swY;
-      if (Math.abs(dx) < 65 || Math.abs(dx) <= Math.abs(dy) * 1.6) return;
-      const tabs = Array.from(document.querySelectorAll(".tabs button")).filter(b => !b.hidden && b.style.display !== "none");
-      if (tabs.length < 2) return;
-      const curTab = window.Adm && window.Adm.S ? window.Adm.S.TAB : "";
-      const idx = tabs.findIndex(b => b.dataset && b.dataset.tab === curTab);
-      if (idx < 0) return;
-      const nextIdx = dx < 0 ? idx + 1 : idx - 1;
-      if (nextIdx >= 0 && nextIdx < tabs.length) {
-        tabs[nextIdx].click();
-        if (window.Adm && typeof window.Adm.admVib === "function") window.Adm.admVib(8);
-      }
-    }, { passive: true });
-  }
+  // Горизонтальный свайп вкладок отключён по запросу пользователя
 })();
