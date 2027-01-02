@@ -1039,7 +1039,11 @@
   'Восстановить из архива':['Վերականգնել արխիվից','Restore from archive'],
   'Ранее уже была доставка по этому адресу':['Այս հասցեով նախկինում արդեն առաքում է եղել','A delivery was previously made to this address'],
   'Ранее уже была доставка по этому номеру':['Այս համարով նախկինում արդեն առաքում է եղել','A delivery was previously made to this phone number'],
-  'Ранее уже была доставка по этому адресу и номеру':['Այս հասցեով և համարով նախկինում արդեն առաքում է եղել','A delivery was previously made to this address and phone number']
+  'Ранее уже была доставка по этому адресу и номеру':['Այս հասցեով և համարով նախկինում արդեն առաքում է եղել','A delivery was previously made to this address and phone number'],
+  'База адресов и телефонов':['Հասցեների և հեռախոսների բազա','Addresses & phones database'],
+  'Очистить раздел':['Մաքրել բաժինը','Clear section'],
+  'Поиск по номеру, адресу, экипажу...':['Որոնում համարով, հասցեով, անձնակազմով...','Search by phone, address, crew...'],
+  'Записей пока нет':['Գրառումներ դեռ չկան','No records yet']
  };
 
  const _tcCache={hy:new Map(),en:new Map()};

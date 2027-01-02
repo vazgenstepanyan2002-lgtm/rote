@@ -71,9 +71,11 @@
   const allKeys=Object.keys(S.OCR_MAP).filter(k=>S.OCR_MAP[k]&&OCR_CAT_NAMES[S.OCR_MAP[k]]).sort();
   const icRef='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
   const icAdd='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  const icPin='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>';
+  const dlvBtn='<button type="button" class="tot-xl-btn bl" data-act="ocr-dlvidx" aria-label="База адресов и телефонов" title="База адресов и телефонов">'+icPin+'<span>Адреса</span></button>';
   const recalcBtn=!isSubAdm()?'<button type="button" class="tot-xl-btn" data-act="ocr-recalc" aria-label="Пересчитать" title="Пересчитать">'+icRef+'<span>Пересчёт</span></button>':'';
   const addBtn='<button type="button" class="tot-xl-btn em" data-act="ocr-add">'+icAdd+'<span>Добавить</span></button>';
-  let h='<div class="tot-hero"><div class="tot-hero-l"><div class="tot-hero-lbl">Словарь накладных</div><div class="tot-hero-val">'+allKeys.length+' <span>правил</span></div></div><div class="ocr-hd-acts">'+recalcBtn+addBtn+'</div></div>';
+  let h='<div class="tot-hero"><div class="tot-hero-l"><div class="tot-hero-lbl">Словарь накладных</div><div class="tot-hero-val">'+allKeys.length+' <span>правил</span></div></div><div class="ocr-hd-acts">'+dlvBtn+recalcBtn+addBtn+'</div></div>';
   if(pendList.length){
    h+='<div class="sec" style="color:#fde047">🧾 Ожидают подтверждения ('+pendList.length+')</div>';
    h+=pendList.map(({uid,k,p})=>{
@@ -245,5 +247,100 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
  }
  
 
- Object.assign(Adm, { isStaleOcrPending, getOcrPending, clearOcrPruneCache, pruneStaleOcrPending, updOcrTabBdg, drawOcr, openOcrRuleModal, ocrNorm, OCR_HY_KW });
+ function openDeliveryIdxModal(){
+  const old=g('admDlvIdxOv');if(old)old.remove();
+  const canDel=!isSubAdm();
+  let tab='phones',q='',data={phones:{},addrs:{}},loaded=false;
+  const fmtPh=k=>/^\d{8}$/.test(k)?('0'+k.slice(0,2)+' '+k.slice(2,4)+' '+k.slice(4,6)+' '+k.slice(6,8)):k;
+  const ov=document.createElement('div');ov.id='admDlvIdxOv';ov.className='ov';
+  ov.innerHTML='<div class="dlg didx-box">'
+   +'<div class="sel-hd"><div><b>📍 База адресов и телефонов</b><small id="didxSub" style="display:block;font-size:11.5px;color:#94a3b8;margin-top:2px">Загрузка...</small></div><button type="button" class="sel-x" aria-label="Закрыть">✕</button></div>'
+   +'<div class="didx-bar">'
+   +'<div class="didx-seg"><button type="button" class="on" data-t="phones">Телефоны (0)</button><button type="button" data-t="addrs">Адреса (0)</button></div>'
+   +'<input id="didxSrch" class="sum-srch ocr-srch" type="search" placeholder="Поиск по номеру, адресу, экипажу...">'
+   +'</div>'
+   +'<div class="didx-list" id="didxList"><div class="empty-box">Загрузка...</div></div>'
+   +(canDel?'<div class="didx-ft" id="didxFt" hidden><button type="button" class="didx-clr" id="didxClr">Очистить раздел</button></div>':'')
+   +'</div>';
+  document.body.appendChild(ov);
+  const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
+  ov.querySelector('.sel-x').onclick=close;
+  ov.onclick=e=>{if(e.target===ov)close()};
+  const draw=()=>{
+   const phObj=data.phones||{},adObj=data.addrs||{};
+   const phCnt=Object.keys(phObj).length,adCnt=Object.keys(adObj).length;
+   const bPh=ov.querySelector('.didx-seg button[data-t="phones"]');
+   const bAd=ov.querySelector('.didx-seg button[data-t="addrs"]');
+   if(bPh){bPh.textContent='Телефоны ('+phCnt+')';bPh.classList.toggle('on',tab==='phones')}
+   if(bAd){bAd.textContent='Адреса ('+adCnt+')';bAd.classList.toggle('on',tab==='addrs')}
+   const sub=ov.querySelector('#didxSub');
+   if(sub)sub.textContent=loaded?('Телефонов: '+phCnt+' · Адресов: '+adCnt):'Загрузка...';
+   const curObj=tab==='phones'?phObj:adObj;
+   const curCnt=Object.keys(curObj).length;
+   const ft=ov.querySelector('#didxFt');
+   if(ft)ft.hidden=!loaded||!curCnt;
+   const listBox=ov.querySelector('#didxList');
+   if(!listBox||!loaded)return;
+   const ql=q.trim().toLowerCase();
+   const entries=Object.keys(curObj).map(k=>({k,rec:curObj[k]||{}})).sort((a,b)=>(+b.rec.t||0)-(+a.rec.t||0)).filter(({k,rec})=>{
+    if(!ql)return true;
+    const label=tab==='phones'?fmtPh(k):k.replace(/_/g,'/');
+    const hay=(k+' '+label+' '+(rec.car||'')+' '+(rec.by||'')+' '+(rec.doc||'')).toLowerCase();
+    return hay.includes(ql);
+   });
+   if(!entries.length){
+    listBox.innerHTML='<div class="empty-box">'+(ql?'Ничего не найдено':'Записей пока нет')+'</div>';
+    return;
+   }
+   listBox.innerHTML=entries.map(({k,rec})=>{
+    const title=tab==='phones'?fmtPh(k):k.replace(/_/g,'/');
+    const dt=rec.t?new Date(+rec.t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'';
+    const meta=[];
+    if(rec.car)meta.push('Экипаж '+String(rec.car));
+    if(rec.by)meta.push(String(rec.by));
+    if(dt)meta.push(dt);
+    if(rec.doc&&rec.doc!=='—')meta.push('№ '+String(rec.doc));
+    const delBtn=canDel?'<button type="button" class="ocr-act-btn dl" data-didx-del="'+esc(k)+'" aria-label="Удалить">✕</button>':'';
+    return '<div class="didx-it"><div class="didx-m"><div class="didx-t" data-no-i18n="1">'+esc(title)+'</div><div class="didx-s" data-no-i18n="1">'+esc(meta.join(' · '))+'</div></div>'+delBtn+'</div>';
+   }).join('');
+  };
+  ov.querySelector('.didx-seg').onclick=e=>{
+   const b=e.target.closest('button[data-t]');if(!b)return;
+   tab=b.dataset.t;draw();
+  };
+  const srch=ov.querySelector('#didxSrch');
+  if(srch)srch.oninput=e=>{q=e.target.value||'';draw()};
+  ov.querySelector('#didxList').onclick=async e=>{
+   const b=e.target.closest('[data-didx-del]');if(!b||!canDel)return;
+   const k=b.dataset.didxDel;if(!k)return;
+   if(!await ask('Удалить запись из базы доставок?',{title:'Удаление',okText:'Удалить',danger:true}))return;
+   try{
+    await db.ref('deliveryIdx/'+tab+'/'+k).remove();
+    if(data[tab])delete data[tab][k];
+    draw();toast('Запись удалена');
+   }catch(err){toast('Ошибка удаления',true)}
+  };
+  const clrBtn=ov.querySelector('#didxClr');
+  if(clrBtn)clrBtn.onclick=async()=>{
+   if(!canDel)return;
+   const label=tab==='phones'?'Телефоны':'Адреса';
+   if(!await ask('Очистить все записи в разделе «'+label+'»?',{title:'Очистка базы',okText:'Очистить',danger:true}))return;
+   try{
+    await db.ref('deliveryIdx/'+tab).remove();
+    data[tab]={};draw();toast('Раздел очищен');
+   }catch(err){toast('Ошибка удаления',true)}
+  };
+  requestAnimationFrame(()=>ov.classList.add('show'));
+  db.ref('deliveryIdx').once('value').then(snap=>{
+   const v=(snap&&typeof snap.val==='function'?snap.val():null)||{};
+   data={phones:(v.phones&&typeof v.phones==='object')?v.phones:{},addrs:(v.addrs&&typeof v.addrs==='object')?v.addrs:{}};
+   loaded=true;draw();
+  }).catch(()=>{
+   loaded=true;
+   const lb=ov.querySelector('#didxList');
+   if(lb)lb.innerHTML='<div class="empty-box">Ошибка загрузки</div>';
+  });
+ }
+
+ Object.assign(Adm, { isStaleOcrPending, getOcrPending, clearOcrPruneCache, pruneStaleOcrPending, updOcrTabBdg, drawOcr, openOcrRuleModal, openDeliveryIdxModal, ocrNorm, OCR_HY_KW });
 })(window.Adm);
