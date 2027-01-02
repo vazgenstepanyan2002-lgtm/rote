@@ -274,7 +274,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(sheets.length, 2);
   assert.equal(sheets[0].name, 'Товары');
   assert.equal(sheets[1].name, 'Накладные');
-  assert.deepEqual(Array.from(sheets[1].mergeCols), [0, 1, 2, 5, 6]);
+  assert.deepEqual(Array.from(sheets[1].mergeCols), [0, 3, 4]);
   // В «Товары»: категории в порядке EB_CATALOG (other раньше beds), есть колонка «Накладная»
   const idxOther = sheets[0].rows.findIndex(r => r[0] === 'Другое · Матрас' && r[3] === 1 && r[5] === 500);
   const idxBeds = sheets[0].rows.findIndex(r => r[0] === 'Кровати · Односпальная' && r[3] === 3 && r[5] === 3000);
@@ -289,15 +289,15 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const r101 = sheets[1].rows.filter(r => r[0].includes('№ 101'));
   assert.equal(r101.length, 2);
   assert.equal(r101[0][0], r101[1][0]);
-  assert.equal(r101[0][1], 'Երևան, Աբովյան 15');
-  assert.equal(r101[0][2], '099 11 22 33');
-  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[3] === 'Кровать Луна' && r[6] === 'Вазген'));
-  assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[5] === 'Район'));
+  assert.ok(r101[0][0].includes('Երևան, Աբովյան 15'), 'Адрес должен быть внутри ячейки с номером накладной');
+  assert.ok(r101[0][0].includes('099 11 22 33'), 'Телефон должен быть внутри ячейки с номером накладной');
+  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
+  assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[3] === 'Район'));
   // Цвета «Товары» совпадают с «Накладные», centerCols, maxColWidths, отдельные ячейки ссылок и объединение блока товара
   assert.equal(sheets[0].rowTypes[idxOther], 'cat');
   assert.equal(sheets[0].rowTypes[idxOther + 1], '');
   assert.ok(sheets[0].maxColWidths && sheets[0].maxColWidths[0] === 46);
-  assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[3] === 42);
+  assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[1] === 42);
   assert.deepEqual(Array.from(sheets[0].centerCols), [2]);
   assert.deepEqual(Array.from(sheets[0].mergeCols), [0, 2, 3, 4, 5]);
   assert.ok(Array.isArray(sheets[0].links) && sheets[0].links.length === 3);
@@ -305,7 +305,8 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const html = ctx.window.TableViewer.renderRowsHtml(sheets[0].rows, false, sheets[0].rowTypes, 6, sheets[0].mergeCols, 'Пусто', 1, [2], sheets[0].rowGroupKeys);
   assert.ok(html.includes('rowspan="2"') && html.includes('data-tvdoc="101"') && html.includes('data-tvdoc="102"'));
 
-  const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 9, sheets[1].mergeCols, 'Пусто', -1, null, null);
+  const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 7, sheets[1].mergeCols, 'Пусто', -1, null, null);
+  assert.ok(docHtml.includes('font-size:10px'), 'Адрес и телефон должны рендериться маленьким компактным шрифтом');
   const trMatches = docHtml.match(/<tr style="[^"]*">/g) || [];
   assert.ok(trMatches.length >= 4, 'В Накладных должно быть минимум 4 строки (день + 2 товара 101 + 102)');
   assert.equal(trMatches[1], trMatches[2], 'Обе строки одной накладной № 101 должны иметь одинаковый фон (без зебры внутри накладной)');
