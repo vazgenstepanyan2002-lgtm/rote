@@ -629,14 +629,8 @@
 async function compressImage(file){
     if (file && file._preB64) return file._preB64;
     const isCrop = !!(file && file._isCropped);
-    const maxSide = isCrop ? 1280 : 1400;
-    const encodeCv = cv => {
-      try {
-        const wUrl = cv.toDataURL('image/webp', 0.85);
-        if (wUrl && wUrl.indexOf('data:image/webp') === 0) return wUrl.split(',').pop();
-      } catch (e) {}
-      return cv.toDataURL('image/jpeg', 0.85).split(',').pop();
-    };
+    const maxSide = 1280;
+    const encodeCv = cv => cv.toDataURL('image/jpeg', 0.78).split(',').pop();
     const warnIfBlurry = (cv, w, h) => {
       if (isCrop) return;
       const sharp = calcSharpness(cv, 0, 0, w, h);
@@ -666,7 +660,7 @@ async function compressImage(file){
         try { bmp.close(); } catch (e) {}
         bmp = null;
         warnIfBlurry(cv, w, h);
-        if (!isCrop) enhanceInvoiceCanvas(cv);
+        // enhanceInvoiceCanvas отключён для скорости сжатия на смартфоне
         const out = encodeCv(cv);
         cv.width = cv.height = 0;
         return out;
@@ -688,7 +682,7 @@ async function compressImage(file){
           ctx.drawImage(img, 0, 0, w, h);
         }
         warnIfBlurry(cv, w, h);
-        if (!isCrop) enhanceInvoiceCanvas(cv);
+        // enhanceInvoiceCanvas отключён для скорости сжатия на смартфоне
         const out = encodeCv(cv);
         cv.width = cv.height = 0;
         res(out);
@@ -794,10 +788,6 @@ async function askGemini(b64){
         if (highRes) genCfg.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
         if (/gemini-2\.5/.test(mdl)) {
           genCfg.thinkingConfig = { thinkingBudget: 0 };
-        } else if (/lite/.test(mdl)) {
-          genCfg.thinkingConfig = { thinkingLevel: 'MINIMAL' };
-        } else {
-          genCfg.thinkingConfig = { thinkingLevel: 'LOW' };
         }
       }
       return {
