@@ -340,6 +340,7 @@
             else if (str === '✕') styleId = 7;
             else if (str === '✓') styleId = 8;
             else if (str === 'В' || str === 'Հ' || str === 'Off') styleId = 9;
+            else if (c === 0 && centerSet.has(0)) styleId = 24;
             else if (mColSet.has(c)) {
               if (centerSet.has(c)) styleId = 5;
               else if (maxColWidths && maxColWidths[c] > 0) styleId = 22;
@@ -350,11 +351,17 @@
           }
           if (!isHead && !isTot && rType !== 'cat' && maxColWidths && maxColWidths[c] > 0 && (str.includes('\n') || str.length > maxColWidths[c] - 2)) {
             const limit = Math.max(10, maxColWidths[c] - 3);
-            const rawLn = Math.min(8, str.split('\n').reduce((acc, part) => acc + Math.max(1, Math.ceil(part.length / limit)), 0));
-            const ln = (c === 0 && !isEnd) ? Math.ceil(rawLn / 2) : rawLn;
+            const ln = Math.min(10, str.split('\n').reduce((acc, part) => acc + Math.max(1, Math.ceil(part.length / limit)), 0));
             if (ln > maxLines) maxLines = ln;
           }
-          cells.push(`<c r="${ref}" t="inlineStr" s="${resolveStyle(styleId, isZ, isStart, isEnd, isBlockRow)}"><is><t>${xmlEsc(str)}</t></is></c>`);
+          let isXml = `<is><t>${xmlEsc(str)}</t></is>`;
+          if (styleId === 24 && str.includes('\n')) {
+            const firstNl = str.indexOf('\n');
+            const headPart = str.slice(0, firstNl);
+            const subPart = str.slice(firstNl);
+            isXml = `<is><r><rPr><b/><sz val="11"/><color rgb="FF0284C7"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(headPart)}</t></r><r><rPr><sz val="8.5"/><color rgb="FF475569"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(subPart)}</t></r></is>`;
+          }
+          cells.push(`<c r="${ref}" t="inlineStr" s="${resolveStyle(styleId, isZ, isStart, isEnd, isBlockRow)}">${isXml}</c>`);
         }
       }
       const rowAttr = (maxColWidths && (isHead || rType === 'cat'))
@@ -409,7 +416,8 @@
       '<xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>',
       '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>',
       '<xf numFmtId="0" fontId="0" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>',
-      '<xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>'
+      '<xf numFmtId="0" fontId="6" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="center" wrapText="1"/></xf>',
+      '<xf numFmtId="0" fontId="7" fillId="8" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
     ];
     const extraXfs = [];
     const styleCache = new Map();
@@ -499,7 +507,7 @@
     const styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
       + '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.###"/></numFmts>'
-      + '<fonts count="7">'
+      + '<fonts count="8">'
       + '<font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font>'
       + '<font><b/><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/></font>'
       + '<font><b/><sz val="11"/><color rgb="FFB91C1C"/><name val="Calibri"/></font>'
@@ -507,6 +515,7 @@
       + '<font><b/><sz val="11"/><color rgb="FFB45309"/><name val="Calibri"/></font>'
       + '<font><b/><sz val="11"/><color rgb="FF1E3A8A"/><name val="Calibri"/></font>'
       + '<font><u/><sz val="11"/><color rgb="FF1D4ED8"/><name val="Calibri"/></font>'
+      + '<font><b/><sz val="11"/><color rgb="FF0284C7"/><name val="Calibri"/></font>'
       + '</fonts>'
       + '<fills count="10">'
       + '<fill><patternFill patternType="none"/></fill>'
@@ -915,6 +924,19 @@
     }
     if (lang === 'ru') return s;
     const st = s.trim();
+    if (s.includes('\n')) {
+      const lines = s.split('\n');
+      if (lines[0].trim().startsWith('№ ')) return s;
+      const catMap = getCatalogI18nMap();
+      return lines.map(ln => {
+        const mNum = ln.match(/^(\s*\d+\)\s*)(.+)$/);
+        const pref = mNum ? mNum[1] : '';
+        const body = (mNum ? mNum[2] : ln).trim();
+        if (EXCEL_DICT[body] && EXCEL_DICT[body][lang]) return pref + EXCEL_DICT[body][lang];
+        if (catMap[body] && catMap[body][lang]) return pref + catMap[body][lang];
+        return pref + ((window.i18nTranslateText ? window.i18nTranslateText(body, lang) : body));
+      }).join('\n');
+    }
     if (EXCEL_DICT[st] && EXCEL_DICT[st][lang]) return EXCEL_DICT[st][lang];
     if (st.startsWith('✏️ Вручную · ')) {
       return EXCEL_DICT['✏️ Вручную'][lang] + st.slice('✏️ Вручную'.length);
@@ -1098,7 +1120,7 @@
         const dn = String(x.doc || '').trim();
         if (!isMan && dn && !docFirstRowMap[dn]) docFirstRowMap[dn] = docRows.length + 2;
         const tm = fmtTime(x.t);
-        let docLbl = (isMan ? '✏️ Вручную' : ('№ ' + (dn || '—'))) + (tm ? ' · ' + tm : '');
+        let docLbl = isMan ? '✏️ Вручную' : ('№ ' + (dn || '—'));
         if (!isMan) {
           const addrLbl = String(x.addr || '').trim();
           const phoneLbl = String(x.phone || '').trim();
@@ -1110,25 +1132,40 @@
         const zLbl = x.z === 2 ? 'Район' : (x.z === 1 ? 'Город' : '');
         const rawIt = !isMan ? normDocIt(x.it) : [];
         if (rawIt.length) {
-          rawIt.forEach(it => {
+          const multi = rawIt.length > 1;
+          let qtyTot = 0, sumTot = 0;
+          const namesArr = [], catsArr = [];
+          rawIt.forEach((it, idx) => {
             const qty = +it.q || 0;
             const cName = getCatLabel(it.c);
             const pr = getPrice(it.c, zNum);
             const sm = qty * pr;
-            dTotQ += qty; dTotS += sm;
-            docRows.push([docLbl, String(it.n || '').trim() || cName, cName, zLbl, drv, qty, sm]);
-            docTypes.push('');
+            qtyTot += qty; sumTot += sm;
+            const nm = String(it.n || '').trim() || cName;
+            namesArr.push((multi ? (idx + 1) + ') ' : '') + nm + (multi && qty > 1 ? ' ×' + qty : ''));
+            catsArr.push((multi ? (idx + 1) + ') ' : '') + cName);
           });
+          dTotQ += qtyTot; dTotS += sumTot;
+          docRows.push([docLbl, namesArr.join('\n'), catsArr.join('\n'), zLbl, drv, qtyTot, sumTot]);
+          docTypes.push('');
         } else if (x.p && typeof x.p === 'object' && Object.keys(x.p).length) {
-          Object.keys(x.p).forEach(k => {
+          const pKeys = Object.keys(x.p);
+          const multi = pKeys.length > 1;
+          let qtyTot = 0, sumTot = 0, hasZ2 = false;
+          const catsArr = [];
+          pKeys.forEach((k, idx) => {
             const qty = +x.p[k] || 0;
             const cName = getCatLabel(k);
-            const pr = getPrice(k, k.endsWith('_2') ? 2 : zNum);
-            const sm = qty * pr;
-            dTotQ += qty; dTotS += sm;
-            docRows.push([docLbl, cName, cName, k.endsWith('_2') ? 'Район' : zLbl, drv, qty, sm]);
-            docTypes.push('');
+            const isZ2 = k.endsWith('_2');
+            if (isZ2) hasZ2 = true;
+            const pr = getPrice(k, isZ2 ? 2 : zNum);
+            qtyTot += qty; sumTot += qty * pr;
+            catsArr.push((multi ? (idx + 1) + ') ' : '') + cName + (multi && qty > 1 ? ' ×' + qty : ''));
           });
+          dTotQ += qtyTot; dTotS += sumTot;
+          const joined = catsArr.join('\n');
+          docRows.push([docLbl, joined, joined, hasZ2 ? 'Район' : zLbl, drv, qtyTot, sumTot]);
+          docTypes.push('');
         } else {
           const qty = +x.qty || 0, sm = +x.sum || 0;
           dTotQ += qty; dTotS += sm;
@@ -1207,8 +1244,9 @@
         rowTypes: docTypes,
         nameCol: 4,
         noTranslateCols: [1],
-        mergeCols: [0, 3, 4],
-        maxColWidths: { 0: 32, 1: 42, 2: 26 },
+        mergeCols: null,
+        centerCols: [0, 3],
+        maxColWidths: { 0: 32, 1: 42, 2: 28 },
         blockStyle: true
       });
     }
@@ -1591,11 +1629,11 @@
                   const cStr = String(c == null ? '' : c);
                   if (cStr.includes('\n')) {
                     const lines = cStr.split('\n');
-                    const headHtml = `<div style="font-weight:800;color:#6ee7b7;font-size:12px">${esc(lines[0])}</div>`;
+                    const headHtml = `<div style="font-weight:800;color:#38bdf8;font-size:12px">${esc(lines[0])}</div>`;
                     const subHtml = lines.slice(1).map(ln => `<div style="font-size:10px;font-weight:500;line-height:1.25;margin-top:2px;color:${ln.includes('📞') ? '#93c5fd' : '#94a3b8'}">${esc(ln)}</div>`).join('');
-                    return `<td rowspan="${spans[rIdx]}" style="padding:8px 12px;max-width:210px;white-space:normal;word-break:break-word;text-align:left;vertical-align:middle;border:1px solid rgba(148,163,184,.22)">${headHtml}${subHtml}</td>`;
+                    return `<td rowspan="${spans[rIdx]}" style="padding:8px 12px;max-width:210px;white-space:normal;word-break:break-word;text-align:center;vertical-align:middle;border:1px solid rgba(148,163,184,.22)">${headHtml}${subHtml}</td>`;
                   }
-                  return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;white-space:nowrap;text-align:center;vertical-align:middle;font-weight:800;color:#6ee7b7;border:1px solid rgba(148,163,184,.22)">${esc(c)}</td>`;
+                  return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;white-space:nowrap;text-align:center;vertical-align:middle;font-weight:800;color:#38bdf8;border:1px solid rgba(148,163,184,.22)">${esc(c)}</td>`;
                 }
                 const isMNum = typeof c === 'number';
                 const txtM = isMNum ? fm(c) : String(c == null ? '' : c);
@@ -1630,12 +1668,23 @@
                 const linksHtml = rawNums.map(num => `<button type="button" data-tvdoc="${esc(num)}" style="background:none!important;border:none!important;padding:0!important;margin:0!important;color:#60a5fa!important;text-decoration:underline;font:inherit;font-weight:700;cursor:pointer;display:inline;width:auto!important;box-shadow:none!important">${esc('№ ' + num)}</button>`).join('<br>');
                 return `<td style="padding:9px 12px;white-space:nowrap;vertical-align:middle;border:1px solid rgba(148,163,184,.2);text-align:left">${linksHtml}</td>`;
               }
+              if (idx === 0 && centerSet.has(0) && docLinkCol < 0 && rt !== 'cat') {
+                const cStr = String(c == null ? '' : c);
+                if (cStr.includes('\n')) {
+                  const lines = cStr.split('\n');
+                  const headHtml = `<div style="font-weight:800;color:#38bdf8;font-size:12px">${esc(lines[0])}</div>`;
+                  const subHtml = lines.slice(1).map(ln => `<div style="font-size:10px;font-weight:500;line-height:1.25;margin-top:2px;color:${ln.includes('📞') ? '#93c5fd' : '#94a3b8'}">${esc(ln)}</div>`).join('');
+                  return `<td style="padding:8px 12px;max-width:210px;white-space:normal;word-break:break-word;text-align:center;vertical-align:middle;border:1px solid rgba(148,163,184,.22)">${headHtml}${subHtml}</td>`;
+                }
+                return `<td style="padding:9px 14px;white-space:nowrap;text-align:center;vertical-align:middle;font-weight:800;color:#38bdf8;border:1px solid rgba(148,163,184,.22)">${esc(cStr)}</td>`;
+              }
               const isCtr = centerSet.has(idx) && rt !== 'cat';
               const wrapSt = (!isNum && !isCtr && rt !== 'cat') ? 'max-width:240px;white-space:normal;word-break:break-word;' : 'white-space:nowrap;';
               const hBorders = (mColSet.size && rt === '')
                 ? ((blockStart[rIdx] ? 'border-top:1px solid rgba(148,163,184,.2);' : 'border-top:none;') + (blockEnd[rIdx] ? 'border-bottom:1.5px solid rgba(148,163,184,.35);' : 'border-bottom:none;'))
                 : 'border-top:1px solid rgba(148,163,184,.2);border-bottom:1px solid rgba(148,163,184,.2);';
-              return `<td style="padding:9px 14px;${wrapSt}vertical-align:middle;color:#cbd5e1;border-left:1px solid rgba(148,163,184,.2);border-right:1px solid rgba(148,163,184,.2);${hBorders}${isCtr ? 'text-align:center;' : (isNum ? 'text-align:right;' : 'text-align:left;')}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${esc(isNum ? fm(c) : c)}</td>`;
+              const cellHtml = isNum ? esc(fm(c)) : esc(s).replace(/\n/g, '<br>');
+              return `<td style="padding:9px 14px;${wrapSt}vertical-align:middle;color:#cbd5e1;border-left:1px solid rgba(148,163,184,.2);border-right:1px solid rgba(148,163,184,.2);${hBorders}${isCtr ? 'text-align:center;' : (isNum ? 'text-align:right;' : 'text-align:left;')}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${cellHtml}</td>`;
             }).join('')}
           </tr>
         `;

@@ -263,6 +263,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(tr('Телефон', 'en'), 'Phone');
   assert.equal(tr('✏️ Вручную · 14:15', 'hy'), '✏️ Ձեռքով · 14:15');
   assert.equal(tr('Другое · Матрас', 'hy'), 'Այլ · Ներքնակ');
+  assert.equal(tr('1) Кровати · Односпальная\n2) Другое · Матрас', 'hy'), '1) Մահճակալներ · Մեկտեղանի\n2) Այլ · Ներքնակ');
 
   const t1 = new Date(2026, 11, 10, 10, 30).getTime();
   const t2 = new Date(2026, 11, 10, 15, 0).getTime();
@@ -274,7 +275,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(sheets.length, 2);
   assert.equal(sheets[0].name, 'Товары');
   assert.equal(sheets[1].name, 'Накладные');
-  assert.deepEqual(Array.from(sheets[1].mergeCols), [0, 3, 4]);
+  assert.equal(sheets[1].mergeCols, null, 'В Накладных 1 накладная = 1 строка без вертикального merge');
   // В «Товары»: категории в порядке EB_CATALOG (other раньше beds), есть колонка «Накладная»
   const idxOther = sheets[0].rows.findIndex(r => r[0] === 'Другое · Матрас' && r[3] === 1 && r[5] === 500);
   const idxBeds = sheets[0].rows.findIndex(r => r[0] === 'Кровати · Односпальная' && r[3] === 3 && r[5] === 3000);
@@ -285,12 +286,15 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.ok(sheets[0].rows.some(r => r[0] === '✏️ Вручную' && r[3] === 1 && r[5] === 1500));
   assert.equal(sheets[0].totalRow[3], 5);
   assert.equal(sheets[0].totalRow[5], 5000);
-  // В «Накладные»: товары одной накладной № 101 идут подряд с одинаковым docLbl
+  // В «Накладные»: 1 накладная = 1 строка (оба товара в одной ячейке через \n)
   const r101 = sheets[1].rows.filter(r => r[0].includes('№ 101'));
-  assert.equal(r101.length, 2);
-  assert.equal(r101[0][0], r101[1][0]);
+  assert.equal(r101.length, 1, 'Накладная № 101 с 2 товарами должна занимать ровно 1 строку');
+  assert.ok(!r101[0][0].includes('10:30'), 'Время должно быть убрано из ячейки номера накладной');
   assert.ok(r101[0][0].includes('Երևան, Աբովյան 15'), 'Адрес должен быть внутри ячейки с номером накладной');
   assert.ok(r101[0][0].includes('099 11 22 33'), 'Телефон должен быть внутри ячейки с номером накладной');
+  assert.ok(r101[0][1].includes('1) Кровать Луна') && r101[0][1].includes('2) Матрас Стандарт'), 'Оба товара должны быть перечислены в одной ячейке');
+  assert.equal(r101[0][5], 3, 'Итоговое кол-во накладной № 101');
+  assert.equal(r101[0][6], 2500, 'Итоговая сумма накладной № 101');
   assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
   assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[3] === 'Район'));
   // Цвета «Товары» совпадают с «Накладные», centerCols, maxColWidths, отдельные ячейки ссылок и объединение блока товара
@@ -305,14 +309,10 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const html = ctx.window.TableViewer.renderRowsHtml(sheets[0].rows, false, sheets[0].rowTypes, 6, sheets[0].mergeCols, 'Пусто', 1, [2], sheets[0].rowGroupKeys);
   assert.ok(html.includes('rowspan="2"') && html.includes('data-tvdoc="101"') && html.includes('data-tvdoc="102"'));
 
-  const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 7, sheets[1].mergeCols, 'Пусто', -1, null, null);
+  const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 7, sheets[1].mergeCols, 'Пусто', -1, sheets[1].centerCols, null);
   assert.ok(docHtml.includes('font-size:10px'), 'Адрес и телефон должны рендериться маленьким компактным шрифтом');
-  assert.ok(docHtml.includes('border-bottom:none;') && docHtml.includes('border-top:none;'), 'Между товарами одной накладной не должно быть горизонтальной линии');
-  const trMatches = docHtml.match(/<tr style="[^"]*">/g) || [];
-  assert.ok(trMatches.length >= 4, 'В Накладных должно быть минимум 4 строки (день + 2 товара 101 + 102)');
-  assert.equal(trMatches[1], '<tr style="">', 'У первой строки накладной № 101 не должно быть нижней линии');
-  assert.ok(trMatches[2].includes('border-bottom:1px solid') && !trMatches[2].includes('rgba(255,255,255,.04)'), 'У второй строки накладной № 101 тот же фон и разделитель конца блока');
-  assert.ok(trMatches[3].includes('rgba(255,255,255,.04)'), 'Следующая накладная № 102 должна получить фон зебры');
+  assert.ok(docHtml.includes('#38bdf8') && docHtml.includes('text-align:center'), 'Номер накладной должен быть по центру сине-голубым цветом');
+  assert.ok(docHtml.includes('1) Кровать Луна') && docHtml.includes('<br>2) Матрас Стандарт'), 'Товары одной накладной переносятся через <br>');
 
   const multiBlob = ctx.window.TableViewer._test.createMultiXlsxBlob([
     {
