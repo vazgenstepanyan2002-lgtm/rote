@@ -1150,3 +1150,11 @@ body.adm-map-fs{overflow:hidden!important}
 .tar-cat[data-cat-box] .tar-cat-hd{padding-left:16px}
 .tar-cat[data-cat-box] .tar-cat-ic{background:rgba(255,255,255,.08);background:color-mix(in srgb,var(--ac,#fbbf24) 22%,transparent);border-color:color-mix(in srgb,var(--ac,#fbbf24) 38%,transparent)}
 .tar-cat[data-cat-box] .tar-cat-cnt{color:var(--ac,#94a3b8);background:rgba(255,255,255,.07);background:color-mix(in srgb,var(--ac,#fbbf24) 14%,transparent)}
+#admSumOv .ach-box{height:auto!important;max-height:88dvh!important}
+#admSumOv .ach-x{width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.12);color:#e2e8f0}
+#admSumOv .sum-body{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.sum-empty-card{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;margin-top:10px;padding:24px 18px;border-radius:16px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.sum-empty-ic{width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:rgba(59,130,246,.14);border:1px solid rgba(96,165,250,.28);color:#60a5fa;margin-bottom:4px}
+.sum-empty-ic svg{width:22px;height:22px}
+.sum-empty-t{font-size:15px;font-weight:700;color:#f1f5f9}
+.sum-empty-s{font-size:12.5px;line-height:1.4;color:#94a3b8;max-width:260px}

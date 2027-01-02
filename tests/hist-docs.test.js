@@ -209,7 +209,7 @@ test('admin-bonuses.js и admin-main.js: атомарная работа с hist
   assert.match(admBon, /patch\["hist\/"\+hk\]=null;patch\["histDocs\/"\+hk\]=null/);
   assert.match(admBon, /out\.docsCount\+=\+r\.docsCount\|\|0/);
   assert.match(admMain, /\['hist\/'\+hk\]:null,\['histDocs\/'\+hk\]:null/);
-  assert.match(admBon, /<div class=\\"sum-dash\\"><div class=\\"sum-lbl\\">/);
+  assert.match(admBon, /<div class=\\"tot-hero\\"><div class=\\"tot-hero-lbl\\">/);
   assert.match(bonusJs, /<div class="sum-dash"><div class="sum-lbl">/);
   assert.match(bonusJs, /bnHistDocsBox/);
   assert.match(bonusJs, /#bnCats \.sum-cat/);
