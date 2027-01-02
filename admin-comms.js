@@ -661,7 +661,6 @@
     window.setAppLang(l);
     if(typeof S._boostAdmLabels==='function')S._boostAdmLabels();
    }
-   setTimeout(close,140);
   };
   requestAnimationFrame(()=>ov.classList.add('show'));
  }

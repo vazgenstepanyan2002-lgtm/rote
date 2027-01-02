@@ -1591,7 +1591,7 @@ function openSelectModal(){
   const getOpenOvs = () => Array.from(document.querySelectorAll(".ov")).filter(el => !el.hidden && el.classList.contains("show"));
   const closeAdmOv = (top) => {
     if (!top) return;
-    const btn = top.querySelector("#cNo, #admSumX, #achX, #admDmX, #dgClose, #pwNo, #admAiX, #ahClose, #permCnl, .perm-hd-x, .sel-x, .ach-x, [aria-label='Закрыть']");
+    const btn = top.querySelector("#cNo, #admSumX, #achX, #admDmX, #dgClose, #pwNo, #admAiX, #ahClose, #permCnl, .perm-hd-x, .sel-x, .ach-x, .adm-lg-x, .ver-sh-x, [aria-label='Закрыть'], [aria-label='Close']");
     if (btn) btn.click();
     else top.click();
   };
@@ -1613,7 +1613,7 @@ function openSelectModal(){
       overlay.style.pointerEvents = "";
       if (!keepAnimOff) overlay.classList.remove("sheet-dragging", "closing", "drag-closing");
     };
-    const HD_SEL = ".sum-hd, .ach-hd, .sel-hd, .aop-hd, .perm-hd, .ai-hd, .crew-hd, .tv-hd";
+    const HD_SEL = ".sum-hd, .ach-hd, .sel-hd, .aop-hd, .perm-hd, .ai-hd, .crew-hd, .tv-hd, .ver-sh-hd, .adm-lg-ic, .adm-lg-t";
     const paint = () => {
       dragRaf = 0;
       box.style.transform = "translate3d(0," + dy + "px,0)";
@@ -1631,7 +1631,7 @@ function openSelectModal(){
       const t0 = e.touches[0];
       const inTopZone = hd
         ? !!(e.target && e.target.closest && e.target.closest(HD_SEL))
-        : (t0.clientY - box.getBoundingClientRect().top <= 76);
+        : (t0.clientY - box.getBoundingClientRect().top <= 120);
       if (!inTopZone) return;
       if (snapTimer) { clearTimeout(snapTimer); snapTimer = null; }
       cancelRaf();
@@ -1685,18 +1685,19 @@ function openSelectModal(){
         overlay.classList.add("closing", "drag-closing");
         overlay.style.pointerEvents = "none";
         const rem = Math.max(0, boxH - dy);
-        const dur = Math.max(260, Math.min(380, Math.round(rem / Math.max(0.85, (instVel || 0.85) * 0.75))));
+        const exitY = Math.max(boxH + 40, (window.innerHeight || 800) - box.getBoundingClientRect().top + dy + 40);
+        const dur = Math.max(220, Math.min(340, Math.round(rem / Math.max(0.85, (instVel || 0.85) * 0.75))));
         box.style.transform = "translate3d(0," + dy + "px,0)";
         void box.offsetWidth;
         box.style.transition = "transform " + dur + "ms cubic-bezier(.22,1,.36,1)";
-        box.style.transform = "translate3d(0,100%,0)";
+        box.style.transform = "translate3d(0," + exitY + "px,0)";
         overlay.style.transition = "opacity " + dur + "ms ease";
         overlay.style.opacity = "0";
         snapTimer = setTimeout(() => {
           snapTimer = null;
           if (typeof onClose === "function") onClose();
-          resetStyles(false);
-        }, dur + 25);
+          setTimeout(() => { if (overlay.isConnected && !overlay.classList.contains("show")) resetStyles(false); }, 240);
+        }, dur + 20);
       } else {
         box.style.transform = "translate3d(0," + dy + "px,0)";
         void box.offsetWidth;
