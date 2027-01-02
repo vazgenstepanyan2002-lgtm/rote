@@ -644,7 +644,7 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const delBtnHtml=canDel?'<button type="button" class="sum-doc-del" data-doc-del="'+esc(x._k)+'" title="Отменить запись"><span style="font-size:12px">🗑️</span> Отменить</button>':'';
   const btnsHtml=(editBtnHtml||delBtnHtml)?'<div class="sum-doc-btns">'+editBtnHtml+delBtnHtml+'</div>':'';
   const hay=esc(hayParts.join(' ').toLowerCase());
-  return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+contactHtml+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span>'+btnsHtml+'</div></div>';
+  return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z'+(docZ===2?' reg':'')+'">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+contactHtml+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span>'+btnsHtml+'</div></div>';
  };
  const dGroups=[],dMap={};
  dList.forEach(x=>{const dk=admDocDayKey(x.t);if(!dMap[dk]){dMap[dk]={dk,items:[],sum:0,qty:0};dGroups.push(dMap[dk])}dMap[dk].items.push(x);dMap[dk].sum+=(+x.sum||0);dMap[dk].qty+=(+x.qty||0)});
@@ -654,10 +654,10 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const isDayOpen=openDocDays.has(gr.dk);
   return '<div class="adm-doc-day'+(isDayOpen?'':' col')+'" data-doc-day="'+esc(gr.dk)+'"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">'+(isDayOpen?'▾':'▸')+'</span><span>'+esc(fmtAdmDocDay(gr.dk))+'</span><span class="adm-doc-day-cnt">'+gr.items.length+'</span></span>'+dR+'</div><div class="adm-doc-day-b">'+gr.items.map(renderAdmDocCard).join('')+'</div></div>';
  }).join('');
- const docsHtml=dList.length?'<div class="sum-cat'+(op?' open':'')+'" data-docs-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(op?'▾':'\u25b8')+'</span><div><div class="sum-cat-n"><span class="sum-ic">'+icDoc+'</span><span>История накладных</span></div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r'+(dTotS?'':' sum-cat-r-cnt')+'">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
+ const docsHtml=dList.length?'<div class="sum-cat'+(op?' open':'')+'" data-docs-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(op?'▾':'\u25b8')+'</span><div><div class="sum-cat-n"><span class="sum-ic sum-ic-doc">'+icDoc+'</span><span>История накладных</span></div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r'+(dTotS?'':' sum-cat-r-cnt')+'">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
   +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" value="'+esc(docQ)+'" placeholder="Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
   +docsDaysHtml+'<div class="mut" data-doc-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>'
-  :((!isCur&&histDocsState==="loading")?'<div class="sum-cat"><div class="sum-cat-h" style="cursor:default"><div class="sum-cat-l"><div><div class="sum-cat-n"><span class="sum-ic">'+icDoc+'</span><span>История накладных</span></div><div class="sum-cat-s">Загрузка...</div></div></div></div></div>':'');
+  :((!isCur&&histDocsState==="loading")?'<div class="sum-cat"><div class="sum-cat-h" style="cursor:default"><div class="sum-cat-l"><div><div class="sum-cat-n"><span class="sum-ic sum-ic-doc">'+icDoc+'</span><span>История накладных</span></div><div class="sum-cat-s">Загрузка...</div></div></div></div></div>':'');
  const ahMap=(isCur&&code!=="ADMIN")?collectCarAddrHist(code):{};
  const ahDays=Object.keys(ahMap).sort().reverse();
  const ahTotPts=ahDays.reduce((a,d)=>a+((ahMap[d]||[]).length),0);
@@ -666,13 +666,15 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const list=ahMap[day]||[];
   const rows=list.map(it=>{
    const hay=esc((it.name+" "+(it.by||"")).toLowerCase());
-   return '<div class="sum-it sum-doc-card" data-addr-card="1" data-addr-hay="'+hay+'" style="cursor:default"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0;word-break:break-word" data-no-i18n="1">'+esc(it.name)+'</div><span class="ah-time">'+esc(_ahFmtTime(it.ts))+'</span></div>'+(it.by?'<div class="sum-doc-ft"><span class="sum-f" data-no-i18n="1">'+esc(it.by)+'</span></div>':'')+'</div>';
+   const nmStr=String(it.name||""),sepI=nmStr.indexOf(" · ");
+   const nmHtml=sepI>0?('<span class="ah-dist">'+esc(nmStr.slice(0,sepI))+'</span> · '+esc(nmStr.slice(sepI+3))):esc(nmStr);
+   return '<div class="sum-it sum-doc-card" data-addr-card="1" data-addr-hay="'+hay+'" style="cursor:default"><div class="sum-doc-hd"><div class="ah-addr-row"><span class="ah-dot" aria-hidden="true"></span><div class="sum-it-t" style="margin:0;word-break:break-word;flex:1;min-width:0" data-no-i18n="1">'+nmHtml+'</div></div><span class="ah-time">'+esc(_ahFmtTime(it.ts))+'</span></div>'+(it.by?'<div class="sum-doc-ft"><span class="sum-f" data-no-i18n="1">'+esc(it.by)+'</span></div>':'')+'</div>';
   }).join('');
   const delDayBtn=ahSub?'<button type="button" class="ah-day-del" data-ah-day-del="'+esc(day)+'" aria-label="Удалить день">'+icTrash+'</button>':'';
   const isAhOpen=openAddrDays.has(day);
   return '<div class="adm-doc-day'+(isAhOpen?'':' col')+'" data-addr-day="'+esc(day)+'"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">'+(isAhOpen?'▾':'▸')+'</span><span>'+esc(_ahFmtDay(day))+'</span><span class="adm-doc-day-cnt">'+list.length+'</span></span>'+delDayBtn+'</div><div class="adm-doc-day-b">'+rows+'</div></div>';
  }).join('');
- const addrHtml=(isCur&&code!=="ADMIN")?'<div class="sum-cat'+(ahOpenState?' open':'')+'" data-addr-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(ahOpenState?'▾':'\u25b8')+'</span><div><div class="sum-cat-n"><span class="sum-ic">'+icPin+'</span><span>История адресов</span></div><div class="sum-cat-s">'+(ahTotPts?('Адресов: '+ahTotPts+' · Дней: '+ahDays.length):'Адресов пока нет')+'</div></div></div><div class="sum-cat-r sum-cat-r-cnt">'+ahTotPts+' шт</div></div><div class="sum-cat-b">'
+ const addrHtml=(isCur&&code!=="ADMIN")?'<div class="sum-cat'+(ahOpenState?' open':'')+'" data-addr-cat="1"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">'+(ahOpenState?'▾':'\u25b8')+'</span><div><div class="sum-cat-n"><span class="sum-ic sum-ic-pin">'+icPin+'</span><span>История адресов</span></div><div class="sum-cat-s">'+(ahTotPts?('Адресов: '+ahTotPts+' · Дней: '+ahDays.length):'Адресов пока нет')+'</div></div></div><div class="sum-cat-r sum-cat-r-cnt">'+ahTotPts+' шт</div></div><div class="sum-cat-b">'
   +(ahTotPts>2?'<input class="sum-srch" data-addrsrch="1" type="search" value="'+esc(addrQ)+'" placeholder="Поиск по адресу или водителю..." style="margin:6px 0 8px!important">':'')
   +(ahDays.length?ahDaysHtml:'<div class="mut ah-empty">История адресов экипажа пуста.</div>')
   +(ahSub&&ahDays.length?'<button type="button" class="cp-btn ah-clr-btn" data-ah-clr="1"><span class="sum-ic">'+icTrash+'</span><span>Очистить историю</span></button>':'')

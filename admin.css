@@ -832,8 +832,20 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .sum-act-bar{display:flex;align-items:center;gap:8px;padding:8px 14px 10px;background:#111827;border-bottom:1px solid rgba(255,255,255,.07);flex-shrink:0}
 .sum-act-bar .ach-clr{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 10px;border-radius:11px;font-size:12.5px;font-weight:700;white-space:nowrap}
 .sum-act-bar .ach-clr[hidden]{display:none!important}
-.sum-body{background-image:none;display:block;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))}
+.sum-body{background:#090e18;background-image:none;display:block;padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px))}
 .adm-sum{margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,.07)}
+.sum-ic-doc{width:28px;height:28px;border-radius:9px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.28);color:#fbbf24}
+.sum-ic-pin{width:28px;height:28px;border-radius:9px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.28);color:#38bdf8}
+#admSumOv .adm-doc-day{background:rgba(12,19,32,.72)!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:14px!important;padding:8px 9px}
+#admSumOv .adm-doc-day-b{gap:8px}
+#admSumOv .sum-doc-card{background:#1a2538;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 11px}
+#admSumOv .sum-doc-it{padding-left:8px;border-left:2px solid rgba(52,211,153,.35)}
+#admSumOv .sum-doc-it-ct{display:inline-block;margin-top:3px;padding:2px 7px;border-radius:6px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.18);color:#93c5fd;font-size:10.5px;font-weight:600;line-height:1.25}
+.sum-doc-z.reg{background:rgba(167,139,250,.16);border-color:rgba(167,139,250,.34);color:#c4b5fd}
+#admSumOv .sum-srch{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:11px center;background-size:15px 15px;padding-left:34px!important;border-color:rgba(148,163,184,.18)!important}
+.ah-addr-row{display:flex;align-items:flex-start;gap:8px;min-width:0;flex:1}
+.ah-dot{width:7px;height:7px;border-radius:50%;background:#38bdf8;box-shadow:0 0 0 3px rgba(56,189,248,.18);margin-top:6px;flex-shrink:0}
+.ah-dist{color:#7dd3fc;font-weight:700}
 .ah-empty{text-align:center;padding:12px}
 @media(max-width:420px){.ach-hd small{font-size:10.5px}.sum-lbl{font-size:10.5px;letter-spacing:.25px}}
 
