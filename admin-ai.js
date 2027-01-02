@@ -17,7 +17,120 @@
  const AI_CACHE_TTL = 60000;
  const AI_LS_KEY = 'ADM_AI_HIST';
  const AI_MAX_HIST = 24;
- const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|непрочитан|л\/с|eurobaza|евробаз|адрес|телефон|повтор|клиент|район|город|сравн|месяц|динамик|тренд|рост|спад|ошибк|баг|товар|категор|двер|архив|база|статистик|отчёт|отчет|анализ|средн|топ|лучш|худш|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
+ const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|непрочитан|л\/с|eurobaza|евробаз|адрес|телефон|повтор|клиент|район|город|сравн|месяц|динамик|тренд|рост|спад|ошибк|баг|товар|категор|двер|архив|база|статистик|отчёт|отчет|анализ|средн|топ|лучш|худш|напиш|отправ|сообщ|перевед|назнач|постав|отмет|заблок|разблок|удал|добав|открой|покаж|измен|заметк|пропуск|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
+
+ const AI_TOOLS = [
+  {
+   name: 'send_dm',
+   description: 'Отправить личное сообщение водителю от имени Главного Админа.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     driver_uid: { type: 'STRING', description: 'Точный uid водителя из списка drivers' },
+     text: { type: 'STRING', description: 'Текст сообщения (до 300 символов)' }
+    },
+    required: ['driver_uid', 'text']
+   }
+  },
+  {
+   name: 'send_chat',
+   description: 'Отправить сообщение в общий чат водителей от имени Главного Админа.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     text: { type: 'STRING', description: 'Текст сообщения (до 300 символов)' }
+    },
+    required: ['text']
+   }
+  },
+  {
+   name: 'set_driver_crew',
+   description: 'Назначить или сменить экипаж водителю (пустая строка — снять с экипажа).',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     driver_uid: { type: 'STRING', description: 'Точный uid водителя из drivers' },
+     crew_code: { type: 'STRING', description: 'Код экипажа из crews (или пустая строка)' }
+    },
+    required: ['driver_uid', 'crew_code']
+   }
+  },
+  {
+   name: 'set_crew_note',
+   description: 'Изменить заметку для экипажа.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     crew_code: { type: 'STRING', description: 'Код экипажа из crews' },
+     note: { type: 'STRING', description: 'Новый текст заметки' }
+    },
+    required: ['crew_code', 'note']
+   }
+  },
+  {
+   name: 'set_attendance',
+   description: 'Поставить или снять отметку в табеле (пропуск или выход в выходной).',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     pid: { type: 'STRING', description: 'Точный pid сотрудника из attendance' },
+     month: { type: 'STRING', description: 'Месяц в формате YYYY-MM' },
+     day: { type: 'INTEGER', description: 'День месяца (1..31)' },
+     mark: { type: 'BOOLEAN', description: 'true — поставить отметку, false — снять' }
+    },
+    required: ['pid', 'month', 'day', 'mark']
+   }
+  },
+  {
+   name: 'set_driver_block',
+   description: 'Заблокировать или разблокировать водителя и его устройство.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     driver_uid: { type: 'STRING', description: 'Точный uid водителя из drivers' },
+     blocked: { type: 'BOOLEAN', description: 'true — заблокировать, false — разблокировать' }
+    },
+    required: ['driver_uid', 'blocked']
+   }
+  },
+  {
+   name: 'add_ocr_rule',
+   description: 'Добавить правило классификации товара в общий словарь OCR.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     item_name: { type: 'STRING', description: 'Название товара' },
+     category_code: { type: 'STRING', description: 'Точный код категории из tariffCodes' }
+    },
+    required: ['item_name', 'category_code']
+   }
+  },
+  {
+   name: 'delete_delivery_idx',
+   description: 'Найти и удалить записи из базы адресов и телефонов (deliveryIdx) по телефону, адресу или номеру накладной.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     query: { type: 'STRING', description: 'Телефон, часть адреса или номер накладной' }
+    },
+    required: ['query']
+   }
+  },
+  {
+   name: 'open_screen',
+   description: 'Открыть нужное окно или вкладку админки.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     target: { type: 'STRING', description: 'Одно из: summary, dm, chat, delivery_idx, tab' },
+     crew_code: { type: 'STRING', description: 'Код экипажа (для summary)' },
+     driver_uid: { type: 'STRING', description: 'uid водителя (для dm)' },
+     tab: { type: 'STRING', description: 'Вкладка для target=tab: online, totals, ocr, att, ver' }
+    },
+    required: ['target']
+   }
+  }
+ ];
 
  const QUICK_PROMPTS = [
   { label: '📊 Сводка за сегодня', prompt: 'Сделай краткую и чёткую сводку за сегодня: сколько заказов, общая сумма, разбивка Город/Район, какие экипажи работали и сколько водителей сейчас на линии.' },
@@ -180,6 +293,7 @@
    const live = isLive(d);
    const unread = typeof dmUnread === 'function' ? dmUnread(d.id) : 0;
    return {
+    uid: d.id,
     name: dispName(d),
     car: car || null,
     online: live,
@@ -383,7 +497,7 @@
      else absences++;
     });
    }
-   return { name: m.name, car: m.car || null, absences, extraWorkDays };
+   return { pid: m.pid, name: m.name, car: m.car || null, absences, extraWorkDays };
   });
 
   const sublog = (S.SUB_LOG || []).slice(0, 8).map(x => ({
@@ -415,8 +529,179 @@
    unreadDm: unreadDmList, drivers, crews, recentDocsAll,
    deliveryStats, ocrPendingCount: ocrPendingArr.length, ocrPendingList,
    recentClientErrors, attMonth, attendance: attSummary,
-   subadminLogRecent: sublog, recentChat
+   subadminLogRecent: sublog, recentChat,
+   tariffCodes: Object.keys((S && S.TARIFFS) || {})
   };
+ }
+
+ function aiFbKey(s){
+  if (typeof Adm.admFbKey === 'function') return Adm.admFbKey(s);
+  return String(s || '').toLowerCase().replace(/[«»"'`]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/[.#$\[\]\/]+/g, '_').slice(0, 120);
+ }
+
+ function describeAiAction(call){
+  const name = String((call && call.name) || '');
+  const args = (call && call.args && typeof call.args === 'object') ? call.args : {};
+  const cars = typeof getCarsList === 'function' ? getCarsList() : [];
+  const findDrv = uid => {
+   const u = S.USERS && S.USERS[uid];
+   if (!u) return null;
+   return { uid, name: dispName(parseDev(uid, u)), car: String(u.car || '').toUpperCase(), u };
+  };
+  const base = (icon, title, detail, danger) => ({ name, args, icon, title, detail, danger: !!danger, invalid: false, status: 'pending' });
+  const bad = (icon, title, err) => ({ name, args, icon, title, detail: err, danger: false, invalid: true, err, status: 'err' });
+
+  if (name === 'send_dm') {
+   const d = findDrv(String(args.driver_uid || ''));
+   const txt = String(args.text || '').trim().slice(0, 300);
+   if (!d) return bad('✉️', 'Личное сообщение', 'Водитель не найден');
+   if (!txt) return bad('✉️', 'Личное сообщение', 'Пустой текст сообщения');
+   return base('✉️', 'Личное сообщение', 'Кому: ' + d.name + (d.car ? ' (' + d.car + ')' : '') + ' · «' + txt + '»', false);
+  }
+  if (name === 'send_chat') {
+   const txt = String(args.text || '').trim().slice(0, 300);
+   if (!txt) return bad('💬', 'Сообщение в общий чат', 'Пустой текст сообщения');
+   return base('💬', 'Сообщение в общий чат', '«' + txt + '»', false);
+  }
+  if (name === 'set_driver_crew') {
+   const d = findDrv(String(args.driver_uid || ''));
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   if (!d) return bad('🚚', 'Смена экипажа', 'Водитель не найден');
+   if (cc && !cars.includes(cc)) return bad('🚚', 'Смена экипажа', 'Неизвестный экипаж: ' + cc);
+   return base('🚚', 'Смена экипажа', d.name + ' → ' + (cc ? ('Экипаж ' + cc) : 'снять с экипажа'), false);
+  }
+  if (name === 'set_crew_note') {
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   if (!cc || !cars.includes(cc)) return bad('📝', 'Заметка экипажа', 'Неизвестный экипаж: ' + cc);
+   return base('📝', 'Заметка экипажа ' + cc, String(args.note || '').trim().slice(0, 180) || '(очистить)', false);
+  }
+  if (name === 'set_attendance') {
+   const pid = String(args.pid || '').trim();
+   const mo = String(args.month || '').trim();
+   const day = parseInt(args.day, 10);
+   if (!pid || !/^\d{4}-\d{2}$/.test(mo) || !(day >= 1 && day <= 31)) return bad('📅', 'Табель', 'Некорректные параметры отметки');
+   return base('📅', 'Табель (' + mo + ')', pid + ' · день ' + day + ' → ' + (args.mark ? 'поставить отметку' : 'снять отметку'), false);
+  }
+  if (name === 'set_driver_block') {
+   const d = findDrv(String(args.driver_uid || ''));
+   if (!d) return bad('🔒', 'Блокировка', 'Водитель не найден');
+   const blk = !!args.blocked;
+   return base(blk ? '🔒' : '🔓', blk ? 'Блокировка водителя' : 'Разблокировка водителя', d.name + (d.car ? ' (' + d.car + ')' : ''), blk);
+  }
+  if (name === 'add_ocr_rule') {
+   const item = String(args.item_name || '').trim();
+   const cat = String(args.category_code || '').trim();
+   if (!item || !cat || !S.TARIFFS || !S.TARIFFS[cat]) return bad('📖', 'Правило OCR', 'Неизвестный товар или категория: ' + cat);
+   return base('📖', 'Правило OCR', '«' + item + '» → ' + cat, false);
+  }
+  if (name === 'delete_delivery_idx') {
+   const q = String(args.query || '').trim();
+   if (!q) return bad('🗑️', 'Удаление из базы адресов', 'Пустой запрос');
+   return base('🗑️', 'Удаление из базы адресов', 'Удалить записи по запросу: «' + q + '»', true);
+  }
+  if (name === 'open_screen') {
+   const t = String(args.target || '').trim();
+   return base('🧭', 'Открыть раздел', t + (args.crew_code ? ' · ' + args.crew_code : '') + (args.tab ? ' · ' + args.tab : ''), false);
+  }
+  return bad('⚙️', 'Неизвестное действие', name);
+ }
+
+ async function execAiAction(call){
+  if (isSubAdm()) throw new Error('Действие доступно только главному админу');
+  const desc = describeAiAction(call);
+  if (desc.invalid) throw new Error(desc.err || 'Некорректные аргументы');
+  const { name, args } = desc;
+  const SV = (typeof firebase !== 'undefined' && firebase && firebase.database && firebase.database.ServerValue) ? firebase.database.ServerValue : null;
+  const tsVal = (SV && SV.TIMESTAMP) ? SV.TIMESTAMP : Date.now();
+  const tag = typeof Adm.admTag === 'function' ? Adm.admTag() : 'ADMIN';
+  const rName = typeof Adm.admRawName === 'function' ? Adm.admRawName() : 'Админ';
+
+  if (name === 'send_dm') {
+   const uid = String(args.driver_uid);
+   const txt = String(args.text || '').trim().slice(0, 300);
+   await db.ref('dm/' + uid + '/adm').push({ uid: tag, name: rName, role: 'admin', adm: true, txt, t: tsVal });
+   if (window.EuroPush) {
+    window.EuroPush.send({ type: 'dm_to_drv', toUid: uid, channel: 'adm', title: 'Админ', body: txt.slice(0, 140), tag: 'eurobaza-dm-adm', action: 'OPEN_DM', uid: 'adm' });
+   }
+   return 'Сообщение отправлено';
+  }
+  if (name === 'send_chat') {
+   const txt = String(args.text || '').trim().slice(0, 300);
+   await db.ref('chat').push({ uid: tag, name: rName, role: 'admin', adm: true, txt, t: tsVal });
+   if (window.EuroPush) {
+    window.EuroPush.send({ type: 'chat', title: 'Админ', body: txt.slice(0, 140), tag: 'eurobaza-chat', action: 'OPEN_CHAT' });
+   }
+   return 'Отправлено в общий чат';
+  }
+  if (name === 'set_driver_crew') {
+   const uid = String(args.driver_uid);
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   await db.ref('users/' + uid + '/car').set(cc || null);
+   return cc ? ('Назначен экипаж ' + cc) : 'Снят с экипажа';
+  }
+  if (name === 'set_crew_note') {
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   const note = String(args.note || '').trim().slice(0, 180);
+   if (typeof Adm.getCrewsConfigList !== 'function' || typeof Adm.saveCrewsConfig !== 'function') throw new Error('Недоступно сохранение экипажей');
+   const list = Adm.getCrewsConfigList().map(x => x.code === cc ? Object.assign({}, x, { note }) : x);
+   await Adm.saveCrewsConfig(list);
+   return 'Заметка экипажа ' + cc + ' обновлена';
+  }
+  if (name === 'set_attendance') {
+   const pid = String(args.pid).trim();
+   const mo = String(args.month).trim();
+   const day = parseInt(args.day, 10);
+   await db.ref('attendance/months/' + mo + '/' + pid + '/' + day).set(args.mark ? true : null);
+   return args.mark ? 'Отметка поставлена' : 'Отметка снята';
+  }
+  if (name === 'set_driver_block') {
+   const uid = String(args.driver_uid);
+   const du = (S.USERS && S.USERS[uid]) || {};
+   const acc = accByUid(uid);
+   const blk = !!args.blocked;
+   await db.ref('users/' + uid + '/blocked').set(blk ? true : null);
+   if (acc && acc.key) await db.ref('accounts/' + acc.key + '/blocked').set(blk ? true : null);
+   if (du.devId) await db.ref('accounts/__dev_' + du.devId).set(blk ? { blocked: true } : null);
+   if (blk) await db.ref('online/' + uid).remove();
+   return blk ? 'Водитель заблокирован' : 'Водитель разблокирован';
+  }
+  if (name === 'add_ocr_rule') {
+   const key = aiFbKey(args.item_name);
+   const cat = String(args.category_code || '').trim();
+   await db.ref('config/ocrMap/' + key).set(cat);
+   return 'Правило добавлено: ' + key + ' → ' + cat;
+  }
+  if (name === 'delete_delivery_idx') {
+   const q = String(args.query || '').trim().toLowerCase();
+   const qDig = q.replace(/\D+/g, '');
+   const snap = await db.ref('deliveryIdx').once('value');
+   const val = (snap && snap.val ? snap.val() : null) || {};
+   const patch = {};
+   let cnt = 0;
+   Object.keys(val.addrs || {}).forEach(k => {
+    const r = val.addrs[k] || {};
+    const hay = (k + ' ' + (r.car || '') + ' ' + (r.doc || '')).toLowerCase();
+    if (hay.includes(q)) { patch['addrs/' + k] = null; cnt++; }
+   });
+   Object.keys(val.phones || {}).forEach(k => {
+    const r = val.phones[k] || {};
+    if (k.includes(qDig || q) || String(r.doc || '').toLowerCase() === q) { patch['phones/' + k] = null; cnt++; }
+   });
+   if (!cnt) return 'Совпадений не найдено';
+   await db.ref('deliveryIdx').update(patch);
+   _didxCache = null;
+   return 'Удалено записей: ' + cnt;
+  }
+  if (name === 'open_screen') {
+   const t = String(args.target || '').trim();
+   if (t === 'summary' && args.crew_code && typeof Adm.openAdmSumModal === 'function') Adm.openAdmSumModal(String(args.crew_code).toUpperCase(), 'cur', false);
+   else if (t === 'dm' && args.driver_uid && typeof Adm.openDm === 'function') Adm.openDm(String(args.driver_uid));
+   else if (t === 'chat' && typeof Adm.openAdmChat === 'function') Adm.openAdmChat();
+   else if (t === 'delivery_idx' && typeof Adm.openDeliveryIdxModal === 'function') Adm.openDeliveryIdxModal();
+   else if (t === 'tab' && args.tab && typeof Adm.setTab === 'function') Adm.setTab(String(args.tab));
+   return 'Открыто: ' + t;
+  }
+  throw new Error('Неизвестное действие');
  }
 
  async function callGeminiAdmin(history, snapshot, ctrl){
@@ -436,6 +721,7 @@
       'Если каких-то данных нет (массив пустой, дата отсутствует или значение равно 0) — прямо напиши об этом. ЗАПРЕЩЕНО додумывать или угадывать.',
       'Для общих итогов бери уже посчитанные числа из среза. Никогда не пиши в ответе технические имена полей JSON (todaySum, bonusSum, deliveryStats, absences и т.п.).',
       'В табеле absences — пропуски в рабочие дни, extraWorkDays — выходы в выходной. Валюта: ' + CUR + '.',
+      'Ты можешь предлагать реальные действия в админке через доступные функции (инструменты), когда админ прямо просит что-то сделать (написать, отметить, перевести, заблокировать, добавить правило, удалить, открыть). Всегда используй точные uid, pid, crew_code и tariffCodes из JSON-среза. Никогда не выдумывай ID. Если не хватает данных — сначала коротко уточни. Каждое действие будет показано админу на подтверждение перед выполнением.',
       '',
       'АКТУАЛЬНЫЙ СРЕЗ ДАННЫХ EUROBAZA:',
       JSON.stringify(snapshot)
@@ -451,12 +737,20 @@
    parts: [{ text: String(m.text || '') }]
   }));
 
-  const payload = {
-   systemInstruction: { parts: [{ text: sysText }] },
-   contents,
-   generationConfig: snapshot
-    ? { temperature: modeCfg.temp, topP: 0.1, topK: 1, maxOutputTokens: modeCfg.maxTokens }
-    : { temperature: 0.35, maxOutputTokens: modeCfg.maxTokens }
+  const useTools = !!(snapshot && !isSubAdm());
+  const buildPayload = withTools => {
+   const p = {
+    systemInstruction: { parts: [{ text: sysText }] },
+    contents,
+    generationConfig: snapshot
+     ? { temperature: modeCfg.temp, topP: 0.1, topK: 1, maxOutputTokens: modeCfg.maxTokens }
+     : { temperature: 0.35, maxOutputTokens: modeCfg.maxTokens }
+   };
+   if (withTools) {
+    p.tools = [{ functionDeclarations: AI_TOOLS }];
+    p.toolConfig = { functionCallingConfig: { mode: 'AUTO' } };
+   }
+   return p;
   };
 
   let lastErr = 'Ошибка запроса к ИИ';
@@ -467,34 +761,40 @@
    let timedOut = false;
    const tId = setTimeout(() => { timedOut = true; if (ctrl) try { ctrl.abort(); } catch (e) {} }, 40000);
    try {
-    const body = JSON.stringify({ model: mdl, keyIdx: 0, payload });
-    let res = await fetch(AI_PROXY, {
-     method: 'POST',
-     headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
-     signal: ctrl ? ctrl.signal : undefined,
-     body
-    });
-    if (res.status === 401) {
-     const fresh = await user.getIdToken(true).catch(() => '');
-     if (fresh) {
-      idTok = fresh;
-      res = await fetch(AI_PROXY, {
-       method: 'POST',
-       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
-       signal: ctrl ? ctrl.signal : undefined,
-       body
-      });
+    const doFetch = async withTools => {
+     const body = JSON.stringify({ model: mdl, keyIdx: 0, payload: buildPayload(withTools) });
+     let res = await fetch(AI_PROXY, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
+      signal: ctrl ? ctrl.signal : undefined,
+      body
+     });
+     if (res.status === 401) {
+      const fresh = await user.getIdToken(true).catch(() => '');
+      if (fresh) {
+       idTok = fresh;
+       res = await fetch(AI_PROXY, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
+        signal: ctrl ? ctrl.signal : undefined,
+        body
+       });
+      }
      }
-    }
+     return res;
+    };
+    let res = await doFetch(useTools);
+    if (res.status === 400 && useTools) res = await doFetch(false);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
      lastErr = (data.error && data.error.message) ? data.error.message : ('HTTP ' + res.status);
      continue;
     }
     const cand = data.candidates && data.candidates[0];
-    const parts = cand && cand.content && cand.content.parts;
-    const text = Array.isArray(parts) ? parts.map(p => p.text || '').join('').trim() : '';
-    if (text) return text;
+    const parts = (cand && cand.content && Array.isArray(cand.content.parts)) ? cand.content.parts : [];
+    const text = parts.filter(p => p && typeof p.text === 'string').map(p => p.text).join('').trim();
+    const calls = parts.filter(p => p && p.functionCall && p.functionCall.name).map(p => ({ name: p.functionCall.name, args: p.functionCall.args || {} }));
+    if (text || calls.length) return { text, calls };
     lastErr = 'Пустой ответ от модели';
    } catch (e) {
     if (e && e.name === 'AbortError' && !timedOut) throw e;
@@ -591,7 +891,26 @@
     ? '<span class="ai-m-acts"><button type="button" class="ai-copy" data-aiverify="' + idx + '" title="' + esc(trAdm('Сверить с базой')) + '">🔄</button><button type="button" class="ai-copy" data-aicp="' + idx + '" title="' + esc(trAdm('Копировать')) + '">📋</button></span>'
     : '<button type="button" class="ai-copy" data-aicp="' + idx + '" title="' + esc(trAdm('Копировать')) + '">📋</button>';
    const tmLbl = (m.verified ? '✓ ' + esc(trAdm('Сверено')) + ' ' : '') + esc(m.time || '');
-   return '<div class="ach-m ai-m"><div class="ach-mt"><span>✨ ' + esc(trAdm('ИИ-помощник')) + '</span>' + acts + '</div><div class="ach-bd"><div class="ai-txt" data-no-i18n="1">' + formatAiHtml(m.text) + '</div><span class="ach-tm">' + tmLbl + '</span></div></div>';
+   let actsHtml = '';
+   if (Array.isArray(m.actions) && m.actions.length) {
+    actsHtml = '<div class="ai-acts">' + m.actions.map((a, ai) => {
+     const cls = 'ai-act' + (a.danger ? ' danger' : '');
+     let body = '';
+     if (a.status === 'pending') {
+      body = '<div class="ai-act-btns"><button type="button" class="ai-act-ok' + (a.danger ? ' danger' : '') + '" data-aiact-ok="' + idx + ':' + ai + '">✓ ' + esc(trAdm('Выполнить')) + '</button><button type="button" class="ai-act-no" data-aiact-no="' + idx + ':' + ai + '">' + esc(trAdm('Отмена')) + '</button></div>';
+     } else if (a.status === 'running') {
+      body = '<div class="ai-act-st">' + esc(trAdm('Выполняю...')) + '</div>';
+     } else if (a.status === 'done') {
+      body = '<div class="ai-act-st done">✅ ' + esc(trAdm('Выполнено')) + (a.result ? ': ' + esc(a.result) : '') + '</div>';
+     } else if (a.status === 'cancelled') {
+      body = '<div class="ai-act-st cnl">' + esc(trAdm('Отменено')) + '</div>';
+     } else if (a.status === 'err') {
+      body = '<div class="ai-act-st err">⚠️ ' + esc(a.err || 'Ошибка') + '</div>' + (a.invalid ? '' : '<div class="ai-act-btns"><button type="button" class="ai-act-ok" data-aiact-ok="' + idx + ':' + ai + '">' + esc(trAdm('Повторить')) + '</button></div>');
+     }
+     return '<div class="' + cls + '"><div class="ai-act-hd"><span>' + esc(a.icon || '⚙️') + '</span><span>' + esc(a.title || a.name) + '</span></div><div class="ai-act-det" data-no-i18n="1">' + esc(a.detail || '') + '</div>' + body + '</div>';
+    }).join('') + '</div>';
+   }
+   return '<div class="ach-m ai-m"><div class="ach-mt"><span>✨ ' + esc(trAdm('ИИ-помощник')) + '</span>' + acts + '</div><div class="ach-bd"><div class="ai-txt" data-no-i18n="1">' + formatAiHtml(m.text) + '</div>' + actsHtml + '<span class="ach-tm">' + tmLbl + '</span></div></div>';
   }).join('');
 
   if (_busy) {
@@ -624,11 +943,15 @@
     snap = buildAdminSnapshot();
     updAiSub();
    }
-   const ans = await callGeminiAdmin((S.AI_HISTORY || []).filter(x => !x.err), snap, ctrl);
+   const ansObj = await callGeminiAdmin((S.AI_HISTORY || []).filter(x => !x.err), snap, ctrl);
    if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
    const atm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
    if (!Array.isArray(S.AI_HISTORY)) S.AI_HISTORY = [];
-   S.AI_HISTORY.push({ role: 'model', text: ans, time: atm, proj: isProj });
+   const actions = (ansObj && Array.isArray(ansObj.calls) && ansObj.calls.length) ? ansObj.calls.map(describeAiAction) : [];
+   const ansText = (ansObj && ansObj.text) ? ansObj.text : (actions.length ? trAdm('Подготовил действие — подтвердите выполнение:') : '');
+   const rec = { role: 'model', text: ansText, time: atm, proj: isProj };
+   if (actions.length) rec.actions = actions;
+   S.AI_HISTORY.push(rec);
    saveAiHistory();
   } catch (e) {
    if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
@@ -671,11 +994,15 @@
    const snap = buildAdminSnapshot();
    updAiSub();
    const subHist = (S.AI_HISTORY || []).slice(0, idx).filter(x => !x.err);
-   const ans = await callGeminiAdmin(subHist, snap, ctrl);
+   const ansObj = await callGeminiAdmin(subHist, snap, ctrl);
    if (myTok !== _aiReqTok || sessTok !== S._sessTok) return;
    if (!Array.isArray(S.AI_HISTORY) || idx < 0 || idx >= S.AI_HISTORY.length) return;
    const atm = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-   S.AI_HISTORY[idx] = { role: 'model', text: ans, time: atm, proj: true, verified: true };
+   const actions = (ansObj && Array.isArray(ansObj.calls) && ansObj.calls.length) ? ansObj.calls.map(describeAiAction) : [];
+   const ansText = (ansObj && ansObj.text) ? ansObj.text : (actions.length ? trAdm('Подготовил действие — подтвердите выполнение:') : '');
+   const rec = { role: 'model', text: ansText, time: atm, proj: true, verified: true };
+   if (actions.length) rec.actions = actions;
+   S.AI_HISTORY[idx] = rec;
    saveAiHistory();
    toast(trAdm('Данные сверены с базой'));
   } catch (e) {
@@ -689,6 +1016,28 @@
     renderAiMessages();
    }
   }
+ }
+
+ async function runAiAction(msgIdx, actIdx){
+  if (isSubAdm()) return;
+  const msg = S.AI_HISTORY && S.AI_HISTORY[msgIdx];
+  const act = msg && Array.isArray(msg.actions) && msg.actions[actIdx];
+  if (!act || act.status === 'running' || act.status === 'done' || act.invalid) return;
+  act.status = 'running';
+  renderAiMessages();
+  try {
+   const res = await execAiAction(act);
+   act.status = 'done';
+   act.result = res;
+   saveAiHistory();
+   toast(trAdm('Действие выполнено'));
+  } catch (e) {
+   act.status = 'err';
+   act.err = (e && e.message) || 'Ошибка выполнения';
+   saveAiHistory();
+   toast(act.err, true);
+  }
+  renderAiMessages();
  }
 
  function openAdmAi(){
@@ -799,6 +1148,19 @@
    }
   };
   if (listEl) listEl.onclick = e => {
+   const aOk = e.target.closest('[data-aiact-ok]');
+   if (aOk) {
+    const [mi, ai] = aOk.dataset.aiactOk.split(':').map(Number);
+    runAiAction(mi, ai);
+    return;
+   }
+   const aNo = e.target.closest('[data-aiact-no]');
+   if (aNo) {
+    const [mi, ai] = aNo.dataset.aiactNo.split(':').map(Number);
+    const act = S.AI_HISTORY && S.AI_HISTORY[mi] && S.AI_HISTORY[mi].actions && S.AI_HISTORY[mi].actions[ai];
+    if (act) { act.status = 'cancelled'; saveAiHistory(); renderAiMessages(); }
+    return;
+   }
    const vf = e.target.closest('[data-aiverify]');
    if (vf) { verifyAiAnswer(+vf.dataset.aiverify); return; }
    const cp = e.target.closest('[data-aicp]');
@@ -850,5 +1212,5 @@
  const btn = g('admAiBtn');
  if (btn) btn.onclick = openAdmAi;
 
- Object.assign(Adm, { openAdmAi, buildAdminSnapshot, resetAiState });
+ Object.assign(Adm, { openAdmAi, buildAdminSnapshot, resetAiState, AI_TOOLS, describeAiAction, execAiAction });
 })();
