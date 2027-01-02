@@ -71,10 +71,9 @@
   const allKeys=Object.keys(S.OCR_MAP).filter(k=>S.OCR_MAP[k]&&OCR_CAT_NAMES[S.OCR_MAP[k]]).sort();
   const icRef='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
   const icAdd='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
-  const recalcBtn=!isSubAdm()?'<button type="button" class="ab-btn sky" data-act="ocr-recalc">'+icRef+'<span>Пересчитать</span></button>':'';
-  const addBtn='<button type="button" class="ab-btn em" data-act="ocr-add">'+icAdd+'<span>Добавить</span></button>';
-  const btnsGrid=recalcBtn?('<div class="ab-row2">'+recalcBtn+addBtn+'</div>'):('<div style="margin-top:11px;display:grid">'+addBtn+'</div>');
-  let h='<div class="sum-dash"><div class="sum-lbl">Общий словарь накладных</div><div class="sum-val">'+allKeys.length+'<span class="sum-unit">правил</span></div>'+btnsGrid+'</div>';
+  const recalcBtn=!isSubAdm()?'<button type="button" class="tot-xl-btn" data-act="ocr-recalc" aria-label="Пересчитать" title="Пересчитать">'+icRef+'<span>Пересчёт</span></button>':'';
+  const addBtn='<button type="button" class="tot-xl-btn em" data-act="ocr-add">'+icAdd+'<span>Добавить</span></button>';
+  let h='<div class="tot-hero"><div class="tot-hero-l"><div class="tot-hero-lbl">Словарь накладных</div><div class="tot-hero-val">'+allKeys.length+' <span>правил</span></div></div><div class="ocr-hd-acts">'+recalcBtn+addBtn+'</div></div>';
   if(pendList.length){
    h+='<div class="sec" style="color:#fde047">🧾 Ожидают подтверждения ('+pendList.length+')</div>';
    h+=pendList.map(({uid,k,p})=>{
@@ -83,16 +82,15 @@
     const diffHtml=prevCd
      ?'<div class="rs" style="margin-top:4px;line-height:1.45"><span>Было:</span> <span style="color:#fca5a5">'+esc(OCR_CAT_NAMES[prevCd]||prevCd)+'</span><br><span>Стало:</span> <b style="color:#6ee7b7">'+esc(OCR_CAT_NAMES[p.code]||p.code)+'</b> · <span>от</span> '+byHtml+'</div>'
      :'<div class="rs" style="margin-top:4px;line-height:1.45"><span style="display:inline-block;padding:1px 7px;border-radius:6px;background:rgba(56,189,248,.16);border:1px solid rgba(56,189,248,.38);color:#7dd3fc;font-size:11px;font-weight:700;margin-right:5px">🆕 Новый товар</span><span>Добавить в:</span> <b style="color:#6ee7b7">'+esc(OCR_CAT_NAMES[p.code]||p.code)+'</b> · <span>от</span> '+byHtml+'</div>';
-    return '<div class="mr col" style="cursor:default;border-color:rgba(250,204,21,.4);background:linear-gradient(180deg,rgba(36,30,14,.92) 0%,rgba(16,18,28,.96) 100%)">'
-     +'<div class="rm"><div class="rt" style="font-size:14px">📄 <span data-no-i18n="1">'+esc(p.raw||k)+'</span></div>'+diffHtml+'</div>'
+    return '<div class="ocr-pend-card">'
+     +'<div class="rm"><div class="rt" style="font-size:13.5px"><span data-no-i18n="1">'+esc(p.raw||k)+'</span></div>'+diffHtml+'</div>'
      +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">'
      +'<button type="button" data-act="ocr-ok" data-uid="'+esc(uid)+'" data-k="'+esc(k)+'" data-code="'+esc(p.code)+'" style="height:36px;border-radius:10px;background:rgba(16,185,129,.22);border:1px solid rgba(52,211,153,.45);color:#6ee7b7;font-size:13px;font-weight:700">✓ Одобрить для всех</button>'
      +'<button type="button" data-act="ocr-no" data-uid="'+esc(uid)+'" data-k="'+esc(k)+'" style="height:36px;border-radius:10px;background:rgba(239,68,68,.16);border:1px solid rgba(239,68,68,.38);color:#fca5a5;font-size:13px;font-weight:700">✕ Отклонить</button>'
      +'</div></div>';
    }).join('');
   }
-  h+='<div class="sec">Все правила ('+allKeys.length+')</div>';
-  h+=(allKeys.length?'<input id="ocrSrchInp" class="sum-srch" type="search" value="'+esc(S.OCR_Q)+'" placeholder="Поиск..." style="margin-bottom:10px!important">':'')+'<div id="ocrRulesList"></div>';
+  h+=(allKeys.length?'<input id="ocrSrchInp" class="sum-srch ocr-srch" type="search" value="'+esc(S.OCR_Q)+'" placeholder="Поиск..." style="margin-bottom:10px!important">':'')+'<div id="ocrRulesList"></div>';
   const curInp=g('ocrSrchInp'),wasFocused=curInp&&document.activeElement===curInp;
   const renderList=()=>{
    const box=g('ocrRulesList');if(!box)return;
@@ -103,13 +101,13 @@
     return tokens.every(t=>hay.includes(t));
    }):allKeys;
    if(!keys.length){box.innerHTML='<div class="empty-box">'+(allKeys.length?'Ничего не найдено по запросу.':'Словарь пуст. Правила появятся после сканирования накладных или добавления вручную.')+'</div>';return;}
-   box.innerHTML=keys.map(k=>{
+   box.innerHTML='<div class="ios-grp-list">'+keys.map(k=>{
     const cd=S.OCR_MAP[k];
-    return '<div class="row" data-act="ocr-edit" data-k="'+esc(k)+'" style="padding:11px 12px">'
-     +'<div class="rm"><div class="rt" style="font-size:14px">📄 <span data-no-i18n="1">'+esc(k)+'</span></div>'
-     +'<div class="rs" style="color:#6ee7b7;font-weight:600">'+esc(OCR_CAT_NAMES[cd]||cd)+'</div></div>'
-     +'<button type="button" class="xb" data-act="ocr-del" data-k="'+esc(k)+'" aria-label="Удалить">✕</button></div>';
-   }).join('');
+    return '<div class="ocr-rule-row" data-act="ocr-edit" data-k="'+esc(k)+'">'
+     +'<div class="rm"><div class="ocr-rule-t" data-no-i18n="1">'+esc(k)+'</div>'
+     +'<div class="ocr-rule-c">'+esc(OCR_CAT_NAMES[cd]||cd)+'</div></div>'
+     +'<button type="button" class="ocr-del-btn" data-act="ocr-del" data-k="'+esc(k)+'" aria-label="Удалить">✕</button></div>';
+   }).join('')+'</div>';
   };
   if(wasFocused&&g('ocrRulesList')){renderList();return;}
   g('view').innerHTML=h;
