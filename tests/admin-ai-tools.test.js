@@ -86,21 +86,31 @@ function createHarness(opts = {}) {
   return { Adm: ctx.window.Adm, writes, pushed, removed, setSubAdm: (v) => { subAdm = v; } };
 }
 
-test('admin-ai tools: AI_TOOLS содержит все 9 функций с валидной схемой parameters', () => {
+test('admin-ai tools: AI_TOOLS содержит все 19 функций с валидной схемой parameters', () => {
   const { Adm } = createHarness();
   assert.ok(Array.isArray(Adm.AI_TOOLS));
-  assert.equal(Adm.AI_TOOLS.length, 9);
+  assert.equal(Adm.AI_TOOLS.length, 19);
   const names = Array.from(Adm.AI_TOOLS.map(t => t.name)).sort();
   assert.deepEqual(names, [
     'add_ocr_rule',
+    'approve_ocr_pending',
+    'cancel_doc',
+    'clear_chat_or_dm',
+    'clear_client_errors',
     'delete_delivery_idx',
+    'delete_ocr_rule',
+    'export_excel',
+    'manage_crew',
     'open_screen',
     'send_chat',
     'send_dm',
+    'send_dm_crew',
     'set_attendance',
     'set_crew_note',
+    'set_crew_off_day',
     'set_driver_block',
-    'set_driver_crew'
+    'set_driver_crew',
+    'set_tariff'
   ]);
   Adm.AI_TOOLS.forEach(t => {
     assert.equal(t.parameters.type, 'OBJECT');
@@ -152,4 +162,26 @@ test('admin-ai tools: execAiAction блокирует субадмина и ко
   await h.Adm.execAiAction({ name: 'set_driver_block', args: { driver_uid: 'u1', blocked: true } });
   assert.ok(h.writes.some(w => w.op === 'set' && w.p === 'users/u1/blocked' && w.v === true));
   assert.ok(h.removed.includes('online/u1'));
+
+  await h.Adm.execAiAction({ name: 'send_dm_crew', args: { crew_code: '58', text: 'Всем 58' } });
+  assert.ok(h.writes.some(w => w.op === 'push' && w.p === 'dm/u2/adm' && w.v.txt === 'Всем 58'));
+
+  await h.Adm.execAiAction({ name: 'set_crew_off_day', args: { crew_code: '57', off_day: 3 } });
+  assert.ok(h.writes.some(w => w.op === 'saveCrews'));
+
+  await h.Adm.execAiAction({ name: 'delete_ocr_rule', args: { item_name: 'Дверь Лофт' } });
+  assert.ok(h.removed.includes('config/ocrMap/дверь лофт'));
+
+  await h.Adm.execAiAction({ name: 'approve_ocr_pending', args: { driver_uid: 'u1', pending_key: 'test_item', category_code: 'door' } });
+  assert.ok(h.writes.some(w => w.op === 'set' && w.p === 'config/ocrMap/test_item' && w.v === 'door'));
+  assert.ok(h.removed.includes('users/u1/ocrPending/test_item'));
+
+  await h.Adm.execAiAction({ name: 'clear_chat_or_dm', args: { target: 'chat' } });
+  assert.ok(h.removed.includes('chat'));
+
+  await h.Adm.execAiAction({ name: 'clear_client_errors', args: { confirm: true } });
+  assert.ok(h.removed.includes('clientErrors'));
+
+  await h.Adm.execAiAction({ name: 'set_tariff', args: { category_code: 'door', p1: 120, p2: 180 } });
+  assert.ok(h.writes.some(w => w.op === 'set' && w.p === 'config/tariffs/door' && w.v.p1 === 120 && w.v.p2 === 180));
 });

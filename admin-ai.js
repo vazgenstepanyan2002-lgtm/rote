@@ -17,7 +17,7 @@
  const AI_CACHE_TTL = 60000;
  const AI_LS_KEY = 'ADM_AI_HIST';
  const AI_MAX_HIST = 24;
- const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|непрочитан|л\/с|eurobaza|евробаз|адрес|телефон|повтор|клиент|район|город|сравн|месяц|динамик|тренд|рост|спад|ошибк|баг|товар|категор|двер|архив|база|статистик|отчёт|отчет|анализ|средн|топ|лучш|худш|напиш|отправ|сообщ|перевед|назнач|постав|отмет|заблок|разблок|удал|добав|открой|покаж|измен|заметк|пропуск|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
+ const PROJECT_KW_RE = /(заказ|доставк|водител|экипаж|машин|табел|бонус|тариф|накладн|итог|сводк|онлайн|офлайн|лог\b|субадмин|ocr|словар|чат|личк|смен|выходн|заработ|непрочитан|л\/с|eurobaza|евробаз|адрес|телефон|повтор|клиент|район|город|сравн|месяц|динамик|тренд|рост|спад|ошибк|баг|товар|категор|двер|архив|база|статистик|отчёт|отчет|анализ|средн|топ|лучш|худш|напиш|отправ|сообщ|перевед|назнач|постав|отмет|заблок|разблок|удал|добав|открой|покаж|измен|заметк|пропуск|экспорт|excel|эксел|цен|очист|созда|выгру|отмен|одобр|заявк|рассыл|պատվեր|վարորդ|տաբել|բոնուս|\border\b|\bdriver\b|\bcrew\b|\bbonus\b|\btariff\b|\btimesheet\b)/i;
 
  const AI_TOOLS = [
   {
@@ -122,12 +122,134 @@
    parameters: {
     type: 'OBJECT',
     properties: {
-     target: { type: 'STRING', description: 'Одно из: summary, dm, chat, delivery_idx, tab' },
-     crew_code: { type: 'STRING', description: 'Код экипажа (для summary)' },
+     target: { type: 'STRING', description: 'Одно из: summary, dm, chat, delivery_idx, tariffs, crews, sublog, push, addr_hist, tab' },
+     crew_code: { type: 'STRING', description: 'Код экипажа (для summary, addr_hist)' },
      driver_uid: { type: 'STRING', description: 'uid водителя (для dm)' },
-     tab: { type: 'STRING', description: 'Вкладка для target=tab: online, totals, ocr, att, ver' }
+     tab: { type: 'STRING', description: 'Вкладка для target=tab: online, totals, crews, ocr, att, map, tariffs, ver' }
     },
     required: ['target']
+   }
+  },
+  {
+   name: 'send_dm_crew',
+   description: 'Отправить личное сообщение всем активным водителям указанного экипажа.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     crew_code: { type: 'STRING', description: 'Код экипажа из crews' },
+     text: { type: 'STRING', description: 'Текст сообщения (до 300 символов)' }
+    },
+    required: ['crew_code', 'text']
+   }
+  },
+  {
+   name: 'set_crew_off_day',
+   description: 'Изменить плановый выходной день экипажа (0=Вс, 1=Пн, 2=Вт, 3=Ср, 4=Чт, 5=Пт, 6=Сб).',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     crew_code: { type: 'STRING', description: 'Код экипажа из crews' },
+     off_day: { type: 'INTEGER', description: 'День недели от 0 (Вс) до 6 (Сб)' }
+    },
+    required: ['crew_code', 'off_day']
+   }
+  },
+  {
+   name: 'manage_crew',
+   description: 'Создать новый экипаж или перенести существующий в архив.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     action: { type: 'STRING', description: 'create или archive' },
+     crew_code: { type: 'STRING', description: 'Код экипажа (например 60)' },
+     off_day: { type: 'INTEGER', description: 'Выходной день 0..6 (для create)' },
+     note: { type: 'STRING', description: 'Заметка (для create)' }
+    },
+    required: ['action', 'crew_code']
+   }
+  },
+  {
+   name: 'delete_ocr_rule',
+   description: 'Удалить правило из общего словаря OCR.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     item_name: { type: 'STRING', description: 'Название или ключ правила из ocrRulesSample' }
+    },
+    required: ['item_name']
+   }
+  },
+  {
+   name: 'approve_ocr_pending',
+   description: 'Одобрить заявку OCR на добавление нового товара в словарь.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     driver_uid: { type: 'STRING', description: 'uid из ocrPendingList' },
+     pending_key: { type: 'STRING', description: 'key из ocrPendingList' },
+     category_code: { type: 'STRING', description: 'Точный код категории из tariffCodes' }
+    },
+    required: ['driver_uid', 'pending_key', 'category_code']
+   }
+  },
+  {
+   name: 'clear_chat_or_dm',
+   description: 'Очистить общий чат или личную переписку с водителем.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     target: { type: 'STRING', description: 'chat или dm' },
+     driver_uid: { type: 'STRING', description: 'uid водителя (для target=dm)' }
+    },
+    required: ['target']
+   }
+  },
+  {
+   name: 'cancel_doc',
+   description: 'Отменить накладную текущего месяца с откатом позиций.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     crew_code: { type: 'STRING', description: 'Код экипажа' },
+     doc_key: { type: 'STRING', description: 'Точный docKey из recentDocsAll' }
+    },
+    required: ['crew_code', 'doc_key']
+   }
+  },
+  {
+   name: 'export_excel',
+   description: 'Выгрузить Excel/CSV отчёт по компании, экипажу или табелю.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     scope: { type: 'STRING', description: 'company, crew или attendance' },
+     crew_code: { type: 'STRING', description: 'Код экипажа (для scope=crew)' }
+    },
+    required: ['scope']
+   }
+  },
+  {
+   name: 'clear_client_errors',
+   description: 'Очистить журнал клиентских ошибок.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     confirm: { type: 'BOOLEAN', description: 'true для подтверждения очистки' }
+    },
+    required: ['confirm']
+   }
+  },
+  {
+   name: 'set_tariff',
+   description: 'Изменить цену товара/категории в тарифах бонусов.',
+   parameters: {
+    type: 'OBJECT',
+    properties: {
+     category_code: { type: 'STRING', description: 'Точный код категории из tariffCodes' },
+     p1: { type: 'INTEGER', description: 'Цена (Город)' },
+     p2: { type: 'INTEGER', description: 'Цена (Район), если отличается от p1' }
+    },
+    required: ['category_code', 'p1']
    }
   }
  ];
@@ -314,7 +436,7 @@
    const raw = (S.CARS && S.CARS[cd]) || {};
    const parsed = typeof Adm.parseCar === 'function' ? Adm.parseCar(cd) : null;
    const docsObj = (raw.docs && typeof raw.docs === 'object') ? raw.docs : {};
-   const docsArr = Object.keys(docsObj).map(k => docsObj[k]).filter(x => x && typeof x === 'object');
+   const docsArr = Object.keys(docsObj).map(k => docsObj[k] && typeof docsObj[k] === 'object' ? Object.assign({ _k: k }, docsObj[k]) : null).filter(Boolean);
    const orderDocs = docsArr.filter(x => x.type !== 'manual');
    const manualEdits = docsArr.filter(x => x.type === 'manual');
    let todayDocs = 0, todaySum = 0, yesterdayDocs = 0, yesterdaySum = 0, monthDocs = 0, monthSum = 0;
@@ -341,7 +463,7 @@
       byDayMap[dk].sum += sm;
      }
      allDocsPool.push({
-      crew: cd, t, day: dk,
+      crew: cd, docKey: doc._k || '', t, day: dk,
       time: new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }),
       doc: doc.doc || '—', by: doc.by || 'Водитель', qty: +doc.qty || 0, sum: sm, zone: zn
      });
@@ -400,11 +522,14 @@
   const recentDocsAll = allDocsPool
    .sort((a, b) => b.t - a.t)
    .slice(0, 15)
-   .map(({ crew, day, time, doc, by, qty, sum, zone }) => ({ crew, day, time, doc, by, qty, sum, zone }));
+   .map(({ crew, docKey, day, time, doc, by, qty, sum, zone }) => ({ crew, docKey, day, time, doc, by, qty, sum, zone }));
 
   const ocrPendingArr = typeof Adm.getOcrPending === 'function' ? Adm.getOcrPending() : [];
   const ocrPendingList = ocrPendingArr.slice(0, 15).map(p => ({
+   uid: p.uid || '',
+   key: p.k || p.key || '',
    name: p.name || p.raw || p.key || '',
+   code: p.code || '',
    car: p.car || '',
    by: p.by || ''
   }));
@@ -530,6 +655,7 @@
    deliveryStats, ocrPendingCount: ocrPendingArr.length, ocrPendingList,
    recentClientErrors, attMonth, attendance: attSummary,
    subadminLogRecent: sublog, recentChat,
+   ocrRulesSample: { count: Object.keys((S && S.OCR_MAP) || {}).length, keys: Object.keys((S && S.OCR_MAP) || {}).slice(0, 25) },
    tariffCodes: Object.keys((S && S.TARIFFS) || {})
   };
  }
@@ -602,6 +728,67 @@
   if (name === 'open_screen') {
    const t = String(args.target || '').trim();
    return base('🧭', 'Открыть раздел', t + (args.crew_code ? ' · ' + args.crew_code : '') + (args.tab ? ' · ' + args.tab : ''), false);
+  }
+  if (name === 'send_dm_crew') {
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   const txt = String(args.text || '').trim().slice(0, 300);
+   if (!cc || !cars.includes(cc)) return bad('📨', 'Сообщение экипажу', 'Неизвестный экипаж: ' + cc);
+   if (!txt) return bad('📨', 'Сообщение экипажу', 'Пустой текст сообщения');
+   return base('📨', 'Сообщение экипажу ' + cc, '«' + txt + '»', false);
+  }
+  if (name === 'set_crew_off_day') {
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   const od = parseInt(args.off_day, 10);
+   const days = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+   if (!cc || !cars.includes(cc)) return bad('🗓️', 'Выходной экипажа', 'Неизвестный экипаж: ' + cc);
+   if (!(od >= 0 && od <= 6)) return bad('🗓️', 'Выходной экипажа', 'День должен быть от 0 (Вс) до 6 (Сб)');
+   return base('🗓️', 'Выходной экипажа ' + cc, 'Новый выходной: ' + days[od], false);
+  }
+  if (name === 'manage_crew') {
+   const act = String(args.action || '').trim().toLowerCase();
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   if (!cc || (act !== 'create' && act !== 'archive')) return bad('🚛', 'Управление экипажем', 'Некорректное действие или код');
+   if (act === 'archive' && !cars.includes(cc)) return bad('🚛', 'Архивация экипажа', 'Экипаж не найден: ' + cc);
+   return base('🚛', act === 'archive' ? ('Архивировать экипаж ' + cc) : ('Создать экипаж ' + cc), act === 'archive' ? 'Перенести в архив и снять водителей' : ('Создать новый экипаж' + (args.note ? ' · ' + args.note : '')), act === 'archive');
+  }
+  if (name === 'delete_ocr_rule') {
+   const item = String(args.item_name || '').trim();
+   if (!item) return bad('🧹', 'Удаление правила OCR', 'Не указан товар');
+   return base('🧹', 'Удаление правила OCR', 'Удалить: «' + item + '»', true);
+  }
+  if (name === 'approve_ocr_pending') {
+   const uid = String(args.driver_uid || '').trim();
+   const pk = String(args.pending_key || '').trim();
+   const cat = String(args.category_code || '').trim();
+   if (!uid || !pk || !cat) return bad('✅', 'Одобрение заявки OCR', 'Не хватает параметров');
+   return base('✅', 'Одобрить заявку OCR', pk + ' → ' + cat, false);
+  }
+  if (name === 'clear_chat_or_dm') {
+   const t = String(args.target || '').trim().toLowerCase();
+   if (t !== 'chat' && t !== 'dm') return bad('🗑️', 'Очистка чата', 'Неизвестная цель');
+   if (t === 'dm' && !findDrv(String(args.driver_uid || ''))) return bad('🗑️', 'Очистка ЛС', 'Водитель не найден');
+   return base('🗑️', t === 'chat' ? 'Очистить общий чат' : 'Очистить личную переписку', t === 'chat' ? 'Удалить все сообщения общего чата' : ('Удалить переписку с ' + findDrv(String(args.driver_uid || '')).name), true);
+  }
+  if (name === 'cancel_doc') {
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   const dk = String(args.doc_key || '').trim();
+   if (!cc || !dk) return bad('↩️', 'Отмена накладной', 'Не указан экипаж или ключ накладной');
+   return base('↩️', 'Отмена накладной', 'Экипаж ' + cc + ' · ' + dk, true);
+  }
+  if (name === 'export_excel') {
+   const sc = String(args.scope || '').trim().toLowerCase();
+   if (sc !== 'company' && sc !== 'crew' && sc !== 'attendance') return bad('📥', 'Экспорт Excel', 'Неизвестный тип отчёта');
+   return base('📥', 'Экспорт Excel/CSV', sc === 'crew' ? ('Экипаж ' + String(args.crew_code || '').toUpperCase()) : (sc === 'attendance' ? 'Табель' : 'Сводка по компании'), false);
+  }
+  if (name === 'clear_client_errors') {
+   return base('🧽', 'Очистить журнал ошибок', 'Удалить все записи clientErrors', true);
+  }
+  if (name === 'set_tariff') {
+   const cat = String(args.category_code || '').trim();
+   const p1 = parseInt(args.p1, 10);
+   const p2 = args.p2 !== undefined ? parseInt(args.p2, 10) : p1;
+   if (!cat || !(p1 >= 0) || !(p2 >= 0)) return bad('💰', 'Изменение тарифа', 'Некорректная категория или цена');
+   return base('💰', 'Тариф: ' + cat, 'Город: ' + p1 + ' ' + CUR + (p2 !== p1 ? (' · Район: ' + p2 + ' ' + CUR) : ''), false);
   }
   return bad('⚙️', 'Неизвестное действие', name);
  }
@@ -694,12 +881,118 @@
   }
   if (name === 'open_screen') {
    const t = String(args.target || '').trim();
+   const ov = g('admAiOv');
+   if (ov && typeof ov._close === 'function') ov._close();
    if (t === 'summary' && args.crew_code && typeof Adm.openAdmSumModal === 'function') Adm.openAdmSumModal(String(args.crew_code).toUpperCase(), 'cur', false);
-   else if (t === 'dm' && args.driver_uid && typeof Adm.openDm === 'function') Adm.openDm(String(args.driver_uid));
+   else if (t === 'dm' && args.driver_uid) {
+    if (typeof Adm.openAdmDm === 'function') Adm.openAdmDm(String(args.driver_uid));
+    else if (typeof Adm.openDm === 'function') Adm.openDm(String(args.driver_uid));
+   }
    else if (t === 'chat' && typeof Adm.openAdmChat === 'function') Adm.openAdmChat();
    else if (t === 'delivery_idx' && typeof Adm.openDeliveryIdxModal === 'function') Adm.openDeliveryIdxModal();
-   else if (t === 'tab' && args.tab && typeof Adm.setTab === 'function') Adm.setTab(String(args.tab));
+   else if (t === 'tariffs' && typeof Adm.openTariffsModal === 'function') Adm.openTariffsModal();
+   else if (t === 'crews' && typeof Adm.openCrewsManagerModal === 'function') Adm.openCrewsManagerModal();
+   else if (t === 'sublog' && typeof Adm.openSubLogModal === 'function') Adm.openSubLogModal();
+   else if (t === 'push' && typeof Adm.openPushMgrModal === 'function') Adm.openPushMgrModal();
+   else if (t === 'addr_hist' && args.crew_code && typeof Adm.openCarAddrHistModal === 'function') Adm.openCarAddrHistModal(String(args.crew_code).toUpperCase());
+   else if (t === 'tab' && args.tab) {
+    const tb = document.querySelector('.tabs button[data-tab="' + String(args.tab) + '"]');
+    if (tb && typeof tb.click === 'function') tb.click();
+    else if (typeof Adm.setTab === 'function') Adm.setTab(String(args.tab));
+   }
    return 'Открыто: ' + t;
+  }
+  if (name === 'send_dm_crew') {
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   const txt = String(args.text || '').trim().slice(0, 300);
+   const list = devs().filter(d => String((d.u && d.u.car) || '').toUpperCase() === cc && !((accByUid(d.id) && accByUid(d.id).blocked) || (d.u && d.u.blocked)));
+   if (!list.length) return 'В экипаже ' + cc + ' нет активных водителей';
+   await Promise.all(list.map(async d => {
+    await db.ref('dm/' + d.id + '/adm').push({ uid: tag, name: rName, role: 'admin', adm: true, txt, t: tsVal });
+    if (window.EuroPush) window.EuroPush.send({ type: 'dm_to_drv', toUid: d.id, channel: 'adm', title: 'Админ', body: txt.slice(0, 140), tag: 'eurobaza-dm-adm', action: 'OPEN_DM', uid: 'adm' });
+   }));
+   return 'Отправлено водителям: ' + list.length;
+  }
+  if (name === 'set_crew_off_day') {
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   const od = parseInt(args.off_day, 10);
+   const list = Adm.getCrewsConfigList().map(x => x.code === cc ? Object.assign({}, x, { off: od }) : x);
+   await Adm.saveCrewsConfig(list);
+   return 'Выходной экипажа ' + cc + ' обновлён';
+  }
+  if (name === 'manage_crew') {
+   const act = String(args.action || '').trim().toLowerCase();
+   const cc = String(args.crew_code || '').trim().toUpperCase();
+   const list = Adm.getCrewsConfigList();
+   if (act === 'create') {
+    if (!list.some(x => x.code === cc)) list.push({ code: cc, off: parseInt(args.off_day, 10) >= 0 ? parseInt(args.off_day, 10) : 0, note: String(args.note || '').trim().slice(0, 120) });
+    await Adm.saveCrewsConfig(list);
+    return 'Создан экипаж ' + cc;
+   }
+   const nextList = list.filter(x => x.code !== cc);
+   await Adm.saveCrewsConfig(nextList);
+   const drvs = devs().filter(d => String((d.u && d.u.car) || '').toUpperCase() === cc);
+   await Promise.all(drvs.map(d => db.ref('users/' + d.id + '/car').set(null)));
+   return 'Экипаж ' + cc + ' архивирован';
+  }
+  if (name === 'delete_ocr_rule') {
+   const key = aiFbKey(args.item_name);
+   await db.ref('config/ocrMap/' + key).remove();
+   return 'Правило удалено: ' + key;
+  }
+  if (name === 'approve_ocr_pending') {
+   const uid = String(args.driver_uid || '').trim();
+   const pk = String(args.pending_key || '').trim();
+   const cat = String(args.category_code || '').trim();
+   const mapK = aiFbKey(pk) || pk;
+   await db.ref('config/ocrMap/' + mapK).set(cat);
+   await db.ref('users/' + uid + '/ocrPending/' + pk).remove();
+   return 'Одобрено: ' + mapK + ' → ' + cat;
+  }
+  if (name === 'clear_chat_or_dm') {
+   const t = String(args.target || '').trim().toLowerCase();
+   if (t === 'chat') { await db.ref('chat').remove(); return 'Общий чат очищен'; }
+   await db.ref('dm/' + String(args.driver_uid || '') + '/adm').remove();
+   return 'Переписка очищена';
+  }
+  if (name === 'cancel_doc') {
+   if (typeof Adm.cancelAdmDoc !== 'function') throw new Error('Отмена накладной недоступна');
+   await Adm.cancelAdmDoc(String(args.crew_code).toUpperCase(), String(args.doc_key));
+   return 'Запрошена отмена накладной';
+  }
+  if (name === 'export_excel') {
+   const sc = String(args.scope || '').trim().toLowerCase();
+   if (sc === 'attendance' && typeof Adm.attExportCsv === 'function') { Adm.attExportCsv(); return 'Табель выгружен'; }
+   if (sc === 'crew' && args.crew_code && typeof Adm.parseCar === 'function' && typeof Adm.exportCarDetailCsv === 'function') {
+    const cc = String(args.crew_code).toUpperCase();
+    const p = Adm.parseCar(cc);
+    Adm.exportCarDetailCsv(cc, 'Текущий месяц', p.rows || [], p.qty || 0, p.sum || 0, (S.CARS && S.CARS[cc] && S.CARS[cc].docs) || {});
+    return 'Выгружен экипаж ' + cc;
+   }
+   if (sc === 'company' && typeof Adm.exportCrewMonthCsv === 'function') {
+    const items = getCarsList().filter(c => c !== 'ADMIN').map(c => typeof Adm.parseCar === 'function' ? Adm.parseCar(c) : { code: c, qty: 0, sum: 0 });
+    const tq = items.reduce((s, x) => s + (+x.qty || 0), 0);
+    const ts = items.reduce((s, x) => s + (+x.sum || 0), 0);
+    Adm.exportCrewMonthCsv('Текущий месяц', items, tq, ts, false);
+    return 'Сводка по компании выгружена';
+   }
+   throw new Error('Экспорт недоступен');
+  }
+  if (name === 'clear_client_errors') {
+   await db.ref('clientErrors').remove();
+   _errCache = [];
+   return 'Журнал ошибок очищен';
+  }
+  if (name === 'set_tariff') {
+   const cat = String(args.category_code || '').trim();
+   const p1 = parseInt(args.p1, 10);
+   const p2 = args.p2 !== undefined ? parseInt(args.p2, 10) : p1;
+   const val = p2 !== p1 ? { p1, p2 } : { p1 };
+   await db.ref('config/tariffs/' + cat).set(val);
+   if (!S.TARIFFS || typeof S.TARIFFS !== 'object') S.TARIFFS = {};
+   S.TARIFFS[cat] = val;
+   if (window.EB_CAT && typeof window.EB_CAT.applyTariffs === 'function') window.EB_CAT.applyTariffs(S.TARIFFS);
+   return 'Тариф обновлён: ' + cat;
   }
   throw new Error('Неизвестное действие');
  }
@@ -895,6 +1188,7 @@
    const tmLbl = (m.verified ? '✓ ' + esc(trAdm('Сверено')) + ' ' : '') + esc(m.time || '');
    let actsHtml = '';
    if (Array.isArray(m.actions) && m.actions.length) {
+    const pendCnt = m.actions.filter(x => x && x.status === 'pending' && !x.invalid).length;
     actsHtml = '<div class="ai-acts">' + m.actions.map((a, ai) => {
      const cls = 'ai-act' + (a.danger ? ' danger' : '');
      let body = '';
@@ -910,7 +1204,7 @@
       body = '<div class="ai-act-st err">⚠️ ' + esc(a.err || 'Ошибка') + '</div>' + (a.invalid ? '' : '<div class="ai-act-btns"><button type="button" class="ai-act-ok" data-aiact-ok="' + idx + ':' + ai + '">' + esc(trAdm('Повторить')) + '</button></div>');
      }
      return '<div class="' + cls + '"><div class="ai-act-hd"><span>' + esc(a.icon || '⚙️') + '</span><span>' + esc(a.title || a.name) + '</span></div><div class="ai-act-det" data-no-i18n="1">' + esc(a.detail || '') + '</div>' + body + '</div>';
-    }).join('') + '</div>';
+    }).join('') + (pendCnt >= 2 ? '<button type="button" class="ai-act-all" data-aiact-all="' + idx + '">✓ ' + esc(trAdm('Выполнить все')) + ' (' + pendCnt + ')</button>' : '') + '</div>';
    }
    return '<div class="ach-m ai-m"><div class="ach-mt"><span>✨ ' + esc(trAdm('ИИ-помощник')) + '</span>' + acts + '</div><div class="ach-bd"><div class="ai-txt" data-no-i18n="1">' + formatAiHtml(m.text) + '</div>' + actsHtml + '<span class="ach-tm">' + tmLbl + '</span></div></div>';
   }).join('');
@@ -1042,6 +1336,17 @@
   renderAiMessages();
  }
 
+ async function runAllAiActions(msgIdx){
+  if (isSubAdm()) return;
+  const msg = S.AI_HISTORY && S.AI_HISTORY[msgIdx];
+  if (!msg || !Array.isArray(msg.actions)) return;
+  for (let i = 0; i < msg.actions.length; i++) {
+   if (msg.actions[i] && msg.actions[i].status === 'pending' && !msg.actions[i].invalid) {
+    await runAiAction(msgIdx, i);
+   }
+  }
+ }
+
  function openAdmAi(){
   if (isSubAdm()) return;
   const old = g('admAiOv');
@@ -1150,6 +1455,11 @@
    }
   };
   if (listEl) listEl.onclick = e => {
+   const aAll = e.target.closest('[data-aiact-all]');
+   if (aAll) {
+    runAllAiActions(Number(aAll.dataset.aiactAll));
+    return;
+   }
    const aOk = e.target.closest('[data-aiact-ok]');
    if (aOk) {
     const [mi, ai] = aOk.dataset.aiactOk.split(':').map(Number);
