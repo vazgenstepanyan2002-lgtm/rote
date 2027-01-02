@@ -360,6 +360,15 @@
             const headPart = str.slice(0, firstNl);
             const subPart = str.slice(firstNl);
             isXml = `<is><r><rPr><b/><sz val="11"/><color rgb="FF0284C7"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(headPart)}</t></r><r><rPr><sz val="8.5"/><color rgb="FF475569"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(subPart)}</t></r></is>`;
+          } else if (styleId !== 24 && /(?:^|\n)\d+\)\s/.test(str)) {
+            const parts = str.split('\n');
+            const runs = parts.map((ln, li) => {
+              const nl = li > 0 ? '\n' : '';
+              const m = ln.match(/^(\d+\)\s)(.*)$/);
+              if (!m) return `<r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + ln)}</t></r>`;
+              return `<r><rPr><b/><sz val="11"/><color rgb="FF0284C7"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + m[1])}</t></r><r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(m[2])}</t></r>`;
+            });
+            isXml = `<is>${runs.join('')}</is>`;
           }
           cells.push(`<c r="${ref}" t="inlineStr" s="${resolveStyle(styleId, isZ, isStart, isEnd, isBlockRow)}">${isXml}</c>`);
         }
@@ -1683,7 +1692,9 @@
               const hBorders = (mColSet.size && rt === '')
                 ? ((blockStart[rIdx] ? 'border-top:1px solid rgba(148,163,184,.2);' : 'border-top:none;') + (blockEnd[rIdx] ? 'border-bottom:1.5px solid rgba(148,163,184,.35);' : 'border-bottom:none;'))
                 : 'border-top:1px solid rgba(148,163,184,.2);border-bottom:1px solid rgba(148,163,184,.2);';
-              const cellHtml = isNum ? esc(fm(c)) : esc(s).replace(/\n/g, '<br>');
+              const cellHtml = isNum
+                ? esc(fm(c))
+                : s.split('\n').map(ln => ln.replace(/^(\d+\)\s)(.*)$/, (all, n, rest) => `<b style="color:#38bdf8">${esc(n)}</b>${esc(rest)}`).replace(/^(?!<b style="color:#38bdf8">)(.*)$/, all => esc(all))).join('<br>');
               return `<td style="padding:9px 14px;${wrapSt}vertical-align:middle;color:#cbd5e1;border-left:1px solid rgba(148,163,184,.2);border-right:1px solid rgba(148,163,184,.2);${hBorders}${isCtr ? 'text-align:center;' : (isNum ? 'text-align:right;' : 'text-align:left;')}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${cellHtml}</td>`;
             }).join('')}
           </tr>
