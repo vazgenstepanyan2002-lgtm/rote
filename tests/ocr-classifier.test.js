@@ -543,6 +543,7 @@ test('OCR (Этап 3): нет кнопки + Добавить позицию, �
   const admBonSrc = fs.readFileSync(path.join(ROOT, 'admin-bonuses.js'), 'utf8');
   assert.ok(bonSrc.includes('x.addr') && bonSrc.includes('x.phone'), 'bonus.js должен показывать addr и phone');
   assert.ok(admBonSrc.includes('x.addr') && admBonSrc.includes('x.phone'), 'admin-bonuses.js должен показывать addr и phone');
+  assert.equal(envGem.win.ocrFixName('Ննջասենյակի կ. Lhggw Letto 7/ կապուչինո 0301'), 'Ննջասենյակի կ. Նիցցա Letto 7/ կապուչինո 0301', 'fixOcrName должен исправлять латинские омоглифы Lhggw -> Նիցցա, не трогая Letto');
 });
 
 test('OCR (B-27): прерывание scanBonusFiles не оставляет зависший спиннер busy', async () => {
