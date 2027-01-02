@@ -485,7 +485,11 @@
     if (YEREVAN_DIST_RX.test(low) && (!AMBIGUOUS_REGION_RX.test(low) || STREET_CTX_RX.test(low))) return true;
     return false;
   };
-  const detectZone = s => isYerevanAddress(s) ? 'city' : 'reg';
+  const detectZone = s => {
+    const trimmed = String(s || '').trim();
+    if (!trimmed) return 'city';
+    return isYerevanAddress(trimmed) ? 'city' : 'reg';
+  };
 
   window.ocrClassifyByCode = classifyByCodeRules;
   window.ocrFixName = fixOcrName;
@@ -895,15 +899,22 @@ async function askGemini(b64){
     }
     return out;
   }
-  const saveOcrDraft = (rows, isCity, docNum) => {
+  const saveOcrDraft = (rows, isCity, docNum, addr) => {
     try {
-      if (!rows || !rows.length) sessionStorage.removeItem("OCR_BON_DRAFT");
-      else sessionStorage.setItem("OCR_BON_DRAFT", JSON.stringify({ rows, isCity: !!isCity, docNum: docNum || '' }));
+      if (!rows || !rows.length) {
+        sessionStorage.removeItem("OCR_BON_DRAFT");
+        return;
+      }
+      let car = '', uid = '';
+      try { car = (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) {}
+      try { uid = (localStorage.getItem('ADM_UID') || '').trim(); } catch (e) {}
+      sessionStorage.setItem("OCR_BON_DRAFT", JSON.stringify({ rows, isCity: !!isCity, docNum: docNum || '', addr: addr || '', car, uid }));
     } catch (e) {}
   };
 
-  function openBonusInvoiceModal(items, defaultIsCity, docNum, batchOpts){
+  function openBonusInvoiceModal(items, defaultIsCity, docNum, batchOpts, rawAddr){
     const cleanDoc = String(docNum || '').trim();
+    const cleanAddr = String(rawAddr || '').trim();
     const docKey = cleanDoc.replace(/[^0-9A-Za-z_-]+/g, '_').replace(/^_+|_+$/g, '');
     if (!Array.isArray(items) || !items.length) return;
     items = items.filter(x => x && x.name && !classifyProduct(x.name).ignore);
@@ -917,7 +928,7 @@ async function askGemini(b64){
       const q = (Number.isFinite(rq) && rq >= 1) ? Math.round(rq) : 0;
       return { name: x.name, qty: q, code: c, origCode: orig, edited: !!x.edited && !!c && c !== orig };
     });
-    saveOcrDraft(rows, isCity, cleanDoc);
+    saveOcrDraft(rows, isCity, cleanDoc, cleanAddr);
     const CAT_ICO = EB_CAT.CAT_ICO || {};
     const catsList = Array.from(new Set(BON_ITEMS.map(x => x.cat)));
     const openCatPicker = rowIdx => {
@@ -953,11 +964,13 @@ async function askGemini(b64){
 
     m = document.createElement('div'); m.id = 'ocrBonMdl'; m.className = 'mdl open';
     m.innerHTML = '<div class="mdl-b pt-box ob-box"><div class="pt-hd"><div class="pt-hd-l"><div class="pt-hd-ic" style="background:rgba(250,204,21,.16);border-color:rgba(250,204,21,.42);color:#fde047">🧮</div><div><div class="pt-hd-t" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Бонусы по накладной</span>' + (batchOpts && batchOpts.total > 1 ? '<span class="ob-q-tag">' + batchOpts.idx + ' / ' + batchOpts.total + '</span>' : '') + '</div><div class="pt-hd-s" id="obSub"></div></div></div><button type="button" class="pt-x" id="obX">✕</button></div>'
-      + '<div class="ob-zone-w"><div class="ob-seg" id="obZoneSeg"><button type="button" data-z="city" class="' + (isCity ? 'on' : '') + '">🏙️ Город (Ереван)</button><button type="button" data-z="reg" class="' + (!isCity ? 'on' : '') + '">🛣️ Район (Области)</button></div></div>'
+      + '<div class="ob-zone-w"><div class="ob-seg" id="obZoneSeg"><button type="button" data-z="city" class="' + (isCity ? 'on' : '') + '">🏙️ Город (Ереван)</button><button type="button" data-z="reg" class="' + (!isCity ? 'on' : '') + '">🛣️ Район (Области)</button></div>'
+      + (cleanAddr ? '<div class="ob-addr" id="obAddr">📍 <span data-no-i18n="1">' + esc(cleanAddr) + '</span></div>' : '<div class="ob-addr-warn" id="obAddrWarn">⚠️ Адрес не распознан — проверьте Город/Район</div>')
+      + '</div>'
       + '<div class="pt-list" id="obList"></div>'
       + '<div class="pt-ft"><div class="ob-tot"><span>Будет начислено:</span><b id="obTotSum">0 ' + CUR + '</b></div><button type="button" class="pt-add" id="obSaveBtn"><span>➕ Добавить в бонусы</span></button></div></div>';
     document.body.appendChild(m);
-    let _obDone = false, closed = false, saving = false, qtyCommitted = false, committedMeta = null;
+    let _obDone = false, closed = false, saving = false;
     const close = (reason, instant) => {
       if (closed) return;
       closed = true;
@@ -1000,7 +1013,7 @@ async function askGemini(b64){
           + '<div class="ob-pr">' + (noQty ? '<span class="ob-pr-err">Укажите количество</span>' : (info ? (fm(up) + ' × ' + r.qty + ' = <b>' + fm(up * r.qty) + ' ' + CUR + '</b>') : '<span style="color:#fbbf24">Не выбрано</span>')) + '</div></div></div>';
       }).join('');
       g('obTotSum').textContent = fm(tot) + ' ' + CUR;
-      saveOcrDraft(rows, isCity, cleanDoc);
+      saveOcrDraft(rows, isCity, cleanDoc, cleanAddr);
     };
     window._ocrRefreshTariffs = () => { if (g('ocrBonMdl')) renderRows(); };
     if (!window._ocrTariffSub && typeof EB_CAT.onTariffsChange === 'function') {
@@ -1008,9 +1021,9 @@ async function askGemini(b64){
       EB_CAT.onTariffsChange(() => { if (typeof window._ocrRefreshTariffs === 'function') window._ocrRefreshTariffs(); });
     }
 
-    g('obZoneSeg').onclick = e => { if (qtyCommitted || saving) return; const b = e.target.closest('button[data-z]'); if (!b) return; isCity = b.dataset.z === 'city'; g('obZoneSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); syncSub(); renderRows(); };
+    g('obZoneSeg').onclick = e => { if (saving) return; const b = e.target.closest('button[data-z]'); if (!b) return; isCity = b.dataset.z === 'city'; g('obZoneSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); syncSub(); renderRows(); };
     g('obList').onclick = e => {
-      if (qtyCommitted || saving) return;
+      if (saving) return;
       const pk = e.target.closest('[data-pick]'); if (pk) { openCatPicker(+pk.dataset.pick); return; }
       const del = e.target.closest('.ob-del'); if (del) { rows.splice(+del.dataset.i, 1); renderRows(); return; }
       const pm = e.target.closest('.ob-pm');
@@ -1024,24 +1037,21 @@ async function askGemini(b64){
     g('obSaveBtn').onclick = async () => {
       if (closed || saving) return;
       const setBtnDisabled = d => { const btn = g('obSaveBtn'); if (btn) btn.disabled = d; };
-      let valid = [];
-      if (!qtyCommitted) {
-        if (rows.some(r => !r.qty || r.qty < 1)) {
-          const card = g('obList') && g('obList').querySelector('.ob-card.noq');
-          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          window.toast && toast('Укажите количество для всех позиций', 'err');
-          return;
-        }
-        if (rows.some(r => !r.code || !BON_BY_CODE[r.code])) {
-          const card = g('obList') && g('obList').querySelector('.ob-card.unk');
-          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          window.toast && toast('Выберите категорию для всех позиций или удалите лишние', 'err');
-          return;
-        }
-        valid = rows.filter(r => r.code && BON_BY_CODE[r.code] && r.qty > 0);
-        if (!valid.length) { window.toast && toast('Выберите категорию хотя бы для одной позиции', 'err'); return; }
+      if (rows.some(r => !r.qty || r.qty < 1)) {
+        const card = g('obList') && g('obList').querySelector('.ob-card.noq');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.toast && toast('Укажите количество для всех позиций', 'err');
+        return;
       }
-      const code = committedMeta ? committedMeta.code : (() => { try { return (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) { return ''; } })();
+      if (rows.some(r => !r.code || !BON_BY_CODE[r.code])) {
+        const card = g('obList') && g('obList').querySelector('.ob-card.unk');
+        if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        window.toast && toast('Выберите категорию для всех позиций или удалите лишние', 'err');
+        return;
+      }
+      const valid = rows.filter(r => r.code && BON_BY_CODE[r.code] && r.qty > 0);
+      if (!valid.length) { window.toast && toast('Выберите категорию хотя бы для одной позиции', 'err'); return; }
+      const code = (() => { try { return (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) { return ''; } })();
       saving = true;
       setBtnDisabled(true);
       try {
@@ -1055,65 +1065,68 @@ async function askGemini(b64){
           return;
         }
         const db = firebase.database();
-        if (!qtyCommitted) {
-          let dup = null, allDocs = {}, sameDocs = [];
-          if (docKey) {
-            allDocs = (await db.ref('cars/' + code + '/docs').once('value')).val() || {};
+        let dup = null, allDocs = {}, sameDocs = [], prevSameDocs = [], dupFromPrev = false;
+        const nowD = new Date();
+        const pmD = new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1);
+        const prevMK = pmD.getFullYear() + '-' + String(pmD.getMonth() + 1).padStart(2, '0');
+        if (docKey) {
+          const [curSnap, prevSnap] = await Promise.all([
+            db.ref('cars/' + code + '/docs').once('value'),
+            db.ref('cars/' + code + '/histDocs/' + prevMK).once('value').catch(() => null)
+          ]);
+          if (closed) return;
+          allDocs = (curSnap && typeof curSnap.val === 'function' ? curSnap.val() : null) || {};
+          const prevDocs = (prevSnap && typeof prevSnap.val === 'function' ? prevSnap.val() : null) || {};
+          const matchDoc = obj => Object.keys(obj).filter(k => obj[k] && (
+            k === docKey || k.indexOf(docKey + '__') === 0 ||
+            (cleanDoc && obj[k].doc === cleanDoc))).map(k => obj[k])
+            .sort((a, b) => (+b.t || 0) - (+a.t || 0));
+          sameDocs = matchDoc(allDocs);
+          prevSameDocs = matchDoc(prevDocs);
+          dup = sameDocs[0] || prevSameDocs[0] || null;
+          dupFromPrev = !sameDocs.length && !!prevSameDocs.length;
+          if (dup && typeof askC === 'function') {
+            const cmEl = g('cm'); if (cmEl) document.body.appendChild(cmEl);
+            const byWho = dup.by || (code === 'ADMIN' ? 'админ' : 'коллега');
+            const ok = await askC((code === 'ADMIN' ? 'В экипаже ADMIN' : 'Из вашего экипажа') + ' «' + byWho + '» уже добавил эти данные' + (cleanDoc ? ' (№ ' + cleanDoc + ')' : '') + (dupFromPrev ? ' (' + prevMK + ')' : '') + ' в бонусы.\n\nПродолжить или отменить?', 'Продолжить', '⚠️');
             if (closed) return;
-            sameDocs = Object.keys(allDocs).filter(k => allDocs[k] && (
-              k === docKey || k.indexOf(docKey + '__') === 0 ||
-              (cleanDoc && allDocs[k].doc === cleanDoc))).map(k => allDocs[k])
-              .sort((a, b) => (+b.t || 0) - (+a.t || 0));
-            dup = sameDocs[0] || null;
-            if (dup && typeof askC === 'function') {
-              const cmEl = g('cm'); if (cmEl) document.body.appendChild(cmEl);
-              const byWho = dup.by || (code === 'ADMIN' ? 'админ' : 'коллега');
-              const ok = await askC((code === 'ADMIN' ? 'В экипаже ADMIN' : 'Из вашего экипажа') + ' «' + byWho + '» уже добавил эти данные' + (cleanDoc ? ' (№ ' + cleanDoc + ')' : '') + ' в бонусы.\n\nПродолжить или отменить?', 'Продолжить', '⚠️');
-              if (closed) return;
-              if (!ok) { close('closed'); return; }
-            }
-          }
-          const qRef = db.ref('cars/' + code + '/qty'), docP = {}, docItems = [];
-          let s = 0, q = 0;
-          valid.forEach(r => {
-            const info = BON_BY_CODE[r.code], k = info.one ? r.code : (isCity ? r.code : r.code + '_2');
-            docP[k] = (docP[k] || 0) + r.qty;
-            s += (info.one ? info.p1 : (isCity ? info.p1 : info.p2)) * r.qty; q += r.qty;
-            docItems.push({ n: String(r.name || '').trim().slice(0, 120), c: r.code, q: r.qty });
-          });
-          const txRes = await qRef.transaction(cur => {
-            const next = (cur && typeof cur === 'object') ? Object.assign({}, cur) : {};
-            Object.keys(docP).forEach(k => { next[k] = (+next[k] || 0) + docP[k]; });
-            return next;
-          });
-          if (!txRes || !txRes.committed) throw new Error('tx_aborted');
-          const meName = (() => { try { return localStorage.getItem('USER_NAME') || (code === 'ADMIN' ? 'Администратор' : 'Водитель'); } catch (e) { return code === 'ADMIN' ? 'Администратор' : 'Водитель'; } })();
-          const baseKey = docKey || ('doc_' + Date.now().toString(36));
-          const sk = (!allDocs[baseKey] && docKey) ? baseKey : (baseKey + '__' + Date.now().toString(36));
-          const rec = { doc: cleanDoc || '—', by: meName, t: Date.now(), sum: s, qty: q, z: isCity ? 1 : 2, p: docP, it: docItems };
-          if (sameDocs.length) rec.rep = sameDocs.length + 1;
-          qtyCommitted = true;
-          committedMeta = { code, sk, rec, s, q, validSnapshot: valid.slice() };
-          if (closed) {
-            try { await db.ref('cars/' + code).update({ ['docs/' + sk]: rec, t: Date.now() }); } catch (e) {}
-            return;
+            if (!ok) { close('closed'); return; }
           }
         }
-        const meta = committedMeta;
-        await db.ref('cars/' + meta.code).update({
-          ['docs/' + meta.sk]: meta.rec,
-          t: Date.now()
+        const docP = {}, docItems = [];
+        let s = 0, q = 0;
+        valid.forEach(r => {
+          const info = BON_BY_CODE[r.code], k = info.one ? r.code : (isCity ? r.code : r.code + '_2');
+          docP[k] = (docP[k] || 0) + r.qty;
+          s += (info.one ? info.p1 : (isCity ? info.p1 : info.p2)) * r.qty; q += r.qty;
+          docItems.push({ n: String(r.name || '').trim().slice(0, 120), c: r.code, q: r.qty });
         });
+        const meName = (() => { try { return localStorage.getItem('USER_NAME') || (code === 'ADMIN' ? 'Администратор' : 'Водитель'); } catch (e) { return code === 'ADMIN' ? 'Администратор' : 'Водитель'; } })();
+        const baseKey = docKey || ('doc_' + Date.now().toString(36));
+        const sk = (!allDocs[baseKey] && docKey) ? baseKey : (baseKey + '__' + Date.now().toString(36));
+        const SV = firebase.database.ServerValue;
+        const tsVal = (SV && SV.TIMESTAMP) ? SV.TIMESTAMP : Date.now();
+        const rec = { doc: cleanDoc || '—', by: meName, t: tsVal, sum: s, qty: q, z: isCity ? 1 : 2, p: docP, it: docItems };
+        if (sameDocs.length) rec.rep = sameDocs.length + 1;
+        const patch = { ['docs/' + sk]: rec, t: tsVal };
+        if (SV && typeof SV.increment === 'function') {
+          Object.keys(docP).forEach(k => { patch['qty/' + k] = SV.increment(docP[k]); });
+        } else {
+          const curQty = (await db.ref('cars/' + code + '/qty').once('value')).val() || {};
+          if (closed) return;
+          Object.keys(docP).forEach(k => { patch['qty/' + k] = (+curQty[k] || 0) + docP[k]; });
+        }
+        await db.ref('cars/' + code).update(patch);
         if (closed) return;
-        const isAdmRole = meta.code === 'ADMIN';
+        const isAdmRole = code === 'ADMIN';
         let sentReq = false;
-        meta.validSnapshot.forEach(r => {
+        valid.forEach(r => {
           if (r.edited && r.code && r.code !== r.origCode) {
             if (saveCloudModel(r.name, r.code, isAdmRole, r.origCode || '') && !isAdmRole) sentReq = true;
           }
         });
         close('saved');
-        window.toast && toast(sentReq ? 'Начислено: +' + meta.q + ' шт · правило отправлено на проверку админу' : 'Начислено: +' + meta.q + ' шт (' + fm(meta.s) + ' ' + CUR + ')');
+        window.toast && toast(sentReq ? 'Начислено: +' + q + ' шт · правило отправлено на проверку админу' : 'Начислено: +' + q + ' шт (' + fm(s) + ' ' + CUR + ')');
       } catch (err) {
         if (!closed) window.toast && toast('Ошибка записи в базу', 'err');
       } finally {
@@ -2114,9 +2127,16 @@ async function askGemini(b64){
       const raw = sessionStorage.getItem("OCR_BON_DRAFT");
       if (!raw) return;
       const d = JSON.parse(raw);
-      if (d && Array.isArray(d.rows) && d.rows.length) {
+      let curCar = '', curUid = '';
+      try { curCar = (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) {}
+      try { curUid = (localStorage.getItem('ADM_UID') || '').trim(); } catch (e) {}
+      if (!d || (d.car && d.car !== curCar) || (d.uid && d.uid !== curUid)) {
+        sessionStorage.removeItem("OCR_BON_DRAFT");
+        return;
+      }
+      if (Array.isArray(d.rows) && d.rows.length) {
         if (window.openBon && (!g("bnMdl") || !g("bnMdl").classList.contains("open"))) window.openBon(true);
-        openBonusInvoiceModal(d.rows, !!d.isCity, d.docNum || '');
+        openBonusInvoiceModal(d.rows, !!d.isCity, d.docNum || '', null, d.addr || '');
       }
     } catch (e) {}
   }, 350);

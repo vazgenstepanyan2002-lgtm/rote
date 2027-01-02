@@ -171,6 +171,7 @@
           lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_CAR"); lsDel("USER_AVATAR"); lsDel("USER_PERMS");
           lsDel("DM_NOTIF_ADM_T"); lsDel("DM_NOTIF_DLV_T");
           lsDel("CHAT_SEEN"); lsDel("DM_SEEN_ADM"); lsDel("DM_SEEN_DLV"); lsDel("DM_SEEN"); lsDel("CHAT_NOTIF_T"); lsDel("DM_NOTIF_T");
+          try { sessionStorage.removeItem("OCR_BON_DRAFT"); } catch(e){}
           window._userPerms = {};
           if (window._setDriverCar) window._setDriverCar("");
         };
@@ -933,7 +934,7 @@ function openProfileMenu(){
   g("pmSet").onclick=()=>{openUserSettings()};
   g("pmAdm").onclick=()=>{if(window.NavBack&&window.NavBack.suspend)window.NavBack.suspend();location.replace("admin.html")};
   if(window.getVerText)window.getVerText(v=>{const ve=g("pmVer");if(!ve)return;ve.innerHTML='<span>'+esc(v)+'</span> <span style="opacity:.65">›</span>';ve.style.cursor='pointer';ve.onclick=()=>{if(window.openChangelogModal)window.openChangelogModal(ls('APP_V')||'')}});
-  g("pmOut").onclick=async()=>{if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;close(true);const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");lsDel("USER_PERMS");lsDel("DEV_TOKEN");window._userPerms={};if(window.NavBack&&window.NavBack.suspend)window.NavBack.suspend();location.replace(location.pathname)};
+  g("pmOut").onclick=async()=>{if(typeof askC==="function"&&!(await askC("Выйти из профиля «"+nm+"» на этом телефоне? Данные останутся в облаке.","Выйти","👤")))return;close(true);const curUid=ls("ADM_UID");if(curUid)lsSet("LAST_UID",curUid);if(window._onlineGoOfflineNow&&curUid){try{await Promise.race([window._onlineGoOfflineNow(curUid),new Promise(r=>setTimeout(r,500))])}catch(e){}}if(window.EuroPush){try{await Promise.race([EuroPush.disable(false),new Promise(r=>setTimeout(r,600))])}catch(e){}}if(window._clearFbSession){try{await Promise.race([window._clearFbSession(),new Promise(r=>setTimeout(r,500))])}catch(e){}}lsDel("USER_NAME");lsDel("USER_KEY");lsDel("ADM_UID");lsDel("USER_CAR");lsDel("BON");lsDel("BON_HIST");lsDel("SPEC");lsDel("USER_AVATAR");lsDel("USER_PERMS");lsDel("DEV_TOKEN");try{sessionStorage.removeItem("OCR_BON_DRAFT")}catch(e){}window._userPerms={};if(window.NavBack&&window.NavBack.suspend)window.NavBack.suspend();location.replace(location.pathname)};
   updBadges();
 }
 let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
@@ -967,7 +968,7 @@ let _blkBound = false, _usrBlkRefs = [], _devBlkRef = null;
       _chatList = []; _dmList = []; _dmDlvList = []; _chatOpen = false; _dmOpen = false;
       ["chatMdl", "dmMdl"].forEach(id => { const el = g(id); if (el) el.classList.remove("open"); });
       ["profMdl", "setMdl"].forEach(id => { const el = g(id); if (el) el.remove(); });
-      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR"); lsDel("USER_PERMS"); lsDel("DEV_TOKEN"); lsDel("DM_NOTIF_ADM_T"); lsDel("DM_NOTIF_DLV_T"); window._userPerms = {};
+      lsDel("USER_NAME"); lsDel("USER_KEY"); lsDel("ADM_UID"); lsDel("USER_CAR"); lsDel("BON"); lsDel("BON_HIST"); lsDel("SPEC"); lsDel("USER_AVATAR"); lsDel("USER_PERMS"); lsDel("DEV_TOKEN"); lsDel("DM_NOTIF_ADM_T"); lsDel("DM_NOTIF_DLV_T"); try { sessionStorage.removeItem("OCR_BON_DRAFT"); } catch(e){} window._userPerms = {};
       if (window._setDriverCar) window._setDriverCar("");
       if (window._syncOnlineWatchers) window._syncOnlineWatchers();
       ensureModal();

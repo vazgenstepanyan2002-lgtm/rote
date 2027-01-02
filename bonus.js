@@ -876,7 +876,7 @@
    if(!fbReady())throw new Error('offline');
    const ref=histKey
     ?firebase.database().ref('cars/'+CAR_CODE+'/histDocs/'+histKey)
-    :firebase.database().ref('cars/'+CAR_CODE+'/docs').limitToLast(150);
+    :firebase.database().ref('cars/'+CAR_CODE+'/docs');
    const val=(await ref.once('value')).val()||{};
    const allList=Object.keys(val).map(k=>val[k]).filter(Boolean).sort((a,b)=>(+b.t||0)-(+a.t||0)),box=g('bdList');if(!box)return;
    if(!allList.length){box.innerHTML='<div class="pt-empty">'+(histKey?'Накладных за этот месяц нет.':'Изменений пока нет.')+'</div>';return}
@@ -1123,7 +1123,20 @@
   if(!instant&&window.closeSheet)window.closeSheet(m,()=>lock(false));else{m.classList.remove('open','closing','drag-closing');lock(false);}
   try{sessionStorage.removeItem('BON_WAS_OPEN')}catch(e){}
  }
- const restoreBon=()=>{try{if(sessionStorage.getItem('BON_WAS_OPEN')==='1'&&(!g('bnMdl')||!g('bnMdl').classList.contains('open')))openBon(true)}catch(e){}};setTimeout(restoreBon,120);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(restoreBon,150)});
+ const restoreBon=()=>{
+  try{
+   if(sessionStorage.getItem('BON_WAS_OPEN')==='1'&&(!g('bnMdl')||!g('bnMdl').classList.contains('open')))openBon(true);
+   const rawDraft=sessionStorage.getItem('OCR_BON_DRAFT');
+   if(rawDraft&&!g('ocrBonMdl')){
+    const d=JSON.parse(rawDraft);
+    let curCar='',curUid='';
+    try{curCar=(localStorage.getItem('USER_CAR')||'').trim().toUpperCase()}catch(e){}
+    try{curUid=(localStorage.getItem('ADM_UID')||'').trim()}catch(e){}
+    if(!d||(d.car&&d.car!==curCar)||(d.uid&&d.uid!==curUid))sessionStorage.removeItem('OCR_BON_DRAFT');
+    else if(Array.isArray(d.rows)&&d.rows.length)loadOcr().catch(()=>{});
+   }
+  }catch(e){}
+ };setTimeout(restoreBon,120);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(restoreBon,150)});
 
  // Обновление цен в реальном времени при изменении тарифов из админки
  if (typeof CAT.onTariffsChange === 'function') {

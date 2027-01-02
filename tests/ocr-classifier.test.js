@@ -167,12 +167,13 @@ test('OCR (B-29): исправление 6 багов классификации
     'Գյումրի, Շիրակի մարզ',
     'Սևան, Նաիրյան 5',
     'Արարատ, Կենտրոնական 5',
-    'Բերդ, Մաշտոցի 3',
-    ''
+    'Բերդ, Մաշտոցի 3'
   ];
   for (const a of regAddrs) {
     assert.equal(utils.detectZone(a), 'reg', `Ожидали reg для "${a}"`);
   }
+  assert.equal(utils.detectZone(''), 'city', 'Пустой адрес должен по умолчанию ставить city');
+  assert.equal(utils.detectZone('   '), 'city', 'Адрес из пробелов должен по умолчанию ставить city');
 
   // 5. Сотые в размерах (1,25 / 1,50 / 1,60 / 1,65 / 1,75 / 2,40)
   assert.equal(classify('Ընդունարան 1,25մ').code, 'recep_a');
@@ -237,6 +238,19 @@ function loadFullOcrEnv(opts = {}) {
 
   let failDocsOnce = !!opts.failDocsOnce;
   const txCommitted = opts.txCommitted !== undefined ? opts.txCommitted : true;
+  const docsData = opts.docsData || {};
+  const histDocsData = opts.histDocsData || {};
+  const sessStore = new Map(Object.entries(opts.sessionStorage || {}));
+  const lsStore = new Map(Object.entries({
+    USER_CAR: opts.userCar !== undefined ? opts.userCar : 'BB',
+    USER_NAME: 'Тест',
+    ADM_UID: opts.uid !== undefined ? opts.uid : 'u1'
+  }));
+  const onceCalls = [];
+  const SV = {
+    TIMESTAMP: { '.sv': 'timestamp' },
+    increment: n => ({ '.sv': { increment: n } })
+  };
 
   const win = {
     console, Math, Number, Date, URL, Blob, Promise, Set, Array, Object, AbortController,
@@ -248,20 +262,32 @@ function loadFullOcrEnv(opts = {}) {
     busy: v => { busyN += (v ? 1 : -1); },
     askC: opts.askC || (() => Promise.resolve(false)),
     localStorage: {
-      getItem: k => (k === 'USER_CAR' ? 'BB' : (k === 'USER_NAME' ? 'Тест' : null)),
-      setItem() {},
-      removeItem() {}
+      getItem: k => (lsStore.has(k) ? lsStore.get(k) : null),
+      setItem: (k, v) => lsStore.set(k, String(v)),
+      removeItem: k => lsStore.delete(k)
     },
-    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: {
+      getItem: k => (sessStore.has(k) ? sessStore.get(k) : null),
+      setItem: (k, v) => sessStore.set(k, String(v)),
+      removeItem: k => sessStore.delete(k)
+    },
     navigator: opts.navigator || {},
     _fbAuthDone: true,
     firebase: {
       apps: [{}],
       auth: () => ({ currentUser: { getIdToken: async () => 'fake-id-token' } }),
-      database: () => ({
+      database: Object.assign(() => ({
         ref: p => ({
           on: () => () => {},
-          once: () => Promise.resolve({ val: () => ({}) }),
+          once: () => {
+            onceCalls.push(p);
+            if (/\/histDocs\//.test(p)) {
+              const mk = p.split('/histDocs/')[1];
+              return Promise.resolve({ val: () => histDocsData[mk] || {} });
+            }
+            if (/\/docs$/.test(p)) return Promise.resolve({ val: () => docsData });
+            return Promise.resolve({ val: () => ({}) });
+          },
           transaction: fn => {
             txCount++;
             if (opts.onTx) opts.onTx();
@@ -270,6 +296,7 @@ function loadFullOcrEnv(opts = {}) {
           },
           update: obj => {
             docsUpdates.push({ p, obj });
+            if (opts.onUpdate) opts.onUpdate();
             if (failDocsOnce) {
               failDocsOnce = false;
               return Promise.reject(new Error('net_fail'));
@@ -278,7 +305,7 @@ function loadFullOcrEnv(opts = {}) {
           },
           set: () => Promise.resolve()
         })
-      })
+      }), { ServerValue: opts.noServerValue ? undefined : SV })
     },
     document: {
       readyState: 'complete',
@@ -312,45 +339,73 @@ function loadFullOcrEnv(opts = {}) {
     ocr: ctx.window._ocrTest,
     els,
     toasts,
+    sessStore,
+    onceCalls,
     getBusyN: () => busyN,
     getTxCount: () => txCount,
     getDocsUpdates: () => docsUpdates
   };
 }
 
-test('OCR (B-23): проверка txRes.committed, нет двойного начисления при повторе docs/$sk, нет краша при закрытии', async () => {
-  // 1. txRes.committed === false -> ошибка, docs не пишется, модалка остаётся открытой
-  const envAbort = loadFullOcrEnv({ txCommitted: false });
-  envAbort.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 2, code: 'wardrobe_b' }], 'city', '101');
-  await envAbort.els.get('obSaveBtn').onclick();
-  assert.equal(envAbort.getTxCount(), 1);
-  assert.equal(envAbort.getDocsUpdates().length, 0);
-  assert.ok(envAbort.els.get('ocrBonMdl'), 'При tx_aborted модалка не должна закрываться');
+test('OCR (Этап 1.1): атомарный multi-path update с ServerValue.increment, без двойного начисления и без краша при закрытии', async () => {
+  // 1. Успешное сохранение: один update() пишет docs/<sk>, qty/<k> (increment) и t (TIMESTAMP), transaction не вызывается
+  const envOk = loadFullOcrEnv();
+  envOk.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 2, code: 'wardrobe_b' }], 'city', '101', null, 'Երևան, Աբովյան 15');
+  assert.ok(envOk.els.get('ocrBonMdl').innerHTML.includes('id="obAddr"'), 'Должен рендериться блок адреса obAddr');
+  await envOk.els.get('obSaveBtn').onclick();
+  assert.equal(envOk.getTxCount(), 0, 'transaction() больше не должен вызываться');
+  assert.equal(envOk.getDocsUpdates().length, 1, 'Должен быть ровно один атомарный update()');
+  const u1 = envOk.getDocsUpdates()[0];
+  assert.equal(u1.p, 'cars/BB');
+  assert.deepEqual(u1.obj['qty/wardrobe_b'], { '.sv': { increment: 2 } });
+  assert.deepEqual(u1.obj.t, { '.sv': 'timestamp' });
+  assert.ok(u1.obj['docs/101'], 'В том же update() должен записываться docs/101');
+  assert.equal(envOk.els.get('ocrBonMdl'), undefined, 'После успешного сохранения модалка закрывается');
 
-  // 2. Сбой записи docs/$sk после успешной транзакции -> повторный клик НЕ вызывает transaction второй раз!
+  // 2. Сбой update() оставляет модалку открытой, повторный клик успешно сохраняет
   const envRetry = loadFullOcrEnv({ failDocsOnce: true });
-  envRetry.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 2, code: 'wardrobe_b' }], 'city', '102');
+  envRetry.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 2, code: 'wardrobe_b' }], 'city', '102', null, '');
+  assert.ok(envRetry.els.get('ocrBonMdl').innerHTML.includes('id="obAddrWarn"'), 'При пустом адресе должен показываться obAddrWarn');
   await envRetry.els.get('obSaveBtn').onclick();
-  assert.equal(envRetry.getTxCount(), 1);
   assert.equal(envRetry.getDocsUpdates().length, 1);
-  assert.ok(envRetry.els.get('ocrBonMdl'), 'После сбоя docs модалка остаётся для повторной попытки');
+  assert.ok(envRetry.els.get('ocrBonMdl'), 'После сбоя update() модалка остаётся для повторной попытки');
 
   await envRetry.els.get('obSaveBtn').onclick();
-  assert.equal(envRetry.getTxCount(), 1, 'Повторная попытка НЕ должна повторять qty.transaction (нет двойного начисления)');
-  assert.equal(envRetry.getDocsUpdates().length, 2, 'Должна повториться только запись docs/$sk');
+  assert.equal(envRetry.getDocsUpdates().length, 2, 'Повторный клик повторяет атомарный update()');
   assert.equal(envRetry.els.get('ocrBonMdl'), undefined, 'После успешного повтора модалка закрывается');
 
   // 3. Закрытие модалки во время await не вызывает TypeError на g("obSaveBtn").disabled
-  let closeDuringTx = null;
+  let closeDuringUpdate = null;
   const envClose = loadFullOcrEnv({
-    onTx: () => { if (closeDuringTx) closeDuringTx(); }
+    onUpdate: () => { if (closeDuringUpdate) closeDuringUpdate(); }
   });
   envClose.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '103');
-  closeDuringTx = () => {
+  closeDuringUpdate = () => {
     envClose.els.get('obX').onclick();
     envClose.els.delete('obSaveBtn');
   };
   await assert.doesNotReject(() => envClose.els.get('obSaveBtn').onclick());
+});
+
+test('OCR (Этап 1.3–1.5): дубль из прошлого месяца (histDocs), привязка OCR_BON_DRAFT, история docs без limitToLast(150)', async () => {
+  const nowD = new Date();
+  const pmD = new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1);
+  const prevMK = pmD.getFullYear() + '-' + String(pmD.getMonth() + 1).padStart(2, '0');
+  let askedText = '';
+  const envDup = loadFullOcrEnv({
+    histDocsData: { [prevMK]: { '555': { doc: '555', by: 'Артур', t: pmD.getTime() } } },
+    askC: async msg => { askedText = msg; return false; }
+  });
+  envDup.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '555');
+  await envDup.els.get('obSaveBtn').onclick();
+  assert.ok(askedText.includes(prevMK), 'При дубле в histDocs прошлого месяца должен спрашивать подтверждение с месяцем');
+  assert.equal(envDup.getDocsUpdates().length, 0, 'При отказе запись не выполняется');
+
+  const bonusSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  assert.ok(!bonusSrc.includes("/docs').limitToLast(150)"), 'В bonus.js не должно быть limitToLast(150) на /docs');
+  const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
+  const draftRmCount = (authSrc.match(/OCR_BON_DRAFT/g) || []).length;
+  assert.ok(draftRmCount >= 3, 'auth.js должен очищать OCR_BON_DRAFT во всех 3 точках выхода/блокировки');
 });
 
 test('OCR (B-27): прерывание scanBonusFiles не оставляет зависший спиннер busy', async () => {
