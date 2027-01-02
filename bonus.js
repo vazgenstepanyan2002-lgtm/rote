@@ -589,7 +589,9 @@
    const rSum=(sv||qv)?'<span class="sum-v" style="'+(sv<0?'color:#fca5a5':'')+'">'+(isMan&&sv>0?'+':'')+fm(sv)+' '+CUR+'</span>':'';
    const hdTitle=isMan?'✏️ Вручную':('🧾 № <span data-no-i18n="1">'+esc(x.doc||'—')+'</span>');
    const rawIt=!isMan?normDocIt(x.it):[];
-   let itsHtml='',hayParts=[x.doc||'',x.by||''];
+   let itsHtml='',hayParts=[x.doc||'',x.by||'',x.addr||'',x.phone||''];
+   const phonePills=p=>String(p||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).map(numStr=>{const dig=numStr.replace(/[^0-9+]/g,'');return dig.length>=6?'<a class="sum-doc-tel" href="tel:'+esc(dig)+'" data-no-i18n="1">📞 '+esc(numStr)+'</a>':'<span class="sum-doc-tel" data-no-i18n="1">📞 '+esc(numStr)+'</span>'}).join('');
+   const contactHtml=(!isMan&&(x.addr||x.phone))?'<div class="sum-doc-meta">'+(x.addr?'<div class="sum-doc-addr">📍 <span data-no-i18n="1">'+esc(x.addr)+'</span></div>':'')+(x.phone?'<div class="sum-doc-phones">'+phonePills(x.phone)+'</div>':'')+'</div>':'';
    if(rawIt.length){
     itsHtml='<div class="sum-doc-its">'+rawIt.map(it=>{
      const k=bonItemKey(it.c,x.z),pr=bonKeyPrice(k),dv=(+it.q||0)*pr,lbl=bonKeyLabel(k);
@@ -604,7 +606,7 @@
     }).join('')+'</div>';
    }
    const hay=esc(hayParts.join(' ').toLowerCase());
-   return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span></div></div>';
+   return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+contactHtml+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span></div></div>';
   };
   const dGroups=[],dMap={};
   dList.forEach(x=>{const dk=docDayKey(x.t);if(!dMap[dk]){dMap[dk]={dk,items:[],sum:0,qty:0};dGroups.push(dMap[dk])}dMap[dk].items.push(x);dMap[dk].sum+=(+x.sum||0);dMap[dk].qty+=(+x.qty||0)});
@@ -949,7 +951,9 @@
        return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:11.5px;color:#cbd5e1"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(bonKeyLabel(k))+'</span><b style="white-space:nowrap;color:'+col+'">'+(dn>0?'+':'')+fm(dn)+' шт'+(dv?' · '+fm(dv)+' '+CUR:'')+'</b></div>';
       }).join('')+'</div>';
      }
-     return '<div class="bd-card"><div class="bd-top"><div class="bd-l"><span class="bd-ic">'+(isMan?'✏️':'🧾')+'</span><div><div class="bd-num">'+titleHtml+(zn?'<span class="bd-z">'+zn+'</span>':'')+rp+edBdg+'</div><div class="bd-meta"><span data-no-i18n="1">'+esc(x.by||'Водитель')+'</span>'+(tm?' · '+tm:'')+'</div></div></div>'+right+'</div>'+itemsHtml+'</div>';
+     const phonePills=p=>String(p||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).map(numStr=>{const dig=numStr.replace(/[^0-9+]/g,'');return dig.length>=6?'<a class="bd-tel" href="tel:'+esc(dig)+'" data-no-i18n="1">📞 '+esc(numStr)+'</a>':'<span class="bd-tel" data-no-i18n="1">📞 '+esc(numStr)+'</span>'}).join('');
+     const contactHtml=(!isMan&&(x.addr||x.phone))?'<div class="bd-contact">'+(x.addr?'<div class="bd-contact-a">📍 <span data-no-i18n="1">'+esc(x.addr)+'</span></div>':'')+(x.phone?'<div class="bd-contact-p">'+phonePills(x.phone)+'</div>':'')+'</div>':'';
+     return '<div class="bd-card"><div class="bd-top"><div class="bd-l"><span class="bd-ic">'+(isMan?'✏️':'🧾')+'</span><div><div class="bd-num">'+titleHtml+(zn?'<span class="bd-z">'+zn+'</span>':'')+rp+edBdg+'</div><div class="bd-meta"><span data-no-i18n="1">'+esc(x.by||'Водитель')+'</span>'+(tm?' · '+tm:'')+'</div></div></div>'+right+'</div>'+contactHtml+itemsHtml+'</div>';
     };
     const srchEl=g('bdSearch'),isSrch=!!(srchEl&&srchEl.value.trim());
     box.innerHTML=headHtml+groups.map(gr=>{
@@ -976,9 +980,11 @@
      renderDocs(allList.filter(x=>{
       const docNum=String(x.doc||'').toLowerCase();
       const who=String(x.by||'').toLowerCase();
+      const addrTx=String(x.addr||'').toLowerCase();
+      const phoneTx=String(x.phone||'').toLowerCase();
       const pText=x.p&&typeof x.p==='object'?Object.keys(x.p).map(k=>k+' '+bonKeyLabel(k)).join(' ').toLowerCase():'';
       const itText=normDocIt(x.it).map(it=>String(it.n||'')).join(' ').toLowerCase();
-      return docNum.includes(q)||who.includes(q)||pText.includes(q)||itText.includes(q);
+      return docNum.includes(q)||who.includes(q)||addrTx.includes(q)||phoneTx.includes(q)||pText.includes(q)||itText.includes(q);
      }));
     };
    }

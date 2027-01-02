@@ -614,7 +614,9 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const rSum=(sv||qv)?'<span class="sum-v" style="'+(sv<0?'color:#fca5a5':'')+'">'+(isMan&&sv>0?'+':'')+fm(sv)+' '+CUR+'</span>':'';
   const hdTitle=isMan?'✏️ Вручную':('🧾 № <span data-no-i18n="1">'+esc(x.doc||'\u2014')+'</span>');
   const rawIt=!isMan?admNormDocItems(x.it):[];
-  let itsHtml='',hayParts=[x.doc||'',x.by||''];
+  let itsHtml='',hayParts=[x.doc||'',x.by||'',x.addr||'',x.phone||''];
+  const phonePills=p=>String(p||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).map(numStr=>{const dig=numStr.replace(/[^0-9+]/g,'');return dig.length>=6?'<a class="sum-doc-tel" href="tel:'+esc(dig)+'" data-no-i18n="1">📞 '+esc(numStr)+'</a>':'<span class="sum-doc-tel" data-no-i18n="1">📞 '+esc(numStr)+'</span>'}).join('');
+  const contactHtml=(!isMan&&(x.addr||x.phone))?'<div class="sum-doc-meta">'+(x.addr?'<div class="sum-doc-addr">📍 <span data-no-i18n="1">'+esc(x.addr)+'</span></div>':'')+(x.phone?'<div class="sum-doc-phones">'+phonePills(x.phone)+'</div>':'')+'</div>':'';
   if(rawIt.length){
    itsHtml='<div class="sum-doc-its">'+rawIt.map(it=>{
     const k=admDocItemKey(it.c,docZ),inf=admDocKeyInfo(k),dv=it.q*inf.price;
@@ -634,7 +636,7 @@ function openAdmSumModal(code,subKey,openDocs,opts){
   const delBtnHtml=canDel?'<button type="button" class="sum-doc-del" data-doc-del="'+esc(x._k)+'" title="Отменить запись"><span style="font-size:12px">🗑️</span> Отменить</button>':'';
   const btnsHtml=(editBtnHtml||delBtnHtml)?'<div class="sum-doc-btns">'+editBtnHtml+delBtnHtml+'</div>':'';
   const hay=esc(hayParts.join(' ').toLowerCase());
-  return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span>'+btnsHtml+'</div></div>';
+  return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+contactHtml+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span>'+btnsHtml+'</div></div>';
  };
  const dGroups=[],dMap={};
  dList.forEach(x=>{const dk=admDocDayKey(x.t);if(!dMap[dk]){dMap[dk]={dk,items:[],sum:0,qty:0};dGroups.push(dMap[dk])}dMap[dk].items.push(x);dMap[dk].sum+=(+x.sum||0);dMap[dk].qty+=(+x.qty||0)});

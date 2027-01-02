@@ -496,35 +496,53 @@ test('OCR (Этап 2.1–2.4): mediaResolution + ступенчатый fallbac
   }
 });
 
-test('OCR (Этап 3.1–3.2): редактирование номера накладной с перепроверкой дублей и кнопка + Добавить позицию', async () => {
-  // 1. Смена номера на уже существующий '777' вызывает askC и отменяет запись при отказе
+test('OCR (Этап 3): нет кнопки + Добавить позицию, полный адрес и телефоны сохраняются без редактирования', async () => {
+  // 1. Смена номера на уже существующий '777' вызывает askC и отменяет запись при отказе; #obAddRowBtn отсутствует
   let asked = '';
   const envDup = loadFullOcrEnv({
     docsData: { '777': { doc: '777', by: 'Артур', t: Date.now() } },
     askC: async msg => { asked = msg; return false; }
   });
-  envDup.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '101');
+  envDup.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '101', null, 'Ք Երևան Կենտրոն Չարենցի 71/8 տուն 2 հարկ', '099 90 68 48, 091 90 68 38');
+  assert.ok(!envDup.els.get('obList').innerHTML.includes('id="obAddRowBtn"'), 'Кнопки #obAddRowBtn не должно быть');
+  assert.ok(envDup.els.get('ocrBonMdl').innerHTML.includes('099 90 68 48, 091 90 68 38'), 'В окне накладной должны отображаться телефоны');
   envDup.els.get('obDocInp').value = '777';
   envDup.els.get('obDocInp').oninput({ target: envDup.els.get('obDocInp') });
   await envDup.els.get('obSaveBtn').onclick();
   assert.ok(asked.includes('777'), 'После смены номера на 777 должен сработать поиск дубля');
   assert.equal(envDup.getDocsUpdates().length, 0);
 
-  // 2. Добавление новой позиции через #obAddRowBtn -> #ocrCatMdl -> сохранение с уникальным номером '888'
-  const envAdd = loadFullOcrEnv();
-  envAdd.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '101');
-  assert.ok(envAdd.els.get('obList').innerHTML.includes('id="obAddRowBtn"'), 'В списке должна быть кнопка #obAddRowBtn');
-  envAdd.els.get('obList').onclick({ target: { closest: sel => sel === '#obAddRowBtn' ? {} : null } });
-  assert.ok(envAdd.els.get('ocrCatMdl'), 'Клик по #obAddRowBtn должен открывать #ocrCatMdl');
-  envAdd.els.get('obPkList').onclick({ target: { closest: sel => sel === 'button[data-code]' ? { dataset: { code: 'wardrobe_b' } } : null } });
-  envAdd.els.get('obDocInp').value = '888';
-  envAdd.els.get('obDocInp').oninput({ target: envAdd.els.get('obDocInp') });
-  await envAdd.els.get('obSaveBtn').onclick();
-  assert.equal(envAdd.getDocsUpdates().length, 1);
-  const savedRec = envAdd.getDocsUpdates()[0].obj['docs/888'];
-  assert.ok(savedRec, 'Должна сохраниться запись docs/888');
-  assert.equal(savedRec.doc, '888');
-  assert.equal(savedRec.qty, 2, 'В сумму должны войти исходная и добавленная позиция');
+  // 2. askGemini нормализует разорванные телефоны и выносит телефон из addr при пустом phone
+  const envGem = loadFullOcrEnv();
+  envGem.win.fetch = async () => ({
+    ok: true,
+    status: 200,
+    headers: { get: () => '0' },
+    json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({
+      doc: '0000-13084',
+      addr: 'Մ. Արմավիր ք. Մեծամոր թաղ.-1 շ37 բն40 հ4 վ- 095 27 21 69 094 24 13\n90',
+      phone: '',
+      items: [{ name: 'Պահարան 3 դուռ', qty: 1 }]
+    }) }] } }] })
+  });
+  const gRes = await envGem.ocr.askGemini('AAAA');
+  assert.equal(gRes.phone, '095 27 21 69, 094 24 13 90');
+  assert.ok(!gRes.addr.includes('095 27 21 69'), 'Телефон должен быть вынесен из addr');
+  assert.equal(envGem.win.OCR_UTILS.detectZone(gRes.addr), 'reg', 'Областной полный адрес должен определяться как reg');
+
+  // 3. Сохранение addr и phone в docs/888 и наличие вывода в bonus.js и admin-bonuses.js
+  const envSave = loadFullOcrEnv();
+  envSave.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '888', null, 'Ք, Երևան, Ներքին Շենգավիթ 1 փող 11 տուն', '099 75 92 75, 043 28 05 88');
+  await envSave.els.get('obSaveBtn').onclick();
+  assert.equal(envSave.getDocsUpdates().length, 1);
+  const savedRec = envSave.getDocsUpdates()[0].obj['docs/888'];
+  assert.equal(savedRec.addr, 'Ք, Երևան, Ներքին Շենգավիթ 1 փող 11 տուն');
+  assert.equal(savedRec.phone, '099 75 92 75, 043 28 05 88');
+
+  const bonSrc = fs.readFileSync(path.join(ROOT, 'bonus.js'), 'utf8');
+  const admBonSrc = fs.readFileSync(path.join(ROOT, 'admin-bonuses.js'), 'utf8');
+  assert.ok(bonSrc.includes('x.addr') && bonSrc.includes('x.phone'), 'bonus.js должен показывать addr и phone');
+  assert.ok(admBonSrc.includes('x.addr') && admBonSrc.includes('x.phone'), 'admin-bonuses.js должен показывать addr и phone');
 });
 
 test('OCR (B-27): прерывание scanBonusFiles не оставляет зависший спиннер busy', async () => {
