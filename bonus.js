@@ -606,7 +606,7 @@
     }).join('')+'</div>';
    }
    const hay=esc(hayParts.join(' ').toLowerCase());
-   return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+contactHtml+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span></div></div>';
+   return '<div class="sum-it sum-doc-card" data-doc-hay="'+hay+'"><div class="sum-doc-hd"><div class="sum-it-t" style="margin:0">'+hdTitle+(zn?' <span class="sum-doc-z'+(zn==='Район'?' reg':'')+'">'+zn+'</span>':'')+rp+edBdg+'</div>'+rSum+'</div>'+contactHtml+itsHtml+'<div class="sum-doc-ft"><span class="sum-f">'+(x.by?'<span data-no-i18n="1">'+esc(x.by)+'</span>':'<span>Водитель</span>')+(tm?' · <span data-no-i18n="1">'+tm+'</span>':'')+(qv?' · <span>'+(isMan&&qv>0?'+':'')+fm(qv)+' шт</span>':'')+'</span></div></div>';
   };
   const dGroups=[],dMap={};
   dList.forEach(x=>{const dk=docDayKey(x.t);if(!dMap[dk]){dMap[dk]={dk,items:[],sum:0,qty:0};dGroups.push(dMap[dk])}dMap[dk].items.push(x);dMap[dk].sum+=(+x.sum||0);dMap[dk].qty+=(+x.qty||0)});
@@ -615,8 +615,8 @@
    const dR=(gr.qty||gr.sum)?'<span class="adm-doc-day-r"><span>'+fm(gr.qty)+' шт</span> · <b style="color:'+dCol+'">'+fm(gr.sum)+' '+CUR+'</b></span>':'';
    return '<div class="adm-doc-day col"><div class="adm-doc-day-h" data-doc-day-tog="1"><span class="adm-doc-day-l"><span class="adm-doc-day-chv">▸</span><span>'+esc(fmtDocDay(gr.dk))+'</span><span class="adm-doc-day-cnt">'+gr.items.length+'</span></span>'+dR+'</div><div class="adm-doc-day-b">'+gr.items.map(renderCard).join('')+'</div></div>';
   }).join('');
-  return '<div class="sum-cat" data-docs-cat="1"><div class="sum-cat-h" data-tog="1"><div class="sum-cat-l"><span class="sum-chv">▸</span><div><div class="sum-cat-n">📜 История накладных</div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
-   +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" placeholder="🔍 Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
+  return '<div class="sum-cat" data-docs-cat="1"><div class="sum-cat-h" data-tog="1"><div class="sum-cat-l"><span class="sum-chv">▸</span><div><div class="sum-cat-n"><span class="sum-ic sum-ic-doc"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></span><span>История накладных</span></div><div class="sum-cat-s">Записей: '+dList.length+(dTotQ?' · '+fm(dTotQ)+' шт':'')+'</div></div></div><div class="sum-cat-r'+(dTotS?'':' sum-cat-r-cnt')+'">'+(dTotS?fm(dTotS)+' '+CUR:dList.length+' шт')+'</div></div><div class="sum-cat-b">'
+   +(dList.length>2?'<input class="sum-srch" data-docsrch="1" type="search" placeholder="Поиск по номеру, водителю или товару..." style="margin:6px 0 8px!important">':'')
    +daysHtml+'<div class="mut" data-doc-empty="1" style="display:none;text-align:center;padding:12px">Ничего не найдено</div></div></div>';
  }
  function histView(){if(!isDetOpen()){if(window.NavBack)window.NavBack.remove('bon:detail');CUR_VIEW={k:"cur",title:"Текущий месяц",rows:null};setFoot();}
@@ -942,7 +942,7 @@
       itemsHtml='<div style="margin-top:7px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.08);display:flex;flex-direction:column;gap:5px">'+rawIt.map(it=>{
        const k=bonItemKey(it.c,x.z),dn=+it.q||0,pr=bonKeyPrice(k),dv=dn*pr;
        const nmHtml=it.n?'<div data-no-i18n="1" style="color:#f1f5f9;font-weight:600;line-height:1.25;word-break:break-word">'+esc(it.n)+'</div>':'';
-       return '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:11.5px;color:#cbd5e1"><div style="min-width:0;flex:1">'+nmHtml+'<div style="font-size:10.5px;color:#94a3b8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(bonKeyLabel(k))+'</div></div><b style="white-space:nowrap;color:#6ee7b7;flex-shrink:0">+'+fm(dn)+' шт'+(dv?' · '+fm(dv)+' '+CUR:'')+'</b></div>';
+       return '<div class="bd-it"><div style="min-width:0;flex:1">'+nmHtml+'<div class="bd-it-ct">'+esc(bonKeyLabel(k))+'</div></div><b style="white-space:nowrap;color:#6ee7b7;flex-shrink:0">+'+fm(dn)+' шт'+(dv?' · '+fm(dv)+' '+CUR:'')+'</b></div>';
       }).join('')+'</div>';
      }else if(x.p&&typeof x.p==='object'&&Object.keys(x.p).length){
       itemsHtml='<div style="margin-top:7px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.08);display:flex;flex-direction:column;gap:3px">'+Object.keys(x.p).map(k=>{
@@ -953,7 +953,7 @@
      }
      const phonePills=p=>String(p||'').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).map(numStr=>{const dig=numStr.replace(/[^0-9+]/g,'');return dig.length>=6?'<a class="bd-tel" href="tel:'+esc(dig)+'" data-no-i18n="1">📞 '+esc(numStr)+'</a>':'<span class="bd-tel" data-no-i18n="1">📞 '+esc(numStr)+'</span>'}).join('');
      const contactHtml=(!isMan&&(x.addr||x.phone))?'<div class="bd-contact">'+(x.addr?'<div class="bd-contact-a">📍 <span data-no-i18n="1">'+esc(x.addr)+'</span></div>':'')+(x.phone?'<div class="bd-contact-p">'+phonePills(x.phone)+'</div>':'')+'</div>':'';
-     return '<div class="bd-card"><div class="bd-top"><div class="bd-l"><span class="bd-ic">'+(isMan?'✏️':'🧾')+'</span><div><div class="bd-num">'+titleHtml+(zn?'<span class="bd-z">'+zn+'</span>':'')+rp+edBdg+'</div><div class="bd-meta"><span data-no-i18n="1">'+esc(x.by||'Водитель')+'</span>'+(tm?' · '+tm:'')+'</div></div></div>'+right+'</div>'+contactHtml+itemsHtml+'</div>';
+     return '<div class="bd-card"><div class="bd-top"><div class="bd-l"><span class="bd-ic">'+(isMan?'✏️':'🧾')+'</span><div><div class="bd-num">'+titleHtml+(zn?'<span class="bd-z'+(zn==='Район'?' reg':'')+'">'+zn+'</span>':'')+rp+edBdg+'</div><div class="bd-meta"><span data-no-i18n="1">'+esc(x.by||'Водитель')+'</span>'+(tm?' · '+tm:'')+'</div></div></div>'+right+'</div>'+contactHtml+itemsHtml+'</div>';
     };
     const srchEl=g('bdSearch'),isSrch=!!(srchEl&&srchEl.value.trim());
     box.innerHTML=headHtml+groups.map(gr=>{

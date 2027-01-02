@@ -3667,3 +3667,22 @@ html.eb-upd-fade body>*:not(#updSplash){transition:opacity .38s cubic-bezier(.22
   align-items:center;
   justify-content:center;
 }
+/* Единый стиль карточек накладных и Истории накладных (как в админке) */
+.sum-kpi b{color:#cbd5e1}
+.sum-cat-n{display:flex;align-items:center;gap:7px}
+.sum-ic{display:inline-flex;align-items:center;justify-content:center;color:#94a3b8;flex-shrink:0}
+.sum-ic-doc{width:28px;height:28px;border-radius:9px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.28);color:#fbbf24}
+.sum-cat-r{color:#fde047}
+.sum-cat-r-cnt{color:#94a3b8;font-size:13px;font-weight:700}
+.sum-srch{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cline x1='21' y1='21' x2='16.65' y2='16.65'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:11px center;background-size:15px 15px;padding-left:34px!important;border-color:rgba(148,163,184,.18)!important}
+.adm-doc-day{background:rgba(12,19,32,.72);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:8px 9px}
+.adm-doc-day-b{gap:8px}
+.sum-doc-card{background:#1a2538;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px 11px}
+.sum-doc-it{padding-left:8px;border-left:2px solid rgba(52,211,153,.35)}
+.sum-doc-it-ct{display:inline-block;margin-top:3px;padding:2px 7px;border-radius:6px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.18);color:#93c5fd;font-size:10.5px;font-weight:600;line-height:1.25}
+.sum-doc-z.reg{background:rgba(167,139,250,.16);border-color:rgba(167,139,250,.34);color:#c4b5fd}
+.bd-z{background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.32);color:#7dd3fc}
+.bd-z.reg{background:rgba(167,139,250,.16);border-color:rgba(167,139,250,.34);color:#c4b5fd}
+.bd-card{background:#1a2538;border:1px solid rgba(255,255,255,.08);border-radius:12px}
+.bd-it{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:11.5px;color:#cbd5e1;padding-left:8px;border-left:2px solid rgba(52,211,153,.35)}
+.bd-it-ct{display:inline-block;margin-top:3px;padding:2px 7px;border-radius:6px;background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.18);color:#93c5fd;font-size:10.5px;font-weight:600;line-height:1.25;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
