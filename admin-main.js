@@ -667,36 +667,26 @@
   const onThisVer=devs().filter(d=>(d.u.v||'')===v);
   const isPub=S.PUB&&v===S.PUB;
   const ov=document.createElement('div');ov.className='ov';
-  let body='<div style="padding:12px 14px">';
-  body+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px">'
-   +'<span style="font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:'+(isPub?'rgba(34,197,94,.16);color:#4ade80':'rgba(245,158,11,.16);color:#fbbf24')+'">'+(isPub?'Актуальная версия':'Не последняя версия')+'</span>'
-   +'<span style="font-size:12px;color:#94a3b8">'+(onThisVer.length?onThisVer.length+' устр.':'На устройствах не найдена')+'</span></div>';
-  if(entry){
-   body+='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px">';
-   if(Array.isArray(entry.items)&&entry.items.length){
-    body+='<ul data-no-i18n="1" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.4;color:#cbd5e1">'
-     +entry.items.map(it=>'<li>'+esc(tr(it))+'</li>').join('')+'</ul>';
-   }
-   body+='</div>';
-  }else{
-   body+='<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:13px;color:#94a3b8">Подробное описание для этой версии не сохранено.</div>';
-   if(list.length){
-    body+='<div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin:8px 0 6px">Что нового в последних версиях</div>';
-    body+=list.slice(0,3).map(it=>'<div style="background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:10px;padding:10px 12px;margin-bottom:8px"><div style="font-size:12px;color:#38bdf8;font-weight:700;margin-bottom:4px" data-no-i18n="1">'+esc(verFmt(it.v))+'</div><ul data-no-i18n="1" style="margin:0;padding-left:16px;font-size:12px;color:#cbd5e1;display:flex;flex-direction:column;gap:3px">'+(it.items||[]).map(x=>'<li>'+esc(tr(x))+'</li>').join('')+'</ul></div>').join('');
-   }
-  }
+  let body='';
   if(onThisVer.length){
-   body+='<div style="font-size:12px;font-weight:700;color:#94a3b8;text-transform:uppercase;margin:8px 0 6px">Устройства с этой версией</div>';
-   body+='<div style="display:flex;flex-wrap:wrap;gap:6px">'+onThisVer.map(d=>{
+   body+='<div class="ver-sh-sec">Устройства с этой версией</div><div class="ver-devs">'+onThisVer.map(d=>{
     const car=String(d.u.car||'').trim().toUpperCase();
-    return '<span data-no-i18n="1" style="font-size:12px;padding:4px 9px;border-radius:8px;background:rgba(148,163,184,.12);color:#e2e8f0">'+esc(dispName(d))+(car?' ('+esc(car)+')':'')+'</span>';
+    return '<span class="ver-dev-chip" data-no-i18n="1">'+esc(dispName(d))+(car?' ('+esc(car)+')':'')+'</span>';
    }).join('')+'</div>';
   }
-  body+='</div>';
-  ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>📦 <span data-no-i18n="1">'+esc(verFmt(v))+'</span></b><button type="button" class="sel-x">✕</button></div><div class="sel-list" style="max-height:70vh;overflow-y:auto">'+body+'</div></div>';
+  if(entry&&Array.isArray(entry.items)&&entry.items.length){
+   body+='<div class="ver-sh-sec">Что изменилось</div><div class="ver-cl-grp"><div class="ver-cl-item"><ul class="ver-cl-ul" data-no-i18n="1">'+entry.items.map(it=>'<li>'+esc(tr(it))+'</li>').join('')+'</ul></div></div>';
+  }else{
+   body+='<div class="ver-empty-note">Описание для этой сборки не добавлено.</div>';
+   if(list.length){
+    body+='<div class="ver-sh-sec">Последние изменения</div><div class="ver-cl-grp">'+list.slice(0,3).map(it=>'<div class="ver-cl-item"><div class="ver-cl-dt" data-no-i18n="1">'+esc(verFmt(it.v))+'</div><ul class="ver-cl-ul" data-no-i18n="1">'+(it.items||[]).map(x=>'<li>'+esc(tr(x))+'</li>').join('')+'</ul></div>').join('')+'</div>';
+   }
+  }
+  const stBdg='<span class="ver-cur-bdg" style="'+(isPub?'':'background:rgba(245,158,11,.15);color:#fbbf24')+'">'+(isPub?'Актуальная':'Не последняя')+'</span>';
+  ov.innerHTML='<div class="dlg ver-sh-dlg"><div class="ver-sh-hd"><div><div class="ver-sh-t"><span data-no-i18n="1">'+esc(verFmt(v))+'</span>'+stBdg+'</div><div class="ver-sh-s">'+(onThisVer.length?onThisVer.length+' устр.':'На устройствах не найдена')+'</div></div><button type="button" class="ver-sh-x">✕</button></div><div class="sel-list ver-sh-body">'+body+'</div></div>';
   document.body.appendChild(ov);
   const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
-  ov.querySelector('.sel-x').onclick=close;
+  ov.querySelector('.ver-sh-x').onclick=close;
   ov.onclick=e=>{if(e.target===ov)close()};
   requestAnimationFrame(()=>ov.classList.add('show'));
  }
