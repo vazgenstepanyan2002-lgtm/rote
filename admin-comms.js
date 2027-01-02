@@ -1120,12 +1120,12 @@
     const myTok = ++_dgRunTok;
     const icRef = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
     const icDel = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-    view.innerHTML = '<div class="sum-dash">'
-      + '<div class="sum-lbl">Диагностика и API</div>'
-      + '<div class="sum-top"><div class="sum-val" id="dgSummary" style="font-size:21px">Проверка сервисов...</div><div class="sum-kpis"><div class="sum-kpi"><b id="dgErrKpi" style="color:#6ee7b7" data-no-i18n="1">' + ERR_LOG.length + '</b><span>ошибок</span></div></div></div>'
-      + '<div class="ab-row2"><button type="button" id="dgRe" class="ab-btn em">' + icRef + '<span>Проверить</span></button><button type="button" id="dgClrCache" class="ab-btn red">' + icDel + '<span>Сбросить кэш</span></button></div>'
-      + '</div>'
-      + '<div id="dgBody"></div>';
+    view.innerHTML = '<div class="tot-hero">'
+      + '<div class="tot-hero-l"><div class="tot-hero-lbl">Диагностика и API</div>'
+      + '<div class="tot-hero-val" id="dgSummary" style="font-size:19px">Проверка...</div>'
+      + '<div class="tot-hero-sub">Ошибок JS: <b id="dgErrKpi" style="color:' + (ERR_LOG.length ? '#f87171' : '#6ee7b7') + '" data-no-i18n="1">' + ERR_LOG.length + '</b></div></div>'
+      + '<div class="ocr-hd-acts"><button type="button" id="dgRe" class="tot-xl-btn">' + icRef + '<span>Проверить</span></button><button type="button" id="dgClrCache" class="tot-xl-btn red" aria-label="Сбросить кэш" title="Сбросить кэш">' + icDel + '<span>Кэш</span></button></div>'
+      + '</div><div id="dgBody"></div>';
     const clrBtn = document.getElementById('dgClrCache');
     if (clrBtn) clrBtn.onclick = async () => {
       if ('caches' in window) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
@@ -1207,24 +1207,25 @@
       if (!curBox) return;
       const okAll = checks.filter(c => c.ok).length;
       const sEl = document.getElementById('dgSummary');
-      if (sEl) sEl.innerHTML = '<span style="color:' + (okAll === checks.length ? '#34d399' : '#fbbf24') + ';font-size:23px" data-no-i18n="1">' + okAll + ' / ' + checks.length + '</span><span class="sum-unit">сервисов онлайн</span>';
+      if (sEl) sEl.innerHTML = '<span style="color:' + (okAll === checks.length ? '#34d399' : '#fbbf24') + '" data-no-i18n="1">' + okAll + ' / ' + checks.length + '</span> <span>онлайн</span>';
       const eKpi = document.getElementById('dgErrKpi');
       if (eKpi) { eKpi.textContent = String(ERR_LOG.length); eKpi.style.color = ERR_LOG.length ? '#f87171' : '#6ee7b7'; }
-      const grid = '<div class="sec">Сервисы и API</div><div class="dg-grid">' + checks.map(c => {
-        const dot = c.ok ? '#10b981' : '#ef4444', stCol = c.ok ? '#6ee7b7' : '#fca5a5';
-        return '<div class="dg-card' + (c.ok ? '' : ' bad') + '"><div style="display:flex;align-items:center;gap:6px;min-width:0"><i style="width:7px;height:7px;border-radius:50%;background:' + dot + ';box-shadow:0 0 7px ' + dot + ';flex-shrink:0"></i><span style="font-size:12px;font-weight:700;color:#f8fafc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.name) + '</span></div><div' + (c.keyInfo === 'не найден' || c.keyInfo === 'не настроен' ? '' : ' data-no-i18n="1"') + ' title="' + escD(c.keyInfo) + '" style="font-size:10.5px;color:#8b9bb4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.keyInfo) + '</div><div title="' + escD(c.detail) + '" style="font-size:11px;font-weight:600;color:' + stCol + ';white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(c.detail) + '</div></div>';
+      const grid = '<div class="sec">Сервисы и API</div><div class="ios-grp-list">' + checks.map(c => {
+        const stCol = c.ok ? '#6ee7b7' : '#fca5a5';
+        return '<div class="dg-row' + (c.ok ? '' : ' bad') + '"><div class="dg-row-l"><span class="ver-dot ' + (c.ok ? 'on' : 'err') + '"></span><span class="dg-row-nm">' + escD(c.name) + '</span></div><span class="dg-row-st" title="' + escD(c.detail) + '" style="color:' + stCol + '">' + escD(c.detail) + '</span></div>';
       }).join('') + '</div>';
       const errRow = ERR_LOG.length
-        ? '<div class="dg-sys-r" style="padding-top:6px;border-top:1px solid rgba(255,255,255,.07)"><span style="color:#fca5a5">Ошибки (' + ERR_LOG.length + ')</span><span data-no-i18n="1" style="color:#fecaca;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(ERR_LOG[0] && ERR_LOG[0].msg) + '</span></div>'
-        : '<div class="dg-sys-r" style="padding-top:6px;border-top:1px solid rgba(255,255,255,.07)"><span>Журнал ошибок JS</span><span style="color:#6ee7b7;font-weight:700">0 ошибок</span></div>';
+        ? '<div class="dg-sys-row"><span style="color:#fca5a5">Ошибки (' + ERR_LOG.length + ')</span><span data-no-i18n="1" style="color:#fecaca;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(ERR_LOG[0] && ERR_LOG[0].msg) + '</span></div>'
+        : '<div class="dg-sys-row"><span>Журнал ошибок JS</span><span style="color:#6ee7b7;font-weight:700">0 ошибок</span></div>';
       const isMainAdm = !(window.Adm && typeof window.Adm.isSubAdm === 'function' && window.Adm.isSubAdm());
+      const icBell = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
       const pushBtnHtml = isMainAdm
-        ? '<div style="margin-top:10px"><button type="button" id="dgPushCfg" class="ab-btn sky" style="width:100%">🔔 <span>Настроить Push-сервер</span></button></div>'
+        ? '<button type="button" id="dgPushCfg" class="dg-push-row"><span class="dg-push-l">' + icBell + '<span>Настроить Push-сервер</span></span><span class="map-chv">›</span></button>'
         : '';
       const mobErrHtml = isMainAdm
-        ? '<div class="sec" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap"><span>Ошибки с телефонов</span><span style="display:flex;gap:6px;align-items:center"><button type="button" id="dgMobErrOld" class="ab-btn" style="padding:3px 9px;font-size:11px;min-height:0" hidden>Старше 7 дн.</button><button type="button" id="dgMobErrClr" class="ab-btn" style="padding:3px 10px;font-size:11px;min-height:0" hidden>Очистить все</button></span></div><div id="dgMobErrBox" class="dg-sys"><div class="dg-sys-r"><span class="mut">Загрузка...</span></div></div>'
+        ? '<div class="sec" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:14px;flex-wrap:wrap"><span>Ошибки с телефонов</span><span style="display:flex;gap:6px;align-items:center"><button type="button" id="dgMobErrOld" class="ab-btn" style="padding:3px 9px;font-size:11px;min-height:0" hidden>Старше 7 дн.</button><button type="button" id="dgMobErrClr" class="ab-btn" style="padding:3px 10px;font-size:11px;min-height:0" hidden>Очистить все</button></span></div><div id="dgMobErrBox" class="ios-grp-list dg-mob-box"><div class="dg-sys-r"><span class="mut">Загрузка...</span></div></div>'
         : '';
-      curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="dg-sys"><div class="dg-sys-r"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-r"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-r"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + escD(cacheList) + '</code></div>' + errRow + '</div>' + pushBtnHtml + mobErrHtml;
+      curBox.innerHTML = grid + '<div class="sec">Система и кэш</div><div class="ios-grp-list"><div class="dg-sys-row"><span>Версия на сервере</span><code data-no-i18n="1" style="color:#fde047;font-weight:700">' + escD(srvVer) + '</code></div><div class="dg-sys-row"><span>Service Worker</span><span style="color:#e2e8f0;font-weight:600">' + escD(swInfo) + '</span></div><div class="dg-sys-row"><span style="flex-shrink:0">Cache</span><code' + (cacheList === 'пусто' ? '' : ' data-no-i18n="1"') + ' style="color:#7dd3fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">' + escD(cacheList) + '</code></div>' + errRow + pushBtnHtml + '</div>' + mobErrHtml;
       if (isMainAdm) {
         const mobBox = document.getElementById('dgMobErrBox');
         const oldBtn = document.getElementById('dgMobErrOld');
