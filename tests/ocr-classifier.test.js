@@ -97,6 +97,18 @@ test('OCR: спальни (0,9*2, количество дверей, модел�
   assert.equal(classify('Ննջասենյակ Ռաֆայել 180').code, 'bedroom_d');
 });
 
+test('OCR: extractPhoneKeys и normAddrKey нормализуют телефоны и адреса для deliveryIdx', () => {
+  assert.deepEqual(
+    Array.from(utils.extractPhoneKeys('099 12-34-56, +374 99 123456; 091-11-22-33, 12345')),
+    ['99123456', '91112233']
+  );
+  assert.equal(utils.normAddrKey('Ереван'), '');
+  assert.equal(
+    utils.normAddrKey('Երևան, Աբովյան 10 (բն. 5)'),
+    utils.normAddrKey('Երևան  Աբովյան 10, բն 5')
+  );
+});
+
 test('OCR: мягкая мебель, кухни, цвета и исправление опечаток', () => {
   assert.equal(classify('Բազմոց + 2 բազկաթոռ').code, 'sofas_c');
 

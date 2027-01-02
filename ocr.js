@@ -25,6 +25,18 @@
   const normSearch = s => normText(s).replace(/[,]/g, '.').replace(/["'«»()_\/]+/g, ' ').replace(/(\d)\s*[×xх*]\s*(\d)/g, '$1*$2').replace(/\s+/g, ' ').trim();
   const normModel = s => normText(s).replace(/[\"'«»().,]/g, ' ').replace(/\s+/g, ' ').trim();
   const fbKey = k => normModel(k).replace(/[.#$\[\]\/]+/g, '_').slice(0, 120);
+  const extractPhoneKeys = str => {
+    const out = new Set();
+    String(str || '').split(/[,;\/\n]+/).forEach(p => {
+      const d = p.replace(/\D+/g, '');
+      if (d.length >= 8) out.add(d.slice(-8));
+    });
+    return Array.from(out);
+  };
+  const normAddrKey = str => {
+    const k = fbKey(str);
+    return k.length >= 8 ? k : '';
+  };
   const ocrFold = s => normModel(s)
     .replace(/ռ/g, 'ր').replace(/թ/g, 'տ').replace(/փ/g, 'պ')
     .replace(/ք/g, 'կ').replace(/օ/g, 'ո').replace(/է/g, 'ե')
@@ -523,6 +535,8 @@
     normText,
     normModel,
     fbKey,
+    extractPhoneKeys,
+    normAddrKey,
     stripColors,
     ocrFold,
     detectZone,
@@ -1052,6 +1066,7 @@ async function askGemini(b64){
     m.innerHTML = '<div class="mdl-b pt-box ob-box"><div class="pt-hd"><div class="pt-hd-l"><div class="pt-hd-ic" style="background:rgba(250,204,21,.16);border-color:rgba(250,204,21,.42);color:#fde047">🧮</div><div><div class="pt-hd-t" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Бонусы по накладной</span>' + (batchOpts && batchOpts.total > 1 ? '<span class="ob-q-tag">' + batchOpts.idx + ' / ' + batchOpts.total + '</span>' : '') + '</div><div class="pt-hd-s" id="obSub"></div></div></div><button type="button" class="pt-x" id="obX">✕</button></div>'
       + '<div class="ob-zone-w"><div class="ob-seg" id="obZoneSeg"><button type="button" data-z="city" class="' + (isCity ? 'on' : '') + '">🏙️ Город (Ереван)</button><button type="button" data-z="reg" class="' + (!isCity ? 'on' : '') + '">🛣️ Район (Области)</button></div>'
       + addrInfoHtml
+      + '<div class="ob-prev-dlv" id="obPrevDlv" hidden></div>'
       + (!cleanAddr ? '<div class="ob-addr-warn" id="obAddrWarn">⚠️ Адрес не распознан — проверьте Город/Район</div>' : '')
       + '<div class="ob-doc-row"><label for="obDocInp">№ накладной:</label><input id="obDocInp" type="text" inputmode="text" autocomplete="off" maxlength="32" placeholder="0000-00000" value="' + esc(cleanDoc) + '"></div>'
       + '</div>'
@@ -1059,6 +1074,45 @@ async function askGemini(b64){
       + '<div class="pt-ft"><div class="ob-tot"><span>Будет начислено:</span><b id="obTotSum">0 ' + CUR + '</b></div><button type="button" class="pt-add" id="obSaveBtn"><span>➕ Добавить в бонусы</span></button></div></div>';
     document.body.appendChild(m);
     let _obDone = false, closed = false, saving = false;
+    // Информационная сверка адреса и телефона по всем экипажам (deliveryIdx)
+    if ((cleanAddr || cleanPhone) && window.firebase && firebase.apps && firebase.apps.length) {
+      try {
+        const dbChk = firebase.database();
+        const pKeys = extractPhoneKeys(cleanPhone);
+        const aKey = normAddrKey(cleanAddr);
+        const tasks = [];
+        pKeys.forEach(pk => tasks.push(dbChk.ref('deliveryIdx/phones/' + pk).once('value').then(s => ({ by: 'phone', v: s && s.val ? s.val() : null })).catch(() => null)));
+        if (aKey) tasks.push(dbChk.ref('deliveryIdx/addrs/' + aKey).once('value').then(s => ({ by: 'addr', v: s && s.val ? s.val() : null })).catch(() => null));
+        if (tasks.length) {
+          Promise.all(tasks).then(resArr => {
+            if (closed) return;
+            let hit = null, byPhone = false, byAddr = false;
+            resArr.forEach(it => {
+              if (!it || !it.v || typeof it.v !== 'object') return;
+              const rec = it.v;
+              if (cleanDoc && rec.doc && String(rec.doc) === cleanDoc && String(rec.car || '') === code) return;
+              if (it.by === 'phone') byPhone = true;
+              if (it.by === 'addr') byAddr = true;
+              if (!hit || (+rec.t || 0) > (+hit.t || 0)) hit = rec;
+            });
+            const box = g('obPrevDlv');
+            if (!box || !hit) return;
+            const title = (byPhone && byAddr)
+              ? 'Ранее уже была доставка по этому адресу и номеру'
+              : (byAddr ? 'Ранее уже была доставка по этому адресу' : 'Ранее уже была доставка по этому номеру');
+            const dt = hit.t ? new Date(+hit.t).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '';
+            const parts = [];
+            if (hit.car) parts.push('Экипаж ' + String(hit.car));
+            if (hit.by) parts.push(String(hit.by));
+            if (dt) parts.push(dt);
+            if (hit.doc && hit.doc !== '—') parts.push('№ ' + String(hit.doc));
+            box.innerHTML = '<div class="ob-prev-dlv-t">ℹ️ <span>' + esc(title) + '</span></div>'
+              + (parts.length ? '<div class="ob-prev-dlv-s" data-no-i18n="1">' + esc(parts.join(' · ')) + '</div>' : '');
+            box.hidden = false;
+          }).catch(() => {});
+        }
+      } catch (e) {}
+    }
     const close = (reason, instant) => {
       if (closed) return;
       closed = true;
@@ -1227,6 +1281,14 @@ async function askGemini(b64){
           Object.keys(docP).forEach(k => { patch['qty/' + k] = (+curQty[k] || 0) + docP[k]; });
         }
         await db.ref('cars/' + code).update(patch);
+        if (cleanAddr || cleanPhone) {
+          try {
+            const idxRec = { car: String(code || '').slice(0, 16), by: String(meName || '').slice(0, 60), doc: String(cleanDoc || '—').slice(0, 32), t: tsVal };
+            extractPhoneKeys(cleanPhone).forEach(pk => { try { const p = db.ref('deliveryIdx/phones/' + pk).set(idxRec); if (p && p.catch) p.catch(() => {}); } catch (e) {} });
+            const aKey = normAddrKey(cleanAddr);
+            if (aKey) { try { const p = db.ref('deliveryIdx/addrs/' + aKey).set(idxRec); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+          } catch (e) {}
+        }
         if (closed) return;
         const isAdmRole = code === 'ADMIN';
         let sentReq = false;

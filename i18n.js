@@ -1036,7 +1036,10 @@
   'Водители не назначены':['Վարորդներ նշանակված չեն','No drivers assigned'],
   'Архив экипажей':['Անձնակազմերի արխիվ','Archived crews'],
   'Убрать в архив':['Տեղափոխել արխիվ','Archive'],
-  'Восстановить из архива':['Վերականգնել արխիվից','Restore from archive']
+  'Восстановить из архива':['Վերականգնել արխիվից','Restore from archive'],
+  'Ранее уже была доставка по этому адресу':['Այս հասցեով նախկինում արդեն առաքում է եղել','A delivery was previously made to this address'],
+  'Ранее уже была доставка по этому номеру':['Այս համարով նախկինում արդեն առաքում է եղել','A delivery was previously made to this phone number'],
+  'Ранее уже была доставка по этому адресу и номеру':['Այս հասցեով և համարով նախկինում արդեն առաքում է եղել','A delivery was previously made to this address and phone number']
  };
 
  const _tcCache={hy:new Map(),en:new Map()};
