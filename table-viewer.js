@@ -361,14 +361,12 @@
             const headPart = str.slice(0, firstNl);
             const subPart = str.slice(firstNl);
             isXml = `<is><r><rPr><b/><sz val="11"/><color rgb="FF0284C7"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(headPart)}</t></r><r><rPr><sz val="8.5"/><color rgb="FF475569"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(subPart)}</t></r></is>`;
-          } else if (styleId !== 24 && /(?:^|\n)\d+\)\s/.test(str)) {
+          } else if (styleId !== 24 && str.includes('\n')) {
             const parts = str.split('\n');
             const runs = parts.map((ln, li) => {
               const nl = li > 0 ? '\n' : '';
-              const gap = (li > 0 && /^\d+\)\s/.test(ln)) ? `<r><rPr><sz val="5"/><rFont val="Calibri"/></rPr><t xml:space="preserve">\n</t></r>` : '';
-              const m = ln.match(/^(\d+\)\s)(.*)$/);
-              if (!m) return gap + `<r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + ln)}</t></r>`;
-              return gap + `<r><rPr><b/><sz val="11"/><color rgb="FF0284C7"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + m[1])}</t></r><r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(m[2])}</t></r>`;
+              const gap = (li > 0 && ln !== '') ? `<r><rPr><sz val="5"/><rFont val="Calibri"/></rPr><t xml:space="preserve">\n</t></r>` : '';
+              return gap + `<r><rPr><sz val="11"/><color rgb="FF000000"/><rFont val="Calibri"/></rPr><t xml:space="preserve">${xmlEsc(nl + ln)}</t></r>`;
             });
             isXml = `<is>${runs.join('')}</is>`;
           }
@@ -1153,8 +1151,8 @@
             const sm = qty * pr;
             qtyTot += qty; sumTot += sm;
             const nm = String(it.n || '').trim() || cName;
-            const nmStr = (multi ? (idx + 1) + ') ' : '') + nm + (multi && qty > 1 ? ' ×' + qty : '');
-            const catStr = (multi ? (idx + 1) + ') ' : '') + cName;
+            const nmStr = nm + (multi && qty > 1 ? ' ×' + qty : '');
+            const catStr = cName;
             namesArr.push(nmStr);
             catsArr.push(catStr);
             if (multi) {
@@ -1179,7 +1177,7 @@
             if (isZ2) hasZ2 = true;
             const pr = getPrice(k, isZ2 ? 2 : zNum);
             qtyTot += qty; sumTot += qty * pr;
-            catsArr.push((multi ? (idx + 1) + ') ' : '') + cName + (multi && qty > 1 ? ' ×' + qty : ''));
+            catsArr.push(cName + (multi && qty > 1 ? ' ×' + qty : ''));
           });
           dTotQ += qtyTot; dTotS += sumTot;
           const joined = catsArr.join('\n');
@@ -1698,20 +1696,16 @@
                 return `<td style="padding:9px 14px;white-space:nowrap;text-align:center;vertical-align:middle;font-weight:800;color:#38bdf8;border:1px solid rgba(148,163,184,.22)">${esc(cStr)}</td>`;
               }
               const isCtr = centerSet.has(idx) && rt !== 'cat';
-              const isNumList = !isNum && /(?:^|\n)\d+\)\s/.test(s);
-              const wrapSt = (!isNum && !isCtr && !isNumList && rt !== 'cat') ? 'max-width:240px;white-space:normal;word-break:break-word;' : 'white-space:nowrap;';
+              const isMultiLine = !isNum && s.includes('\n');
+              const wrapSt = (!isNum && !isCtr && !isMultiLine && rt !== 'cat') ? 'max-width:240px;white-space:normal;word-break:break-word;' : 'white-space:nowrap;';
               const hBorders = (mColSet.size && rt === '')
                 ? ((blockStart[rIdx] ? 'border-top:1px solid rgba(148,163,184,.2);' : 'border-top:none;') + (blockEnd[rIdx] ? 'border-bottom:1.5px solid rgba(148,163,184,.35);' : 'border-bottom:none;'))
                 : 'border-top:1px solid rgba(148,163,184,.2);border-bottom:1px solid rgba(148,163,184,.2);';
               const cellHtml = isNum
                 ? esc(fm(c))
-                : (isNumList
-                  ? s.split('\n').map((ln, li) => {
-                    const stGap = (li > 0 && /^\d+\)\s/.test(ln)) ? 'margin-top:4px;' : '';
-                    const inner = ln.replace(/^(\d+\)\s)(.*)$/, (all, n, rest) => `<b style="color:#38bdf8">${esc(n)}</b>${esc(rest)}`).replace(/^(?!<b style="color:#38bdf8">)(.*)$/, all => esc(all));
-                    return `<div style="${stGap}line-height:1.3">${inner}</div>`;
-                  }).join('')
-                  : esc(s).replace(/\n/g, '<br>'));
+                : (isMultiLine
+                  ? s.split('\n').map((ln, li) => `<div style="${(li > 0 && ln !== '') ? 'margin-top:4px;' : ''}line-height:1.3">${esc(ln)}</div>`).join('')
+                  : esc(s));
               return `<td style="padding:9px 14px;${wrapSt}vertical-align:middle;color:#cbd5e1;border-left:1px solid rgba(148,163,184,.2);border-right:1px solid rgba(148,163,184,.2);${hBorders}${isCtr ? 'text-align:center;' : (isNum ? 'text-align:right;' : 'text-align:left;')}${rt === 'cat' ? 'font-weight:800;color:#6ee7b7;' : (isNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : (isNum ? 'font-weight:700;color:#f8fafc;' : ''))}">${cellHtml}</td>`;
             }).join('')}
           </tr>

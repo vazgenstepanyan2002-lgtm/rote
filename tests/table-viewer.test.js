@@ -292,7 +292,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.ok(!r101[0][0].includes('10:30'), 'Время должно быть убрано из ячейки номера накладной');
   assert.ok(r101[0][0].includes('Երևան, Աբովյան 15'), 'Адрес должен быть внутри ячейки с номером накладной');
   assert.ok(r101[0][0].includes('099 11 22 33'), 'Телефон должен быть внутри ячейки с номером накладной');
-  assert.ok(r101[0][1].includes('1) Кровать Луна') && r101[0][1].includes('2) Матрас Стандарт'), 'Оба товара должны быть перечислены в одной ячейке');
+  assert.ok(r101[0][1].includes('Кровать Луна') && r101[0][1].includes('Матрас Стандарт') && !r101[0][1].includes('1) '), 'Оба товара должны быть перечислены в одной ячейке без нумерации');
   assert.equal(r101[0][5], 3, 'Итоговое кол-во накладной № 101');
   assert.equal(r101[0][6], 2500, 'Итоговая сумма накладной № 101');
   assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
@@ -312,7 +312,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 7, sheets[1].mergeCols, 'Пусто', -1, sheets[1].centerCols, null);
   assert.ok(docHtml.includes('font-size:10px'), 'Адрес и телефон должны рендериться маленьким компактным шрифтом');
   assert.ok(docHtml.includes('#38bdf8') && docHtml.includes('text-align:center'), 'Номер накладной должен быть по центру сине-голубым цветом');
-  assert.ok(docHtml.includes('<b style="color:#38bdf8">1) </b>Кровать Луна') && docHtml.includes('margin-top:4px;') && docHtml.includes('<b style="color:#38bdf8">2) </b>Матрас Стандарт'), 'Товары одной накладной идут с отступом и сине-голубой нумерацией');
+  assert.ok(docHtml.includes('Кровать Луна') && docHtml.includes('margin-top:4px;') && docHtml.includes('Матрас Стандарт'), 'Товары одной накладной идут с отступом без нумерации');
 
   const multiBlob = ctx.window.TableViewer._test.createMultiXlsxBlob([
     {
