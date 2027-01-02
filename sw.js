@@ -1,4 +1,4 @@
-const CACHE_NAME = 'eurobaza-v20270102170054';
+const CACHE_NAME = 'eurobaza-v20270102170500';
 const SW_VER = CACHE_NAME.replace(/^eurobaza-v/, '');
 const MAP_CORE_CACHE = 'eurobaza-map-core-v1';
 const MAP_TILES_CACHE = 'eurobaza-map-tiles-v1';
@@ -39,11 +39,12 @@ const ASSETS = [
   'auto-translations.json',
   'changelog.json',
   'bg.webp',
+  'admin-bg.webp',
   'icon-192.png',
   'badge-72.png',
   'icon-512.png'
 ];
-const OPTIONAL_ASSETS = new Set(['bg.webp', 'icon-192.png', 'icon-512.png', 'badge-72.png', 'cameras.json', 'changelog.json', 'auto-translations.json']);
+const OPTIONAL_ASSETS = new Set(['bg.webp', 'admin-bg.webp', 'icon-192.png', 'icon-512.png', 'badge-72.png', 'cameras.json', 'changelog.json', 'auto-translations.json']);
 
 function fetchTimed(req, ms, opts) {
   if (typeof AbortController === 'undefined') return fetch(req, opts);
