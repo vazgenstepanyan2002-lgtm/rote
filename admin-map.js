@@ -179,7 +179,7 @@
   S._lfProm=new Promise((res,rej)=>{let idx=0;const go=()=>{const s0=ADM_CDNS[idx],c=document.createElement("link");c.rel="stylesheet";c.href=s0.css;document.head.appendChild(c);const s=document.createElement("script");s.src=s0.js;s.onload=()=>{if(window.maplibregl&&maplibregl.Map)res();else fail()};const fail=()=>{s.remove();c.remove();idx++;if(idx<ADM_CDNS.length)go();else{S._lfProm=null;rej(new Error("Ошибка загрузки MapLibre"))}};s.onerror=fail;document.head.appendChild(s)};go()});
   return S._lfProm;
  }
-function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._subSugT){clearTimeout(S._subSugT);S._subSugT=null}S._admHasSym=undefined;if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}if(S._map){try{S._map.remove()}catch(e){}S._map=null}S._markers={};S._baseMk=null;S._subMk=null;S._subFit=null;S._subRouteTok++;S._didFit=false;S._applyAdmSat=null;S._boostAdmLabels=null;try{delete window._subClearPt;delete window._subRenderHist;delete window._subShowPt}catch(e){window._subClearPt=null;window._subRenderHist=null;window._subShowPt=null}}
+function destroyMap(){document.body.classList.remove('adm-map-fs');if(window.NavBack)window.NavBack.remove('adm-map-fs');S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._subSugT){clearTimeout(S._subSugT);S._subSugT=null}S._admHasSym=undefined;if(S._mapRO){try{S._mapRO.disconnect()}catch(e){}S._mapRO=null}if(S._map){try{S._map.remove()}catch(e){}S._map=null}S._markers={};S._baseMk=null;S._subMk=null;S._subFit=null;S._subRouteTok++;S._didFit=false;S._applyAdmSat=null;S._boostAdmLabels=null;try{delete window._subClearPt;delete window._subRenderHist;delete window._subShowPt}catch(e){window._subClearPt=null;window._subRenderHist=null;window._subShowPt=null}}
  const devGeo=d=>{
   const g0=S.GEO&&S.GEO[d.id];
   if(g0&&typeof g0.lat==="number"&&typeof g0.lon==="number")return g0;
@@ -499,7 +499,7 @@ function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._s
   const Llist=devs();
   const withGeo=Llist.filter(d=>!!devGeo(d)&&(!S.MAP_ONLY_ONLINE||isLive(d)));
   if(!g("admMap")||(!S._map&&!S._lfProm)){
-   g("view").innerHTML='<div class="map-wrap"><div id="admMap"></div><div class="map-bar"><button type="button" id="admSatBtn" class="map-btn" data-act="mapsat"></button><button type="button" id="mapFilterBtn" class="map-btn" data-act="mapfilter">⚪ Все водители</button></div></div><div id="mapCards"></div>';
+   g("view").innerHTML='<div class="map-wrap"><div id="admMap"></div><div class="map-bar"><button type="button" id="admSatBtn" class="map-btn" data-act="mapsat"></button><button type="button" id="mapFilterBtn" class="map-btn" data-act="mapfilter">⚪ Все водители</button><button type="button" id="mapFsBtn" class="map-btn map-fs-btn" data-act="mapfs" aria-label="На весь экран" title="На весь экран"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg></button></div></div><div id="mapCards"></div>';
    try{
     const mTok=++S._mapTok;
     await ensureMapLibre();if(mTok!==S._mapTok||S.TAB!=="map"||!g("admMap"))return;
@@ -520,8 +520,8 @@ function destroyMap(){S._mapTok++;S._subSearchTok=(S._subSearchTok||0)+1;if(S._s
   const fBtn=g("mapFilterBtn");if(fBtn){fBtn.classList.toggle("on",S.MAP_ONLY_ONLINE);fBtn.innerHTML='<i class="m-dot'+(S.MAP_ONLY_ONLINE?" on":"")+'"></i><span>'+(S.MAP_ONLY_ONLINE?"Только онлайн":"Все водители")+'</span>'}
   try{syncMapMarkers()}catch(e){}
   let ch='<div class="sec">'+(S.MAP_ONLY_ONLINE?'Сейчас на линии (':'На карте (')+withGeo.length+')</div>';
-  if(!withGeo.length)ch+='<div class="empty-box">'+(S.MAP_ONLY_ONLINE?'Сейчас нет водителей в сети с активной геолокацией.':'Пока ни одно устройство не передало координаты.')+'</div>';
-  else ch+=withGeo.map(d=>{const g0=devGeo(d)||{},live=isLive(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"",gpsAge=g0.gt?" · GPS "+ago(g0.gt):"";return'<div class="row" data-act="focus" data-id="'+esc(d.id)+'"><span class="dot'+(live?" on":"")+'"></span><div class="rm"><div class="rt" data-no-i18n="1">'+esc(dispName(d))+'</div><div class="rs">'+(live?"сейчас на линии"+esc(gpsAge):"обновлено "+ago(g0.gt||d.u.t))+esc(spd)+'</div></div></div>'}).join("");
+  if(!withGeo.length)ch+='<div class="map-empty"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg><span>'+(S.MAP_ONLY_ONLINE?'Сейчас нет водителей в сети с активной геолокацией.':'Пока ни одно устройство не передало координаты.')+'</span></div>';
+  else ch+=withGeo.map(d=>{const g0=devGeo(d)||{},live=isLive(d),spd=typeof g0.spd==="number"&&g0.spd>2?" · "+g0.spd+" км/ч":"",gpsAge=g0.gt?" · GPS "+ago(g0.gt):"";return'<div class="row map-drv-row" data-act="focus" data-id="'+esc(d.id)+'"><div class="rm"><div class="rt" style="display:flex;align-items:center;gap:6px"><span class="dot'+(live?" on":"")+'"></span><span class="u-nm" data-no-i18n="1">'+esc(dispName(d))+'</span></div><div class="rs">'+(live?'<span class="u-live">На линии</span>'+esc(gpsAge):"обновлено "+ago(g0.gt||d.u.t))+esc(spd)+'</div></div><span class="map-chv">›</span></div>'}).join("");
   if(g("mapCards"))g("mapCards").innerHTML=ch;
  }
 
