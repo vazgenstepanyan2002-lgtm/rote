@@ -629,8 +629,14 @@
 async function compressImage(file){
     if (file && file._preB64) return file._preB64;
     const isCrop = !!(file && file._isCropped);
-    const maxSide = 1280;
-    const encodeCv = cv => cv.toDataURL('image/jpeg', 0.78).split(',').pop();
+    const maxSide = isCrop ? 1500 : 1600;
+    const encodeCv = cv => {
+      try {
+        const wUrl = cv.toDataURL('image/webp', 0.85);
+        if (wUrl && wUrl.indexOf('data:image/webp') === 0) return wUrl.split(',').pop();
+      } catch (e) {}
+      return cv.toDataURL('image/jpeg', 0.85).split(',').pop();
+    };
     const warnIfBlurry = (cv, w, h) => {
       if (isCrop) return;
       const sharp = calcSharpness(cv, 0, 0, w, h);
@@ -660,7 +666,7 @@ async function compressImage(file){
         try { bmp.close(); } catch (e) {}
         bmp = null;
         warnIfBlurry(cv, w, h);
-        // enhanceInvoiceCanvas отключён для скорости сжатия на смартфоне
+        if (!isCrop) enhanceInvoiceCanvas(cv);
         const out = encodeCv(cv);
         cv.width = cv.height = 0;
         return out;
@@ -682,7 +688,7 @@ async function compressImage(file){
           ctx.drawImage(img, 0, 0, w, h);
         }
         warnIfBlurry(cv, w, h);
-        // enhanceInvoiceCanvas отключён для скорости сжатия на смартфоне
+        if (!isCrop) enhanceInvoiceCanvas(cv);
         const out = encodeCv(cv);
         cv.width = cv.height = 0;
         res(out);
@@ -772,7 +778,7 @@ async function askGemini(b64){
       } catch (e) {}
       return list;
     };
-    const buildPayload = (mdl, mode, highRes) => {
+    const buildPayload = (mdl, mode) => {
       let genCfg;
       if (mode === 2) {
         genCfg = { responseMimeType: 'application/json', temperature: 0 };
@@ -783,11 +789,15 @@ async function askGemini(b64){
           responseMimeType: 'application/json',
           responseSchema: schema,
           maxOutputTokens: 768,
-          temperature: 0
+          temperature: 0,
+          mediaResolution: 'MEDIA_RESOLUTION_HIGH'
         };
-        if (highRes) genCfg.mediaResolution = 'MEDIA_RESOLUTION_HIGH';
         if (/gemini-2\.5/.test(mdl)) {
           genCfg.thinkingConfig = { thinkingBudget: 0 };
+        } else if (/lite/.test(mdl)) {
+          genCfg.thinkingConfig = { thinkingLevel: 'MINIMAL' };
+        } else {
+          genCfg.thinkingConfig = { thinkingLevel: 'LOW' };
         }
       }
       return {
@@ -795,7 +805,7 @@ async function askGemini(b64){
         generationConfig: genCfg
       };
     };
-    const callModel = async (mdl, timeoutMs, extSignal, highRes) => {
+    const callModel = async (mdl, timeoutMs, extSignal) => {
       for (const mode of [0, 1, 2]) {
         const ctrl = new AbortController();
         let timedOut = false;
@@ -806,7 +816,7 @@ async function askGemini(b64){
         }
         const tId = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, timeoutMs);
         try {
-          const reqBody = JSON.stringify({ model: mdl, keyIdx: getCurKeyIdx(), payload: buildPayload(mdl, mode, highRes) });
+          const reqBody = JSON.stringify({ model: mdl, keyIdx: getCurKeyIdx(), payload: buildPayload(mdl, mode) });
           let res = await fetch(proxyUrl + '/ocr', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
@@ -949,20 +959,19 @@ async function askGemini(b64){
     try { out = parseResp(j); } catch (e) { out = { doc: '', addr: '', phone: '', items: [] }; }
     if (!out.items.length) {
       const altMdl = getOrderedModels().find(m => m !== winMdl);
-      const retryMdl = altMdl || winMdl;
-      if (retryMdl) {
-        const sr = await callModel(retryMdl, 5500, null, true);
+      if (altMdl) {
+        const sr = await callModel(altMdl, 4500, null);
         if (sr.ok) {
           try {
             const altOut = parseResp(sr.json);
-            if (altOut.items.length) { out = altOut; winMdl = retryMdl; }
+            if (altOut.items.length) { out = altOut; winMdl = altMdl; }
           } catch (e) {}
         }
       }
     }
     const baseGarbled = countGarbledLatin(out.items);
     if (baseGarbled > 0 && winMdl !== 'gemini-2.5-flash') {
-      const hiRes = await callModel('gemini-2.5-flash', 6500, null, true);
+      const hiRes = await callModel('gemini-2.5-flash', 6500, null);
       if (hiRes.ok) {
         try {
           const hiOut = parseResp(hiRes.json);

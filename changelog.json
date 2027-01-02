@@ -1,7 +1,12 @@
 [
   {
-    "v": "20270102215013",
+    "v": "20270102215321",
     "items": [
+      {
+        "ru": "perf(ocr): быстрое JPEG-сжатие без enhanceInvoiceCanvas и без лишнего thinkingConfig",
+        "hy": "perf(ocr): արագ JPEG սեղմում առանց ավելացնելուInvoiceCanvas-ի և առանց ավելորդ մտածողության Config",
+        "en": "perf(ocr): fast JPEG compression without enhanceInvoiceCanvas and without unnecessary thinkingConfig"
+      },
       {
         "ru": "perf(ocr): быстрый первый проход OCR с авто-дозапросом в HIGH при сомнениях",
         "hy": "perf(ocr). արագ առաջին OCR անցումը՝ ավտոմատ հարցումով դեպի HIGH, երբ կասկածում եք",
@@ -21,11 +26,6 @@
         "ru": "Облачная синхронизация меток прочитанного в админке и субадминке — старые уведомления больше не возвращаются после переустановки",
         "hy": "Կարդացվածի նշումների ամպային համաժամեցում ադմինում և ենթաադմինում․ հին ծանուցումներն այլևս չեն վերադառնում վերատեղադրումից հետո",
         "en": "Cloud sync of read markers for Admin and Sub-admin — old notifications no longer reappear after reinstall"
-      },
-      {
-        "ru": "Обновлённые окна «Бонусы», «Итоги» и «Детализация» в едином стиле: показ накладных за текущий месяц с предзагрузкой без скачка",
-        "hy": "Թարմացված «Բոնուսներ», «Ամփոփում» և «Մանրամասներ» պատուհաններ միասնական ոճով․ ընթացիկ ամսվա ապրանքագրերի ցուցադրում առանց ցատկի",
-        "en": "Updated «Bonuses», «Totals», and «Details» windows in a unified style with preloaded current-month invoices and zero layout jump"
       }
     ]
   },

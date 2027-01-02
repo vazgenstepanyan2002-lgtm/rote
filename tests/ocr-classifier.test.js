@@ -452,7 +452,7 @@ test('OCR (Этап 2.1–2.4): mediaResolution + ступенчатый fallbac
   };
   const gRes = await envGem.ocr.askGemini('AAAA');
   assert.equal(gRes.doc, '10');
-  assert.equal(seenPayloads[0].mediaResolution, undefined);
+  assert.equal(seenPayloads[0].mediaResolution, 'MEDIA_RESOLUTION_HIGH');
   assert.equal(seenPayloads[1].mediaResolution, undefined);
   assert.equal(seenPayloads[1].thinkingConfig, undefined);
   assert.ok(seenPayloads[1].responseSchema, 'В mode=1 responseSchema должен сохраняться');
