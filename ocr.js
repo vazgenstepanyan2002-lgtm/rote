@@ -597,29 +597,42 @@ async function compressImage(file){
       } catch (e) {}
       return cv.toDataURL('image/jpeg', 0.85).split(',').pop();
     };
+    const warnIfBlurry = (cv, w, h) => {
+      if (isCrop) return;
+      const sharp = calcSharpness(cv, 0, 0, w, h);
+      if (typeof sharp === 'number' && sharp < 10 && window.toast) {
+        toast('Фото кажется размытым — проверьте цифры после распознавания');
+      }
+    };
     if (window.createImageBitmap) {
+      let bmp = null;
       try {
-        const bmp0 = await createImageBitmap(file);
-        const w0 = bmp0.width, h0 = bmp0.height;
-        let w = w0, h = h0;
+        try {
+          bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        } catch (optErr) {
+          bmp = await createImageBitmap(file);
+        }
+        let w = bmp.width, h = bmp.height;
         if (w > maxSide || h > maxSide) {
           if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; }
           else { w = Math.round(w * maxSide / h); h = maxSide; }
         }
-        bmp0.close();
-        const bmp = await createImageBitmap(file, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' });
-        const cv = document.createElement('canvas'); cv.width = bmp.width; cv.height = bmp.height;
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
         const ctx = cv.getContext('2d');
-        const hasFilter = typeof ctx.filter === 'string';
-        if (!isCrop && hasFilter) ctx.filter = 'grayscale(1) contrast(1.18)';
-        ctx.drawImage(bmp, 0, 0);
-        if (!isCrop && hasFilter) ctx.filter = 'none';
-        bmp.close();
-        if (!isCrop && !hasFilter) enhanceInvoiceCanvas(cv);
+        if (ctx) {
+          try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+          ctx.drawImage(bmp, 0, 0, w, h);
+        }
+        try { bmp.close(); } catch (e) {}
+        bmp = null;
+        warnIfBlurry(cv, w, h);
+        if (!isCrop) enhanceInvoiceCanvas(cv);
         const out = encodeCv(cv);
         cv.width = cv.height = 0;
         return out;
-      } catch (e) {}
+      } catch (e) {
+        if (bmp) { try { bmp.close(); } catch (ce) {} }
+      }
     }
     const url = URL.createObjectURL(file);
     return new Promise((res, rej) => {
@@ -630,11 +643,12 @@ async function compressImage(file){
         if (w > maxSide || h > maxSide) { if (w > h) { h = Math.round(h * maxSide / w); w = maxSide; } else { w = Math.round(w * maxSide / h); h = maxSide; } }
         const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
         const ctx = cv.getContext('2d');
-        const hasFilter = typeof ctx.filter === 'string';
-        if (!isCrop && hasFilter) ctx.filter = 'grayscale(1) contrast(1.18)';
-        ctx.drawImage(img, 0, 0, w, h);
-        if (!isCrop && hasFilter) ctx.filter = 'none';
-        if (!isCrop && !hasFilter) enhanceInvoiceCanvas(cv);
+        if (ctx) {
+          try { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; } catch (e) {}
+          ctx.drawImage(img, 0, 0, w, h);
+        }
+        warnIfBlurry(cv, w, h);
+        if (!isCrop) enhanceInvoiceCanvas(cv);
         const out = encodeCv(cv);
         cv.width = cv.height = 0;
         res(out);
@@ -723,20 +737,25 @@ async function askGemini(b64){
       } catch (e) {}
       return list;
     };
-    const buildPayload = (mdl, safeMode) => {
+    const buildPayload = (mdl, mode) => {
       let genCfg;
-      if (safeMode) {
-        genCfg = { responseMimeType: 'application/json' };
+      if (mode === 2) {
+        genCfg = { responseMimeType: 'application/json', temperature: 0 };
+      } else if (mode === 1) {
+        genCfg = { responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 768, temperature: 0 };
       } else {
-        genCfg = { responseMimeType: 'application/json', responseSchema: schema, maxOutputTokens: 768 };
+        genCfg = {
+          responseMimeType: 'application/json',
+          responseSchema: schema,
+          maxOutputTokens: 768,
+          temperature: 0,
+          mediaResolution: 'MEDIA_RESOLUTION_HIGH'
+        };
         if (/gemini-2\.5/.test(mdl)) {
-          genCfg.temperature = 0;
           genCfg.thinkingConfig = { thinkingBudget: 0 };
         } else if (/lite/.test(mdl)) {
-          genCfg.temperature = 0;
           genCfg.thinkingConfig = { thinkingLevel: 'MINIMAL' };
         } else {
-          genCfg.temperature = 0;
           genCfg.thinkingConfig = { thinkingLevel: 'LOW' };
         }
       }
@@ -746,7 +765,7 @@ async function askGemini(b64){
       };
     };
     const callModel = async (mdl, timeoutMs, extSignal) => {
-      for (const safeMode of [false, true]) {
+      for (const mode of [0, 1, 2]) {
         const ctrl = new AbortController();
         let timedOut = false;
         const onExtAbort = () => { try { ctrl.abort(); } catch (e) {} };
@@ -756,7 +775,7 @@ async function askGemini(b64){
         }
         const tId = setTimeout(() => { timedOut = true; try { ctrl.abort(); } catch (e) {} }, timeoutMs);
         try {
-          const reqBody = JSON.stringify({ model: mdl, keyIdx: getCurKeyIdx(), payload: buildPayload(mdl, safeMode) });
+          const reqBody = JSON.stringify({ model: mdl, keyIdx: getCurKeyIdx(), payload: buildPayload(mdl, mode) });
           let res = await fetch(proxyUrl + '/ocr', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + idTok },
@@ -778,7 +797,7 @@ async function askGemini(b64){
           if (!res.ok) {
             const errData = await res.json().catch(() => ({}));
             const msg = (errData.error && errData.error.message) ? errData.error.message : ('HTTP ' + res.status);
-            if (res.status === 400 && !safeMode) continue;
+            if (res.status === 400 && mode < 2) continue;
             if (res.status === 429) markSkip(mdl, 2);
             else if (res.status === 404) markSkip(mdl, 720);
             return { ok: false, err: msg };
@@ -1178,34 +1197,60 @@ async function askGemini(b64){
     if (window.openBon && (!g("bnMdl") ||
       !g("bnMdl").classList.contains("open"))) window.openBon(true);
     const btn = g("bnCamBtn"); let busyOn = false;
+    const hideCancelBar = () => { const el = g("ocrBatchCancel"); if (el) el.remove(); };
+    const showCancelBar = idx => {
+      if (tok !== _batchTok || !document.body) return;
+      let el = g("ocrBatchCancel");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "ocrBatchCancel";
+        el.className = "ocr-bcan";
+        el.innerHTML = '<span id="ocrBcanTx"></span><button type="button" id="ocrBcanBtn">Отменить</button>';
+        document.body.appendChild(el);
+        const cb = g("ocrBcanBtn");
+        if (cb) cb.onclick = () => { abortBatch(); hideCancelBar(); window.toast && toast("Загрузка остальных накладных отменена"); };
+      }
+      const tx = g("ocrBcanTx");
+      if (tx) tx.textContent = (idx + 1) + " / " + total;
+    };
     const setBusy = on => { const nx = !!on; if (nx === busyOn) return;
       busyOn = nx;
       if (typeof busy === "function") busy(nx ? 1 : 0);
+      if (nx) showCancelBar(curIdx); else hideCancelBar();
       if (nx || tok === _batchTok) {
         window._ocrScanning = nx;
         if (btn) btn.classList.toggle("busy", nx);
       } };
+    const PREFETCH_AHEAD = 2;
+    const conc = Math.min(2, total);
     const slots = new Array(total), waits = new Array(total);
+    let curIdx = 0, nextJob = 0, activeWorkers = 0;
     const wake = i => { if (waits[i]) { const f = waits[i];
       waits[i] = null; f(); } };
     const getSlot = i => (slots[i] || tok !== _batchTok) ? Promise.resolve(slots[i] || null)
       : new Promise(r => { waits[i] = () => r(slots[i] || null); });
     const releaseAll = () => {
+      hideCancelBar();
       for (let j = 0; j < total; j++) wake(j);
       setBusy(false);
     };
     _batchAbort = releaseAll;
-    {
-      let nextJob = 0;
-      const runWorker = async () => {
+    const runWorker = async () => {
+      activeWorkers++;
+      try {
         while (tok === _batchTok) {
+          if (nextJob >= total || nextJob > curIdx + PREFETCH_AHEAD) return;
           const i = nextJob++;
-          if (i >= total) return;
           let b64 = "";
           try {
-            b64 = await compressImage(list[i]);
+            const fileObj = list[i];
+            if (!fileObj) { slots[i] = { ok: false, err: "Файл недоступен", b64: "" }; continue; }
+            b64 = await compressImage(fileObj);
             if (tok !== _batchTok) return;
-            slots[i] = { ok: true, res: await askGemini(b64) };
+            const res = await askGemini(b64);
+            b64 = "";
+            if (tok !== _batchTok) return;
+            slots[i] = { ok: true, res };
           } catch (e) {
             if (tok !== _batchTok) return;
             slots[i] = { ok: false, err: (e && e.message) || String(e || ""), b64 };
@@ -1213,21 +1258,34 @@ async function askGemini(b64){
             wake(i);
           }
         }
-      };
-      const conc = Math.min(2, total);
-      for (let w = 0; w < conc; w++) runWorker();
-    }
+      } finally {
+        activeWorkers--;
+        if (tok === _batchTok && nextJob < total && nextJob <= curIdx + PREFETCH_AHEAD && activeWorkers < conc) {
+          pumpWorkers();
+        }
+      }
+    };
+    const pumpWorkers = () => {
+      while (tok === _batchTok && activeWorkers < conc && nextJob < total && nextJob <= curIdx + PREFETCH_AHEAD) {
+        runWorker();
+      }
+    };
+    pumpWorkers();
     let saved = 0;
     const next = async (idx, lastReason) => {
-      if (tok !== _batchTok) { setBusy(false); return; }
+      if (tok !== _batchTok) { hideCancelBar(); setBusy(false); return; }
+      curIdx = idx;
+      if (idx > 0) { slots[idx - 1] = null; list[idx - 1] = null; }
       if (idx >= total) {
         if (_batchAbort === releaseAll) _batchAbort = null;
+        hideCancelBar();
         setBusy(false);
         if (saved > 1 && lastReason === "saved") setTimeout(() => {
           if (tok === _batchTok && window.toast) toast(
             "Готово: добавлено накладных " + saved + " из " + total);
         }, 2100); else if (lastReason !== "saved" && window.toast)
           toast("Загрузка накладных завершена"); return; }
+      pumpWorkers();
       if (!slots[idx]) { setBusy(true); window.toast && toast(
         "Распознаю накладную " + (idx + 1) + " из " + total + "..."); }
       let sl;
@@ -1596,18 +1654,16 @@ async function askGemini(b64){
     const cv = document.createElement('canvas');
     cv.width = outW; cv.height = outH;
     const cx = cv.getContext('2d');
-    const hasFilter = typeof cx.filter === 'string';
-    if (hasFilter) cx.filter = 'grayscale(1) contrast(1.18)';
     cx.drawImage(src, sx, sy, sw, sh, 0, 0, outW, outH);
-    if (hasFilter) cx.filter = 'none';
-    else enhanceInvoiceCanvas(cv);
+    const sharp = calcSharpness(cv, 0, 0, outW, outH);
+    enhanceInvoiceCanvas(cv);
     let b64 = '';
     try { const wu = cv.toDataURL('image/webp', 0.85);
       if (wu && wu.indexOf('data:image/webp') === 0) b64 = wu.split(',').pop();
     } catch (e) {}
     if (!b64) b64 = cv.toDataURL('image/jpeg', 0.85).split(',').pop();
     cv.width = cv.height = 0;
-    return b64 ? { size: b64.length, _preB64: b64, _isCropped: true } : null;
+    return b64 ? { size: b64.length, _preB64: b64, _isCropped: true, _sharp: sharp } : null;
   }
 
   let _camOpenSeq = 0;
@@ -1649,7 +1705,8 @@ async function askGemini(b64){
       + '<div id="olcFocusRing" style="position:fixed;width:64px;height:64px;border:2px solid #fde047;border-radius:50%;pointer-events:none;opacity:0;transform:translate(-50%,-50%) scale(1.2);transition:opacity .2s,transform .2s;z-index:3"></div>'
       + '<div class="olc-top"><button type="button" class="olc-btn" id="olcSys">📷 Системная</button><span>Коснитесь текста для фокуса</span><button type="button" class="olc-btn" id="olcClose" aria-label="Закрыть">✕</button></div>'
       + '<div class="olc-frame" id="olcFrame"><div class="olc-hdl" id="olcHdl" aria-label="Размер рамки" style="position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);width:130px;height:44px;display:flex;align-items:center;justify-content:center;pointer-events:auto;touch-action:none;z-index:4"><i style="display:flex;align-items:center;justify-content:center;width:64px;height:18px;border-radius:99px;background:rgba(16,185,129,.92);border:1.5px solid #ecfdf5;box-shadow:0 2px 10px rgba(0,0,0,.75);color:#042414;font-style:normal;font-size:12px;font-weight:900;line-height:1">↕</i></div></div>'
-      + '<div class="olc-bot"><button type="button" class="olc-btn" id="olcTorch">🔦 Свет</button><button type="button" class="olc-shot" id="olcShot" aria-label="Снять"></button><button type="button" class="olc-btn" id="olcLens"></button></div>';
+      + '<div class="olc-bot"><button type="button" class="olc-btn" id="olcTorch">🔦 Свет</button><button type="button" class="olc-shot" id="olcShot" aria-label="Снять"></button><button type="button" class="olc-btn" id="olcLens"></button></div>'
+      + '<div class="olc-retry" id="olcRetry" style="display:none"><div>Камера приостановлена</div><button type="button" class="olc-btn" id="olcRetryBtn">🔄 Включить камеру</button></div>';
     document.body.appendChild(ov);
     const vid = g("ocrLiveVid");
     const frameEl = g("olcFrame");
@@ -1696,15 +1753,79 @@ async function askGemini(b64){
     const lensBtn = g("olcLens");
     let track = stream ? stream.getVideoTracks()[0] : null;
     let torchOn = false;
+    let savedTorchOn = false;
     let switching = false;
     let closed = false;
+    let paused = false;
     let focusTimer = null;
+    let resumeTimer = null;
+
+    const showRetry = show => {
+      const rEl = g("olcRetry");
+      if (rEl) rEl.style.display = show ? "flex" : "none";
+    };
+    const pauseCam = () => {
+      if (closed || paused) return;
+      paused = true;
+      clearTimeout(resumeTimer);
+      resumeTimer = null;
+      savedTorchOn = !!torchOn;
+      try { if (torchOn && track && track.applyConstraints) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {}
+      torchOn = false;
+      stopStream(stream);
+      stream = null;
+      track = null;
+      try { if (vid) vid.srcObject = null; } catch (e) {}
+      updateUi();
+    };
+    const resumeCam = async () => {
+      if (closed || document.hidden) return;
+      clearTimeout(resumeTimer);
+      resumeTimer = null;
+      if (stream && track && track.readyState === "live") { paused = false; showRetry(false); return; }
+      paused = false;
+      showRetry(false);
+      try {
+        const activeId = (lenses[curIdx] && lenses[curIdx].deviceId) || "";
+        const st = await tryOpenVideo(activeId ? { deviceId: { exact: activeId } } : { facingMode: { ideal: "environment" } })
+          || await tryOpenVideo({ facingMode: { ideal: "environment" } });
+        if (closed || document.hidden) { stopTorchAndStream(st); return; }
+        if (!st) { showRetry(true); return; }
+        stream = st;
+        track = st.getVideoTracks()[0] || null;
+        vid.srcObject = stream;
+        try { await vid.play(); } catch (e) {}
+        if (closed || document.hidden) { stopTorchAndStream(st); stream = null; track = null; return; }
+        syncCurLensMeta();
+        if (savedTorchOn) { try { await applyTorch(true); } catch (e) {} }
+        updateUi();
+      } catch (e) {
+        if (!closed) showRetry(true);
+      }
+    };
+    const onVis = () => {
+      if (closed) return;
+      if (document.hidden) pauseCam();
+      else {
+        clearTimeout(resumeTimer);
+        resumeTimer = setTimeout(() => { resumeCam(); }, 350);
+      }
+    };
+    const onPageHide = () => { pauseCam(); };
+    if (document.addEventListener) document.addEventListener("visibilitychange", onVis);
+    if (window.addEventListener) window.addEventListener("pagehide", onPageHide);
+    const retryBtn = g("olcRetryBtn");
+    if (retryBtn) retryBtn.onclick = () => { resumeCam(); };
 
     const stopCam = () => {
       if (closed) return;
       closed = true;
       clearTimeout(focusTimer);
+      clearTimeout(resumeTimer);
       focusTimer = null;
+      resumeTimer = null;
+      if (document.removeEventListener) document.removeEventListener("visibilitychange", onVis);
+      if (window.removeEventListener) window.removeEventListener("pagehide", onPageHide);
       const ring = g("olcFocusRing");
       if (ring && ring._t) { clearTimeout(ring._t); ring._t = null; }
       try { if (torchOn && track && track.applyConstraints) track.applyConstraints({ advanced: [{ torch: false }] }).catch(() => {}); } catch (e) {}
@@ -2087,6 +2208,10 @@ async function askGemini(b64){
                 const cropped = await cropToFrame(bmp, bmp.width, bmp.height, vid, frameEl);
                 bmp.close();
                 if (closed) return;
+                if (cropped && typeof cropped._sharp === 'number' && cropped._sharp < 12) {
+                  window.toast && toast("Фото смазано — держите камеру ровнее", "err");
+                  return;
+                }
                 stopCam();
                 if (cropped) { scanBonusFile(cropped); return; }
               } else {
@@ -2098,6 +2223,10 @@ async function askGemini(b64){
         if (closed) return;
         const croppedVid = await cropToFrame(vid, vw, vh, vid, frameEl);
         if (closed) return;
+        if (croppedVid && typeof croppedVid._sharp === 'number' && croppedVid._sharp < 12) {
+          window.toast && toast("Фото смазано — держите камеру ровнее", "err");
+          return;
+        }
         stopCam();
         if (croppedVid) scanBonusFile(croppedVid);
       } finally {
@@ -2140,5 +2269,5 @@ async function askGemini(b64){
       }
     } catch (e) {}
   }, 350);
-  window._ocrTest = { openBonusInvoiceModal, openBestCameraSession, openLiveCamera, scanBonusFiles, scanBonusFile };
+  window._ocrTest = { openBonusInvoiceModal, openBestCameraSession, openLiveCamera, scanBonusFiles, scanBonusFile, askGemini, compressImage };
 })();

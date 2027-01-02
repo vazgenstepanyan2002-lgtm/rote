@@ -1176,6 +1176,9 @@ body:has(.cm.open)>*:not(.cm):not(#toast):not(#busy):not(#tvMdl):not(#dmMdl){poi
 .olc-bot{position:relative;z-index:2;min-height:112px;display:flex;align-items:center;justify-content:space-between;padding:16px 18px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient(0deg,rgba(0,0,0,.86),transparent)}
 .olc-shot{position:absolute!important;left:50%!important;transform:translateX(-50%)!important;width:72px!important;height:72px!important;margin:0!important;padding:0!important;border-radius:50%!important;background:#fff!important;border:5px solid rgba(52,211,153,.85)!important;box-shadow:0 0 24px rgba(16,185,129,.5)!important;transition:.12s}
 .olc-shot:active{transform:translateX(-50%) scale(.92)!important}
+.olc-retry{position:absolute;inset:0;z-index:5;background:rgba(7,11,18,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#e2e8f0;font-size:15px;font-weight:700;text-align:center;padding:20px}
+.ocr-bcan{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:410;display:flex;align-items:center;gap:10px;padding:7px 8px 7px 14px;border-radius:99px;background:rgba(15,23,34,.94);border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 28px rgba(0,0,0,.5);color:#e2e8f0;font-size:12.5px;font-weight:700;white-space:nowrap}
+.ocr-bcan button{height:30px!important;margin:0!important;padding:0 12px!important;border-radius:99px!important;background:rgba(239,68,68,.2)!important;border:1px solid rgba(239,68,68,.45)!important;color:#fca5a5!important;font-size:12px!important;font-weight:700!important;box-shadow:none!important}
 
 /* ROUTE-UX-UPDATES */
 ol#l li.done{opacity:.48;border-left-color:#64748b}

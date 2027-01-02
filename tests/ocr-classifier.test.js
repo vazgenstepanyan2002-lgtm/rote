@@ -252,12 +252,16 @@ function loadFullOcrEnv(opts = {}) {
     increment: n => ({ '.sv': { increment: n } })
   };
 
+  const docListeners = {};
+  const winListeners = {};
   const win = {
     console, Math, Number, Date, URL, Blob, Promise, Set, Array, Object, AbortController,
     setTimeout: opts.setTimeout || ((fn, ms) => { const t = setTimeout(fn, ms); if (t && t.unref) t.unref(); return t; }),
     clearTimeout,
     setInterval: () => 0,
     clearInterval: () => {},
+    addEventListener: (ev, fn) => { (winListeners[ev] = winListeners[ev] || []).push(fn); },
+    removeEventListener: (ev, fn) => { if (winListeners[ev]) winListeners[ev] = winListeners[ev].filter(f => f !== fn); },
     toast: (msg, type) => toasts.push({ msg, type }),
     busy: v => { busyN += (v ? 1 : -1); },
     askC: opts.askC || (() => Promise.resolve(false)),
@@ -309,7 +313,9 @@ function loadFullOcrEnv(opts = {}) {
     },
     document: {
       readyState: 'complete',
-      addEventListener() {},
+      hidden: false,
+      addEventListener: (ev, fn) => { (docListeners[ev] = docListeners[ev] || []).push(fn); },
+      removeEventListener: (ev, fn) => { if (docListeners[ev]) docListeners[ev] = docListeners[ev].filter(f => f !== fn); },
       getElementById: id => els.get(id) || null,
       body: {
         appendChild(el) {
@@ -341,6 +347,8 @@ function loadFullOcrEnv(opts = {}) {
     toasts,
     sessStore,
     onceCalls,
+    docListeners,
+    winListeners,
     getBusyN: () => busyN,
     getTxCount: () => txCount,
     getDocsUpdates: () => docsUpdates
@@ -406,6 +414,81 @@ test('OCR (Этап 1.3–1.5): дубль из прошлого месяца (h
   const authSrc = fs.readFileSync(path.join(ROOT, 'auth.js'), 'utf8');
   const draftRmCount = (authSrc.match(/OCR_BON_DRAFT/g) || []).length;
   assert.ok(draftRmCount >= 3, 'auth.js должен очищать OCR_BON_DRAFT во всех 3 точках выхода/блокировки');
+});
+
+test('OCR (Этап 2.1–2.4): mediaResolution + ступенчатый fallback, скользящее окно пакета, compressImage EXIF, Worker 12s', async () => {
+  // 1. askGemini: mode=0 с MEDIA_RESOLUTION_HIGH; при 400 -> mode=1 без thinkingConfig/mediaResolution, но с responseSchema и temperature:0
+  const envGem = loadFullOcrEnv();
+  const seenPayloads = [];
+  envGem.win.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    seenPayloads.push(body.payload.generationConfig);
+    if (seenPayloads.length === 1) {
+      return { ok: false, status: 400, json: async () => ({ error: { message: 'unsupported field' } }) };
+    }
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => '0' },
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ doc: '10', addr: 'Երևան', items: [{ name: 'Պահարան 3 դուռ', qty: 1 }] }) }] } }] })
+    };
+  };
+  const gRes = await envGem.ocr.askGemini('AAAA');
+  assert.equal(gRes.doc, '10');
+  assert.equal(seenPayloads[0].mediaResolution, 'MEDIA_RESOLUTION_HIGH');
+  assert.equal(seenPayloads[1].mediaResolution, undefined);
+  assert.equal(seenPayloads[1].thinkingConfig, undefined);
+  assert.ok(seenPayloads[1].responseSchema, 'В mode=1 responseSchema должен сохраняться');
+  assert.equal(seenPayloads[1].temperature, 0, 'В mode=1 temperature:0 должен сохраняться');
+
+  // 2. scanBonusFiles: для 6 файлов до закрытия 1-й модалки предзагружается не более 3 (текущее + 2 вперёд)
+  const envWin = loadFullOcrEnv();
+  let fetchStarted = 0;
+  envWin.win.fetch = () => {
+    fetchStarted++;
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      headers: { get: () => '0' },
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ doc: String(fetchStarted), addr: 'Երևան', items: [{ name: 'Պահարան 3 դուռ', qty: 1 }] }) }] } }] })
+    });
+  };
+  const files = Array.from({ length: 6 }, () => ({ size: 10, _preB64: 'AAAA' }));
+  await envWin.ocr.scanBonusFiles(files);
+  await new Promise(r => setTimeout(r, 30));
+  assert.ok(fetchStarted <= 3, `Скользящее окно должно грузить макс. 3 файла, а запустило ${fetchStarted}`);
+
+  // 3. compressImage: один вызов createImageBitmap с imageOrientation:'from-image' и без resizeWidth/resizeHeight
+  const envBmp = loadFullOcrEnv();
+  const bmpCalls = [];
+  let closedBmp = 0;
+  envBmp.win.createImageBitmap = async (file, opts) => {
+    bmpCalls.push(opts || null);
+    return { width: 800, height: 600, close: () => { closedBmp++; } };
+  };
+  const oldCreateEl = envBmp.win.document.createElement;
+  envBmp.win.document.createElement = tag => {
+    const el = oldCreateEl(tag);
+    if (tag === 'canvas') {
+      el.getContext = () => ({ drawImage() {}, getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} });
+      el.toDataURL = () => 'data:image/jpeg;base64,TEST';
+    }
+    return el;
+  };
+  const b64 = await envBmp.ocr.compressImage({ size: 100 });
+  assert.equal(b64, 'TEST');
+  assert.equal(bmpCalls.length, 1, 'createImageBitmap должен вызываться ровно 1 раз');
+  assert.equal(bmpCalls[0].imageOrientation, 'from-image');
+  assert.equal(bmpCalls[0].resizeWidth, undefined);
+  assert.equal(bmpCalls[0].resizeHeight, undefined);
+  assert.equal(closedBmp, 1, 'bitmap.close() должен вызываться');
+
+  // 4. Cloudflare_Push_Worker.js (только локально, в .gitignore)
+  const workerPath = path.join(ROOT, 'EuroBaza для ИИ', 'Cloudflare_Push_Worker.js');
+  if (fs.existsSync(workerPath)) {
+    const wSrc = fs.readFileSync(workerPath, 'utf8');
+    assert.ok(wSrc.includes('}, 12000);'), 'В Worker /ocr таймаут fetchTimed должен быть 12000 мс');
+  }
 });
 
 test('OCR (B-27): прерывание scanBonusFiles не оставляет зависший спиннер busy', async () => {
