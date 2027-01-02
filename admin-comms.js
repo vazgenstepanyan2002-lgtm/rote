@@ -922,20 +922,95 @@
   }).catch(()=>{});
  }
 
+ function drawPushMgr(){
+  if(isSubAdm()){S.TAB='online';if(Adm.drawOnline)Adm.drawOnline();return}
+  let subUids=(S._pushSubUids instanceof Set)?S._pushSubUids:new Set();
+  let saving=false;
+  const isAllOff=(cfg,list)=>!cfg.enabled||(list.length>0&&list.every(d=>cfg.off[d.id]===true));
+  const v=g('view');if(!v)return;
+  v.innerHTML='<div class="tiles" id="pmTabTiles"></div>'
+   +'<div id="pmTabGlob"></div>'
+   +'<div class="sec">Водители (нажмите для вкл/выкл)</div>'
+   +'<div id="pmTabList"></div>'
+   +'<div class="mut hint">Водители не могут сами отключать уведомления в приложении — управляет только админ.</div>';
+  const render=()=>{
+   const cfg=getPushCfg(),list=devs(),effEnabled=!isAllOff(cfg,list);
+   const offCnt=list.filter(d=>!effEnabled||cfg.off[d.id]===true).length;
+   const onCnt=Math.max(0,list.length-offCnt);
+   const subCnt=list.filter(d=>subUids.has(d.id)).length;
+   const tEl=g('pmTabTiles');
+   if(tEl)tEl.innerHTML='<div class="tile"><b data-no-i18n="1">'+subCnt+'</b><span>подписано</span></div>'
+    +'<div class="tile"><b style="color:#34d399" data-no-i18n="1">'+onCnt+'</b><span>вкл</span></div>'
+    +'<div class="tile"><b style="color:'+(offCnt?'#f87171':'#64748b')+'" data-no-i18n="1">'+offCnt+'</b><span>выкл</span></div>';
+   const gEl=g('pmTabGlob');
+   if(gEl)gEl.innerHTML='<div class="pm-glob '+(effEnabled?'on':'off')+'" data-pm-glob="1">'
+    +'<div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="sel-ic" style="background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.32);color:#7dd3fc">🔔</span>'
+    +'<div style="min-width:0"><div class="sel-it-nm">Фоновые Push для всех</div>'
+    +'<div class="sel-it-sb">'+(effEnabled?('Подписано: '+subCnt+' из '+list.length+(offCnt?' · откл: '+offCnt:'')):'Рассылка остановлена для всех')+'</div></div></div>'
+    +'<span class="pm-pill '+(effEnabled?'on':'off')+'">'+(effEnabled?'Вкл':'Выкл')+'</span></div>';
+   const lEl=g('pmTabList');
+   if(lEl)lEl.innerHTML=list.length?list.map(d=>{
+    const effOff=!effEnabled||cfg.off[d.id]===true,hasSub=subUids.has(d.id),car=String(d.u.car||'').toUpperCase();
+    const stTxt=(hasSub?'<span style="color:#34d399">Подписан</span>':'<span style="color:#64748b">Нет подписки</span>')+(car?' · <span data-no-i18n="1">'+esc(car)+'</span>':'');
+    return '<div class="row pm-row'+(effOff?' off':'')+'" data-pm-uid="'+esc(d.id)+'"><div class="rm"><div class="rt" style="display:flex;align-items:center;gap:6px"><span class="dot'+(hasSub&&!effOff?' on':'')+'"></span><span class="u-nm" data-no-i18n="1">'+esc(dispName(d))+'</span></div><div class="rs">'+stTxt+'</div></div><span class="pm-pill '+(effOff?'off':'on')+'">'+(effOff?'Выкл':'Вкл')+'</span></div>';
+   }).join(''):'<div class="empty-box">Водителей пока нет</div>';
+  };
+  render();
+  v.onclick=async e=>{
+   if(S.TAB!=='push'||saving)return;
+   const gRow=e.target.closest('[data-pm-glob]');
+   if(gRow){
+    const cur=getPushCfg(),list=devs(),next=isAllOff(cur,list);
+    saving=true;
+    try{
+     await db.ref('labels/__push').set({enabled:next});
+     S.LABELS.__push={enabled:next};
+     render();
+    }catch(err){toast('Ошибка сохранения',true)}
+    finally{saving=false}
+    return;
+   }
+   const uRow=e.target.closest('[data-pm-uid]');
+   if(uRow){
+    const uid=uRow.dataset.pmUid;if(!uid)return;
+    const cur=getPushCfg(),list=devs();
+    saving=true;
+    try{
+     if(isAllOff(cur,list)){
+      const nextOffMap={};list.forEach(d=>{if(d.id&&d.id!==uid)nextOffMap[d.id]=true;});
+      const nextCfg={enabled:true,off:nextOffMap};
+      await db.ref('labels/__push').set(nextCfg);S.LABELS.__push=nextCfg;
+     }else{
+      const nextOff=!(cur.off[uid]===true);
+      if(nextOff&&list.length>0&&list.every(d=>d.id===uid?true:cur.off[d.id]===true)){
+       await db.ref('labels/__push').set({enabled:false});S.LABELS.__push={enabled:false};
+      }else{
+       await db.ref('labels/__push/off/'+uid).set(nextOff?true:null);
+       if(!S.LABELS.__push||typeof S.LABELS.__push!=='object')S.LABELS.__push={};
+       if(!S.LABELS.__push.off||typeof S.LABELS.__push.off!=='object')S.LABELS.__push.off={};
+       if(nextOff)S.LABELS.__push.off[uid]=true;else delete S.LABELS.__push.off[uid];
+      }
+     }
+     render();
+    }catch(err){toast('Ошибка сохранения',true)}
+    finally{saving=false}
+   }
+  };
+  db.ref('pushSubs').once('value').then(snap=>{
+   const raw=snap.val()||{},nextSet=new Set();
+   Object.values(raw).forEach(devMap=>{if(!devMap||typeof devMap!=='object')return;Object.values(devMap).forEach(sub=>{if(sub&&sub.role==='driver'&&sub.uid)nextSet.add(String(sub.uid));});});
+   subUids=nextSet;S._pushSubUids=nextSet;
+   if(S.TAB==='push'&&g('pmTabList'))render();
+  }).catch(()=>{});
+ }
+
  function openAdmMenu(){
   reqAdmNotify();
   const u=auth.currentUser;
   const curL=window.getLang?window.getLang():'ru';
   const lName=curL==='hy'?'Հայերեն':(curL==='en'?'English':'Русский');
   const ov=document.createElement('div');ov.className='ov';
-  const pCfg=getPushCfg();
-  const list=devs();
-  const offN=list.filter(d=>pCfg.off[d.id]===true).length;
-  const allOff=!pCfg.enabled||(list.length>0&&offN>=list.length);
-  const mgrSub=allOff?'Отключены для всех':(offN?'Отключено у водителей: '+offN:'Включены для всех');
-  const pushMgrItem=isSubAdm()?'':'<div class="sel-it" data-op="push-mgr"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">📢</span><div><div class="sel-it-nm">Управление Push</div><div class="sel-it-sb">'+mgrSub+'</div></div></div></div>';
-  const items=pushMgrItem
-   +'<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'
+  const items='<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'
    +'<div class="sel-it" data-op="pw"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.38);color:#fde047">🔑</span><div><div class="sel-it-nm">Сменить пароль</div><div class="sel-it-sb">'+(u&&u.email?'<span data-no-i18n="1">'+esc(u.email)+'</span>':'Безопасность аккаунта')+'</div></div></div></div>'
    +'<div class="sel-it" data-op="out" style="border-color:rgba(239,68,68,.3)"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.38);color:#f87171">🚪</span><div><div class="sel-it-nm" style="color:#fca5a5">Выйти из админки</div><div class="sel-it-sb">Завершить текущую сессию</div></div></div></div>';
   ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>⚙️ Меню управления</b><button type="button" class="sel-x">✕</button></div><div class="sel-list">'+items+'</div></div>';
@@ -966,7 +1041,7 @@
  Object.assign(Adm, {
   admNotify, getDmNotifStorageKey, dmUnread, markAdmDmSeen, updAdmDmTabBadges, onDmSnap, onDmChannelSnap,
   updAdmChatBdg, markAdmChatSeen, renderAdmChat, openAdmChat, openAdmDm, handlePushNav, flushPendingPushNav,
-  renderSubLog, drawSubLog, openSubLogModal, openPushMgrModal, openAdmMenu
+  renderSubLog, drawSubLog, openSubLogModal, openPushMgrModal, drawPushMgr, openAdmMenu
  });
 })(window.Adm);
 
