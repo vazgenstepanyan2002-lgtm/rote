@@ -22,7 +22,13 @@ function parseCar(code){
  const crew=devs().filter(d=>String(d.u.car||"").toUpperCase()===code).map(d=>dispName(d));
  return{code,sum,qty,rows,hist,crew,t:+raw.t||0};
 }
-const allCars=()=>getCarsList().map(parseCar);
+const isArchivedCar=code=>(S.ARCHIVED_CREWS||[]).some(x=>x.code===code);
+const allCars=incArch=>{
+ const base=getCarsList();
+ if(!incArch)return base.map(parseCar);
+ const extra=(S.ARCHIVED_CREWS||[]).map(x=>x.code).filter(cd=>!base.includes(cd));
+ return [...base,...extra].map(parseCar);
+};
 const admMK=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 function carPrevMonth(code,hasBon){
  if(!hasBon){const c=parseCar(code);if(c.qty<=0&&c.sum<=0)return"";}
@@ -564,7 +570,7 @@ function mergeHistRecs(recs){
  return out;
 }
 function openAdmSumModal(code,subKey,openDocs,opts){
- if(!getCarsList().includes(code))return;const old=g("admSumOv");if(old){if(typeof old._stopWatch==="function")old._stopWatch();old.remove()}
+ if(!getCarsList().includes(code)&&!isArchivedCar(code))return;const old=g("admSumOv");if(old){if(typeof old._stopWatch==="function")old._stopWatch();old.remove()}
  const c=parseCar(code),isCur=subKey==="cur",rec0=isCur?null:c.hist[subKey];if(!isCur&&!rec0)return;
  const mergeMonth=!!(opts&&opts.mergeMonth);
  const grpKeys=isCur?[]:(mergeMonth&&rec0.m?Object.keys(c.hist).filter(k=>c.hist[k]&&c.hist[k].m===rec0.m):[subKey]);
@@ -958,9 +964,9 @@ function drawTotals(){
   }
   h+="<div class=\"sum-dash\"><div class=\"sum-lbl\">Текущий месяц · по экипажам</div><div class=\"sum-top\"><div class=\"sum-val\">"+fm(sum)+" <span>"+CUR+"</span></div><div class=\"sum-kpis\"><div class=\"sum-kpi\"><b>"+fm(qty)+"</b><span>штук</span></div><div class=\"sum-kpi\"><b>"+curList.length+"</b><span>экипажей</span></div></div></div>"+(curList.length?"<button type=\"button\" class=\"cp-btn\" style=\"margin-top:12px;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csvcur\">"+icDl+"<span>Скачать Excel по экипажам</span></button>":"")+"</div>";
   if(curList.length){h+="<div class=\"sec\">Экипажи в текущем месяце ("+curList.length+")</div>"+curList.map(x=>{const dc=Object.keys((S.CARS[x.code]&&S.CARS[x.code].docs)||{}).length,pm=carPrevMonth(x.code,x.qty>0||x.sum>0),pmTag=pm?"<span style=\"display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 7px;border-radius:99px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.42);color:#fde047;font-size:10.5px;font-weight:700\">⚠️ "+esc(monthName(pm))+"</span>":"";return"<div class=\"st-row\" data-act=\"open-car-sum\" data-id=\""+esc(x.code)+"\" data-sub=\"cur\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(x.code)+"<div style=\"min-width:0\"><div class=\"st-nm\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(x.code)+"</span>"+pmTag+"</div><div class=\"st-qt\"><span>"+fm(x.qty)+" шт</span>"+(dc?" · "+dc+" док.":"")+(x.crew.length?" · <span data-no-i18n=\"1\">"+esc(x.crew.join(", "))+"</span>":"")+"</div></div></div><div class=\"rv\" style=\"font-size:13.5px\">"+money(x.sum)+"<span class=\"rv-chev\">›</span></div></div>"}).join("")}
-  const ms=aggCarMonths(CL);h+="<div class=\"sec\">Архив сохранённых месяцев ("+ms.length+")</div>";
+  const ms=aggCarMonths(allCars(true));h+="<div class=\"sec\">Архив сохранённых месяцев ("+ms.length+")</div>";
   if(!ms.length)h+="<div class=\"empty-box\">"+(S._carsHistLoading?"Загрузка архивов...":"Сохранённых итогов по экипажам пока нет.")+"</div>";
-  h+=ms.map(x=>{const key="all|"+x.m,op=!!S.OPEN[key];return"<div class=\"mr col\" data-act=\"month\" data-key=\""+esc(key)+"\"><div class=\"mrt\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span> · <span>машин: "+x.cars.length+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div><span class=\"ar\">"+(op?"▾":"▸")+"</span></div>"+(op?"<div class=\"dt\">"+x.cars.map(cv=>"<div class=\"st-row\" data-act=\"open-car-month\" data-id=\""+esc(cv.code)+"\" data-m=\""+esc(x.m)+"\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(cv.code)+"<div style=\"min-width:0\"><div class=\"st-nm\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(cv.code)+"</span></div><div class=\"st-qt\"><span>"+fm(cv.qty)+" шт</span>"+(cv.crew&&cv.crew.length?" · <span data-no-i18n=\"1\">"+esc(cv.crew.join(", "))+"</span>":"")+"</div></div></div><div class=\"rv\" style=\"font-size:13.5px\">"+money(cv.sum)+"<span class=\"rv-chev\">›</span></div></div>").join("")+"<button type=\"button\" class=\"cp-btn\" style=\"background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csvmonth\" data-m=\""+esc(x.m)+"\">"+icDl+"<span>Скачать Excel за "+esc(monthName(x.m))+"</span></button></div>":"")+"</div>"}).join("");
+  h+=ms.map(x=>{const key="all|"+x.m,op=!!S.OPEN[key];return"<div class=\"mr col\" data-act=\"month\" data-key=\""+esc(key)+"\"><div class=\"mrt\"><div class=\"rm\"><div class=\"rt\">"+esc(monthName(x.m))+"</div><div class=\"rs\"><span>"+fm(x.qty)+" шт</span> · <span>машин: "+x.cars.length+"</span></div></div><div class=\"rv\">"+money(x.sum)+"</div><span class=\"ar\">"+(op?"▾":"▸")+"</span></div>"+(op?"<div class=\"dt\">"+x.cars.map(cv=>"<div class=\"st-row\" data-act=\"open-car-month\" data-id=\""+esc(cv.code)+"\" data-m=\""+esc(x.m)+"\"><div style=\"display:flex;align-items:center;gap:10px;min-width:0\">"+badge(cv.code)+"<div style=\"min-width:0\"><div class=\"st-nm\" style=\"display:flex;align-items:center;gap:6px\"><span>Экипаж</span> <span data-no-i18n=\"1\">"+esc(cv.code)+"</span>"+(isArchivedCar(cv.code)?"<span class=\"cmg-arch-bdg\">Архив</span>":"")+"</div><div class=\"st-qt\"><span>"+fm(cv.qty)+" шт</span>"+(cv.crew&&cv.crew.length?" · <span data-no-i18n=\"1\">"+esc(cv.crew.join(", "))+"</span>":"")+"</div></div></div><div class=\"rv\" style=\"font-size:13.5px\">"+money(cv.sum)+"<span class=\"rv-chev\">›</span></div></div>").join("")+"<button type=\"button\" class=\"cp-btn\" style=\"background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc\" data-act=\"csvmonth\" data-m=\""+esc(x.m)+"\">"+icDl+"<span>Скачать Excel за "+esc(monthName(x.m))+"</span></button></div>":"")+"</div>"}).join("");
  }else{
   const c=parseCar(S.SEL);
   const curDocsCount=Object.keys((S.CARS[S.SEL]&&S.CARS[S.SEL].docs)||{}).length;

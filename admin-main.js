@@ -249,9 +249,10 @@
   syncCarDocsSubs();
   if(S.TAB==='totals'){
    const cl=getCarsList();
-   ensureCarsHistLoaded((S.SEL!=='all'&&cl.includes(S.SEL))?[S.SEL]:cl);
+   const arch=(S.ARCHIVED_CREWS||[]).map(x=>x.code);
+   ensureCarsHistLoaded((S.SEL!=='all'&&cl.includes(S.SEL))?[S.SEL]:[...cl,...arch]);
   }else if(S.TAB==='crews'&&!isSubAdm()){
-   ensureCarsHistLoaded(S.CARS_LIST);
+   ensureCarsHistLoaded([...S.CARS_LIST,...(S.ARCHIVED_CREWS||[]).map(x=>x.code)]);
   }
  }
  function stop(){
@@ -1082,7 +1083,7 @@ function openSelectModal(){
    if(act==='edit')openCrewEditModal(code);
    else if(act==='arch')archiveCrew(code);
    else if(act==='restore')restoreCrew(code);
-   else if(act==='sum')ensureCarsHistLoaded([code]).then(()=>Adm.openAdmSumModal(code,'cur'));
+   else if(act==='sum')(async()=>{await ensureCarsHistLoaded([code]);const bkt=ensureCarBucket(code);if((!bkt.docs||!Object.keys(bkt.docs).length)&&db){try{const s=await db.ref('cars/'+code+'/docs').once('value');bkt.docs=(s&&s.val())||{}}catch(e){}}const c=Adm.parseCar(code),hasCur=c.qty>0||c.sum>0||Object.keys(bkt.docs||{}).length>0;if(hasCur){Adm.openAdmSumModal(code,'cur',true);return}const ks=Object.keys(c.hist||{}).filter(k=>c.hist[k]).sort((a,b)=>{const x=c.hist[a],y=c.hist[b];return(y.m||'')<(x.m||'')?-1:(y.m||'')>(x.m||'')?1:(y.t||0)-(x.t||0)});if(ks.length)Adm.openAdmSumModal(code,ks[0],true,{mergeMonth:true});else Adm.openAdmSumModal(code,'cur')})();
    else if(act==='del-arch')deleteCrew(code,true);
    else if(act==='del')deleteCrew(code);
   };
@@ -1452,11 +1453,11 @@ function openSelectModal(){
    const curList=Adm.allCars().filter(c=>c.qty>0||c.sum>0||c.crew.length>0).sort((a,b)=>b.sum-a.sum);
    exportCrewMonthCsv('Текущий_месяц_по_экипажам',curList,curList.reduce((a,x)=>a+x.qty,0),curList.reduce((a,x)=>a+x.sum,0));
   }
-  else if(a==='cpmonth'){e.stopPropagation();const mObj=Adm.aggCarMonths(Adm.allCars()).find(x=>x.m===b.dataset.m);if(mObj)copyReport(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum)}
+  else if(a==='cpmonth'){e.stopPropagation();const mObj=Adm.aggCarMonths(Adm.allCars(true)).find(x=>x.m===b.dataset.m);if(mObj)copyReport(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum)}
   else if(a==='csvmonth'){
    e.stopPropagation();
    try{
-    const mObj=Adm.aggCarMonths(Adm.allCars()).find(x=>x.m===b.dataset.m);
+    const mObj=Adm.aggCarMonths(Adm.allCars(true)).find(x=>x.m===b.dataset.m);
     if(mObj)exportCrewMonthCsv(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum,true);
     else toast('Нет данных за месяц '+b.dataset.m,true);
    }catch(err){toast('Ошибка Excel: '+((err&&err.message)||err),true)}
