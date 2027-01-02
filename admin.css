@@ -1006,6 +1006,23 @@ body.adm-map-fs{overflow:hidden!important}
 .ocr-act-btn.ed{background:rgba(56,189,248,.14);color:#7dd3fc}
 .ocr-act-btn.dl{background:rgba(239,68,68,.13);color:#f87171}
 .ocr-pend-card{background:rgba(12,19,34,.92)!important;border:1px solid rgba(250,204,21,.28)!important;border-left:3px solid #f59e0b!important;border-radius:14px!important;padding:10px 12px!important;margin-bottom:8px!important}
+.ver-force{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;margin-bottom:12px;border-radius:15px;background:rgba(12,19,34,.90);border:1px solid rgba(148,163,184,.14);box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.ver-force-l{min-width:0;flex:1}
+.ver-force-t{font-size:13px;font-weight:700;color:#f8fafc;line-height:1.2}
+.ver-force-s{font-size:11.5px;color:#94a3b8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ver-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;transition:background .12s}
+.ver-row:last-child{border-bottom:none}
+.ver-row:active{background:rgba(255,255,255,.04)}
+.ver-row-l{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.ver-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.ver-dot.on{background:#10b981;box-shadow:0 0 0 3px rgba(16,185,129,.2)}
+.ver-dot.old{background:#f59e0b;opacity:.75}
+.ver-dt{font-size:13.5px;font-weight:700;color:#f8fafc;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ver-dt.old{color:#cbd5e1;font-weight:600}
+.ver-cur-bdg{padding:1px 6px;border-radius:6px;font-size:10px;font-weight:700;background:rgba(16,185,129,.16);color:#6ee7b7;flex-shrink:0}
+.ver-row-r{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.ver-cnt{font-size:12.5px;font-weight:700;color:#6ee7b7;white-space:nowrap}
+.ver-cnt.old{color:#94a3b8;font-weight:600}
 .dlg-inp,.sum-srch,select,input[type="search"]{background:#0d1320!important;border:1px solid rgba(255,255,255,.09)!important;border-radius:12px!important}
 .ov{align-items:flex-end!important;justify-content:center!important;padding:0!important;background:rgba(2,5,10,.82)!important;transition:opacity .22s ease}
 .ov>.dlg{width:100%!important;max-width:520px!important;max-height:92dvh!important;margin:0!important;background:#111827!important;border:none!important;border-top:1px solid rgba(255,255,255,.12)!important;border-radius:26px 26px 0 0!important;box-shadow:0 -18px 50px rgba(0,0,0,.85)!important;transform:translate3d(0,100%,0);transition:transform .28s cubic-bezier(.16,1,.3,1);will-change:transform}

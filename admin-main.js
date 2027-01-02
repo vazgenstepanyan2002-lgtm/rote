@@ -611,18 +611,18 @@
  function drawVer(){
   const L=devs(),by={};
   L.forEach(d=>{const v=d.u.v||'';by[v]=(by[v]||0)+1});
+  const vKeys=Object.keys(by).sort().reverse();
+  const upCnt=S.PUB?(by[S.PUB]||0):0;
   const icRef='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
-  let h='<div class="hero" style="padding:14px 16px"><span>Опубликованная версия</span><div class="hero-row"><b data-act="verInfo" data-ver="'+(S.PUB?esc(S.PUB):'')+'" style="font-size:22px;margin:0;'+(S.PUB?'cursor:pointer;text-decoration:underline dotted rgba(255,255,255,.35)':'')+'">'+(S.PUB===undefined?'…':S.PUB===null?'нет связи':esc(verFmt(S.PUB)))+'</b><a href="#" class="hero-re" data-act="pub">'+icRef+'<span>Проверить</span></a></div></div>';
-  h+='<div class="sec">Версии на устройствах</div>';
+  const fuSub=S.FU?('Последняя: '+esc(new Date(S.FU).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+new Date(S.FU).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}))+' · '+esc(ago(S.FU))):'Команда ещё не отправлялась';
+  let h='<div class="tot-hero"><div class="tot-hero-l"><div class="tot-hero-lbl">Опубликованная версия</div><div class="tot-hero-val" data-act="verInfo" data-ver="'+(S.PUB?esc(S.PUB):'')+'" style="'+(S.PUB?'cursor:pointer':'')+'">'+(S.PUB===undefined?'…':S.PUB===null?'нет связи':esc(verFmt(S.PUB)))+'</div><div class="tot-hero-sub">'+(S.PUB&&L.length?('Актуальна у '+upCnt+' из '+L.length+' устр.'):('Устройств: '+L.length))+'</div></div><button type="button" class="tot-xl-btn" data-act="pub">'+icRef+'<span>Проверить</span></button></div>';
+  h+='<div class="ver-force"><div class="ver-force-l"><div class="ver-force-t">Принудительное обновление</div><div class="ver-force-s">'+fuSub+'</div></div><button type="button" class="tot-xl-btn em" data-act="force">'+icRef+'<span>Обновить</span></button></div>';
+  h+='<div class="sec">Версии на устройствах ('+vKeys.length+')</div>';
   if(!L.length)h+='<div class="empty-box">Данных пока нет.</div>';
-  h+=Object.keys(by).sort().reverse().map(v=>{
-   const old=S.PUB&&v!==S.PUB;
-   return '<div class="mr" data-act="verInfo" data-ver="'+esc(v)+'" style="cursor:pointer"><div class="rm"><div class="rt">'+esc(verFmt(v))+'</div><div class="rs">'+(old?'не последняя версия':'актуальная')+'</div></div><div class="rv'+(old?' warn':'')+'">'+by[v]+' устр. <span style="opacity:.6;margin-left:4px">›</span></div></div>';
-  }).join('');
-  h+='<div class="sec">Принудительное обновление</div>'
-   +'<div class="box"><span>Отправляет всем устройствам команду перезагрузить приложение с сервера. Устройство обновится, когда приложение открыто и в нём не заполняется форма.</span><br><br>'
-   +'<span>Последняя команда:</span> '+(S.FU?'<b data-no-i18n="1">'+esc(new Date(S.FU).toLocaleString(admLoc()))+'</b> (<b>'+esc(ago(S.FU))+'</b>)':'<b>ещё не отправлялась</b>')+'</div>'
-   +'<button class="btn" style="display:flex;align-items:center;justify-content:center;gap:7px" data-act="force">'+icRef+'<span>Обновить у всех</span></button>';
+  else h+='<div class="ios-grp-list">'+vKeys.map(v=>{
+   const old=!!(S.PUB&&v!==S.PUB);
+   return '<div class="ver-row" data-act="verInfo" data-ver="'+esc(v)+'"><div class="ver-row-l"><span class="ver-dot'+(old?' old':' on')+'"></span><span class="ver-dt'+(old?' old':'')+'">'+esc(verFmt(v))+'</span>'+(old?'':'<span class="ver-cur-bdg">Актуальная</span>')+'</div><div class="ver-row-r"><span class="ver-cnt'+(old?' old':'')+'">'+by[v]+' устр.</span><span class="map-chv">›</span></div></div>';
+  }).join('')+'</div>';
   g('view').innerHTML=h;
  }
  function parseVerMs(v){
