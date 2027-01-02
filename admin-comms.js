@@ -1171,7 +1171,7 @@
     const myTok = ++_dgRunTok;
     const icRef = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>';
     const icDel = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-    view.innerHTML = '<div class="tot-hero">'
+    view.innerHTML = '<div class="tot-hero dg-hero">'
       + '<div class="tot-hero-l"><div class="tot-hero-lbl">Диагностика и API</div>'
       + '<div class="tot-hero-val" id="dgSummary" style="font-size:19px">Проверка...</div>'
       + '<div class="tot-hero-sub">Ошибок JS: <b id="dgErrKpi" style="color:' + (ERR_LOG.length ? '#f87171' : '#6ee7b7') + '" data-no-i18n="1">' + ERR_LOG.length + '</b></div></div>'
