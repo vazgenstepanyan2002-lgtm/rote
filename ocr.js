@@ -932,9 +932,9 @@ async function askGemini(b64){
   };
 
   function openBonusInvoiceModal(items, defaultIsCity, docNum, batchOpts, rawAddr){
-    const cleanDoc = String(docNum || '').trim();
+    let cleanDoc = String(docNum || '').trim();
     const cleanAddr = String(rawAddr || '').trim();
-    const docKey = cleanDoc.replace(/[^0-9A-Za-z_-]+/g, '_').replace(/^_+|_+$/g, '');
+    const getDocKey = () => cleanDoc.replace(/[^0-9A-Za-z_-]+/g, '_').replace(/^_+|_+$/g, '');
     if (!Array.isArray(items) || !items.length) return;
     items = items.filter(x => x && x.name && !classifyProduct(x.name).ignore);
     if (!items.length) return;
@@ -951,11 +951,13 @@ async function askGemini(b64){
     const CAT_ICO = EB_CAT.CAT_ICO || {};
     const catsList = Array.from(new Set(BON_ITEMS.map(x => x.cat)));
     const openCatPicker = rowIdx => {
-      const r = rows[rowIdx]; if (!r) return;
+      const isAdd = rowIdx === -1;
+      const r = isAdd ? null : rows[rowIdx];
+      if (!isAdd && !r) return;
       let pm = g('ocrCatMdl'); if (pm) pm.remove();
-      let selCat = (r.code && BON_BY_CODE[r.code]) ? BON_BY_CODE[r.code].cat : 'all', q = '';
+      let selCat = (!isAdd && r.code && BON_BY_CODE[r.code]) ? BON_BY_CODE[r.code].cat : 'all', q = '';
       pm = document.createElement('div'); pm.id = 'ocrCatMdl'; pm.className = 'cm open';
-      pm.innerHTML = '<div class="cm-b ob-pk-box"><div class="ob-pk-hd"><div><b>Категория бонусов</b><small data-no-i18n="1">' + esc(r.name) + '</small></div><button type="button" class="pt-x" id="obPkX">✕</button></div><div class="ob-pk-srch"><input id="obPkInp" type="search" placeholder="Поиск мебели..."></div><div class="ob-pk-chips" id="obPkChips"><button type="button" data-c="all" class="' + (selCat === 'all' ? 'on' : '') + '">Все</button>' + catsList.map(c => '<button type="button" data-c="' + esc(c) + '" class="' + (selCat === c ? 'on' : '') + '">' + (CAT_ICO[c] || '📦') + ' ' + esc(c) + '</button>').join('') + '</div><div class="ob-pk-list" id="obPkList"></div></div>';
+      pm.innerHTML = '<div class="cm-b ob-pk-box"><div class="ob-pk-hd"><div><b>' + (isAdd ? 'Добавить позицию' : 'Категория бонусов') + '</b>' + (isAdd ? '' : '<small data-no-i18n="1">' + esc(r.name) + '</small>') + '</div><button type="button" class="pt-x" id="obPkX">✕</button></div><div class="ob-pk-srch"><input id="obPkInp" type="search" placeholder="Поиск мебели..."></div><div class="ob-pk-chips" id="obPkChips"><button type="button" data-c="all" class="' + (selCat === 'all' ? 'on' : '') + '">Все</button>' + catsList.map(c => '<button type="button" data-c="' + esc(c) + '" class="' + (selCat === c ? 'on' : '') + '">' + (CAT_ICO[c] || '📦') + ' ' + esc(c) + '</button>').join('') + '</div><div class="ob-pk-list" id="obPkList"></div></div>';
       document.body.appendChild(pm);
       const closePk = instant => { if (!instant && window.closeSheet) window.closeSheet(pm, () => pm.remove()); else pm.remove(); };
       g('obPkX').onclick = () => closePk(); pm.onclick = ev => { if (ev.target === pm) closePk(); };
@@ -971,13 +973,26 @@ async function askGemini(b64){
         });
         if (!list.length) { box.innerHTML = '<div class="pt-empty">Ничего не найдено</div>'; return; }
         box.innerHTML = list.map(it => {
-          const on = r.code === it.code, pr = it.one ? it.p1 : (isCity ? it.p1 : it.p2);
+          const on = !isAdd && r.code === it.code, pr = it.one ? it.p1 : (isCity ? it.p1 : it.p2);
           return '<button type="button" class="ob-pk-it' + (on ? ' on' : '') + '" data-code="' + it.code + '"><span>' + (CAT_ICO[it.cat] || '📦') + '</span><span class="ob-pk-tx"><b>' + esc(it.name) + '</b><small>' + esc(it.cat) + '</small></span><span class="ob-pk-pr">' + fm(pr) + ' ' + CUR + '</span></button>';
         }).join('');
       };
       g('obPkChips').onclick = ev => { const b = ev.target.closest('button[data-c]'); if (!b) return; selCat = b.dataset.c; g('obPkChips').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); drawItems(); };
       g('obPkInp').oninput = ev => { q = ev.target.value.trim().toLowerCase(); drawItems(); };
-      g('obPkList').onclick = ev => { const it = ev.target.closest('button[data-code]'); if (!it) return; r.code = it.dataset.code; r.edited = !!(r.code && r.code !== r.origCode); closePk(); renderRows(); };
+      g('obPkList').onclick = ev => {
+        const it = ev.target.closest('button[data-code]');
+        if (!it) return;
+        const code = it.dataset.code;
+        if (isAdd) {
+          const info = BON_BY_CODE[code];
+          rows.push({ name: info ? info.name : code, qty: 1, code, origCode: code, edited: false });
+        } else {
+          r.code = code;
+          r.edited = !!(r.code && r.code !== r.origCode);
+        }
+        closePk();
+        renderRows();
+      };
       drawItems();
     };
 
@@ -985,6 +1000,7 @@ async function askGemini(b64){
     m.innerHTML = '<div class="mdl-b pt-box ob-box"><div class="pt-hd"><div class="pt-hd-l"><div class="pt-hd-ic" style="background:rgba(250,204,21,.16);border-color:rgba(250,204,21,.42);color:#fde047">🧮</div><div><div class="pt-hd-t" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>Бонусы по накладной</span>' + (batchOpts && batchOpts.total > 1 ? '<span class="ob-q-tag">' + batchOpts.idx + ' / ' + batchOpts.total + '</span>' : '') + '</div><div class="pt-hd-s" id="obSub"></div></div></div><button type="button" class="pt-x" id="obX">✕</button></div>'
       + '<div class="ob-zone-w"><div class="ob-seg" id="obZoneSeg"><button type="button" data-z="city" class="' + (isCity ? 'on' : '') + '">🏙️ Город (Ереван)</button><button type="button" data-z="reg" class="' + (!isCity ? 'on' : '') + '">🛣️ Район (Области)</button></div>'
       + (cleanAddr ? '<div class="ob-addr" id="obAddr">📍 <span data-no-i18n="1">' + esc(cleanAddr) + '</span></div>' : '<div class="ob-addr-warn" id="obAddrWarn">⚠️ Адрес не распознан — проверьте Город/Район</div>')
+      + '<div class="ob-doc-row"><label for="obDocInp">№ накладной:</label><input id="obDocInp" type="text" inputmode="text" autocomplete="off" maxlength="32" placeholder="0000-00000" value="' + esc(cleanDoc) + '"></div>'
       + '</div>'
       + '<div class="pt-list" id="obList"></div>'
       + '<div class="pt-ft"><div class="ob-tot"><span>Будет начислено:</span><b id="obTotSum">0 ' + CUR + '</b></div><button type="button" class="pt-add" id="obSaveBtn"><span>➕ Добавить в бонусы</span></button></div></div>';
@@ -1005,15 +1021,31 @@ async function askGemini(b64){
     if (window.bindSheetDrag) window.bindSheetDrag(m, m.querySelector('.ob-box'), m.querySelector('.pt-hd'), () => close('closed', true));
 
     const carCode = (() => { try { return (localStorage.getItem('USER_CAR') || '').trim().toUpperCase(); } catch (e) { return ''; } })();
-    const docTag = cleanDoc ? ' · № <span data-no-i18n="1">' + esc(cleanDoc) + '</span>' : '';
     const syncSub = () => {
+      const docTag = cleanDoc ? ' · № <span data-no-i18n="1">' + esc(cleanDoc) + '</span>' : '';
       if (g('obSub')) g('obSub').innerHTML = carCode && carCode !== 'ADMIN' ? 'Экипаж <b data-no-i18n="1" style="color:#6ee7b7">' + esc(carCode) + '</b> · ' + (isCity ? 'Ереван → Город' : 'Область → Район') + docTag : (carCode === 'ADMIN' ? 'Режим <span data-no-i18n="1">Admin</span>' + docTag : '<span style="color:#fbbf24">⚠️ Экипаж не назначен</span>');
     };
     syncSub();
+    const docInp = g('obDocInp');
+    if (docInp) {
+      docInp.value = cleanDoc;
+      docInp.oninput = ev => {
+        if (saving) return;
+        cleanDoc = String((ev && ev.target ? ev.target.value : docInp.value) || '').trim();
+        syncSub();
+        saveOcrDraft(rows, isCity, cleanDoc, cleanAddr);
+      };
+    }
 
     const renderRows = () => {
       const box = g('obList');
-      if (!rows.length) { box.innerHTML = '<div class="pt-empty">Все позиции удалены</div>'; g('obTotSum').textContent = '0 ' + CUR; return; }
+      const addBtnHtml = '<button type="button" class="ob-add-btn" id="obAddRowBtn">+ Добавить позицию</button>';
+      if (!rows.length) {
+        box.innerHTML = '<div class="pt-empty">Все позиции удалены</div>' + addBtnHtml;
+        g('obTotSum').textContent = '0 ' + CUR;
+        saveOcrDraft(rows, isCity, cleanDoc, cleanAddr);
+        return;
+      }
       let tot = 0;
       const hasNoQty = rows.some(r => !r.qty || r.qty < 1);
       const banner = hasNoQty ? '<div class="ob-qbanner">⚠️ На фото не видно количество — укажите вручную</div>' : '';
@@ -1030,7 +1062,7 @@ async function askGemini(b64){
           + (noQty ? '<div class="ob-qwarn">⚠️ Количество не видно — укажите вручную</div>' : '')
           + '<div class="ob-bot"><div class="ob-qbox' + (noQty ? ' noq' : '') + '"><button type="button" class="ob-pm" data-act="dec" data-i="' + i + '"' + (r.qty <= 1 ? ' disabled' : '') + '>−</button><b>' + (noQty ? 0 : r.qty) + ' шт</b><button type="button" class="ob-pm" data-act="inc" data-i="' + i + '">+</button></div>'
           + '<div class="ob-pr">' + (noQty ? '<span class="ob-pr-err">Укажите количество</span>' : (info ? (fm(up) + ' × ' + r.qty + ' = <b>' + fm(up * r.qty) + ' ' + CUR + '</b>') : '<span style="color:#fbbf24">Не выбрано</span>')) + '</div></div></div>';
-      }).join('');
+      }).join('') + addBtnHtml;
       g('obTotSum').textContent = fm(tot) + ' ' + CUR;
       saveOcrDraft(rows, isCity, cleanDoc, cleanAddr);
     };
@@ -1043,6 +1075,7 @@ async function askGemini(b64){
     g('obZoneSeg').onclick = e => { if (saving) return; const b = e.target.closest('button[data-z]'); if (!b) return; isCity = b.dataset.z === 'city'; g('obZoneSeg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); syncSub(); renderRows(); };
     g('obList').onclick = e => {
       if (saving) return;
+      const addBtn = e.target.closest('#obAddRowBtn'); if (addBtn) { openCatPicker(-1); return; }
       const pk = e.target.closest('[data-pick]'); if (pk) { openCatPicker(+pk.dataset.pick); return; }
       const del = e.target.closest('.ob-del'); if (del) { rows.splice(+del.dataset.i, 1); renderRows(); return; }
       const pm = e.target.closest('.ob-pm');
@@ -1084,6 +1117,11 @@ async function askGemini(b64){
           return;
         }
         const db = firebase.database();
+        const curDocInp = g('obDocInp');
+        if (curDocInp && typeof curDocInp.value === 'string') {
+          cleanDoc = curDocInp.value.trim();
+        }
+        const docKey = getDocKey();
         let dup = null, allDocs = {}, sameDocs = [], prevSameDocs = [], dupFromPrev = false;
         const nowD = new Date();
         const pmD = new Date(nowD.getFullYear(), nowD.getMonth() - 1, 1);

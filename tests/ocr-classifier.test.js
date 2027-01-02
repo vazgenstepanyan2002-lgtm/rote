@@ -322,7 +322,12 @@ function loadFullOcrEnv(opts = {}) {
           if (!el) return;
           if (el.id) els.set(el.id, el);
           if (el.id === 'ocrBonMdl') {
-            ['obX', 'obSub', 'obZoneSeg', 'obList', 'obTotSum', 'obSaveBtn'].forEach(id => {
+            ['obX', 'obSub', 'obZoneSeg', 'obDocInp', 'obList', 'obTotSum', 'obSaveBtn'].forEach(id => {
+              const b = mkEl('button'); b.id = id; els.set(id, b);
+            });
+          }
+          if (el.id === 'ocrCatMdl') {
+            ['obPkX', 'obPkInp', 'obPkChips', 'obPkList'].forEach(id => {
               const b = mkEl('button'); b.id = id; els.set(id, b);
             });
           }
@@ -489,6 +494,37 @@ test('OCR (Этап 2.1–2.4): mediaResolution + ступенчатый fallbac
     const wSrc = fs.readFileSync(workerPath, 'utf8');
     assert.ok(wSrc.includes('}, 12000);'), 'В Worker /ocr таймаут fetchTimed должен быть 12000 мс');
   }
+});
+
+test('OCR (Этап 3.1–3.2): редактирование номера накладной с перепроверкой дублей и кнопка + Добавить позицию', async () => {
+  // 1. Смена номера на уже существующий '777' вызывает askC и отменяет запись при отказе
+  let asked = '';
+  const envDup = loadFullOcrEnv({
+    docsData: { '777': { doc: '777', by: 'Артур', t: Date.now() } },
+    askC: async msg => { asked = msg; return false; }
+  });
+  envDup.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '101');
+  envDup.els.get('obDocInp').value = '777';
+  envDup.els.get('obDocInp').oninput({ target: envDup.els.get('obDocInp') });
+  await envDup.els.get('obSaveBtn').onclick();
+  assert.ok(asked.includes('777'), 'После смены номера на 777 должен сработать поиск дубля');
+  assert.equal(envDup.getDocsUpdates().length, 0);
+
+  // 2. Добавление новой позиции через #obAddRowBtn -> #ocrCatMdl -> сохранение с уникальным номером '888'
+  const envAdd = loadFullOcrEnv();
+  envAdd.ocr.openBonusInvoiceModal([{ name: 'Պահարան 3 դուռ', qty: 1, code: 'wardrobe_b' }], 'city', '101');
+  assert.ok(envAdd.els.get('obList').innerHTML.includes('id="obAddRowBtn"'), 'В списке должна быть кнопка #obAddRowBtn');
+  envAdd.els.get('obList').onclick({ target: { closest: sel => sel === '#obAddRowBtn' ? {} : null } });
+  assert.ok(envAdd.els.get('ocrCatMdl'), 'Клик по #obAddRowBtn должен открывать #ocrCatMdl');
+  envAdd.els.get('obPkList').onclick({ target: { closest: sel => sel === 'button[data-code]' ? { dataset: { code: 'wardrobe_b' } } : null } });
+  envAdd.els.get('obDocInp').value = '888';
+  envAdd.els.get('obDocInp').oninput({ target: envAdd.els.get('obDocInp') });
+  await envAdd.els.get('obSaveBtn').onclick();
+  assert.equal(envAdd.getDocsUpdates().length, 1);
+  const savedRec = envAdd.getDocsUpdates()[0].obj['docs/888'];
+  assert.ok(savedRec, 'Должна сохраниться запись docs/888');
+  assert.equal(savedRec.doc, '888');
+  assert.equal(savedRec.qty, 2, 'В сумму должны войти исходная и добавленная позиция');
 });
 
 test('OCR (B-27): прерывание scanBonusFiles не оставляет зависший спиннер busy', async () => {

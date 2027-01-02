@@ -1,7 +1,12 @@
 [
   {
-    "v": "20270102141044",
+    "v": "20270102141407",
     "items": [
+      {
+        "ru": "OCR (Этап 2): камера visibilitychange, EXIF compressImage, окно пакета и MEDIA_RESOLUTION_HIGH",
+        "hy": "OCR (Փուլ 2). տեսախցիկի տեսանելիության փոփոխություն, EXIF ​​《compressImage》, փաթեթի պատուհան և MEDIA_RESOLUTION_HIGH",
+        "en": "OCR (Stage 2): camera visibilitychange, EXIF ​​compressImage, package window and MEDIA_RESOLUTION_HIGH"
+      },
       {
         "ru": "OCR (Этап 1): атомарный update, показ адреса, черновик, история и дубли за прошлый месяц",
         "hy": "OCR (Փուլ 1). ատոմային թարմացում, հասցեի ցուցադրում, սևագիր, պատմություն և կրկնօրինակներ վերջին ամսվա համար",
