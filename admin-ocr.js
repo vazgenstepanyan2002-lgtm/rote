@@ -250,84 +250,95 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
  function openDeliveryIdxModal(){
   const old=g('admDlvIdxOv');if(old)old.remove();
   const canDel=!isSubAdm();
-  let tab='phones',q='',data={phones:{},addrs:{}},loaded=false;
+  let q='',data={phones:{},addrs:{}},loaded=false,curGroups=[];
   const fmtPh=k=>/^\d{8}$/.test(k)?('0'+k.slice(0,2)+' '+k.slice(2,4)+' '+k.slice(4,6)+' '+k.slice(6,8)):k;
+  const buildGroups=()=>{
+   const map=new Map();
+   const touch=(rec)=>{
+    const r=rec||{};
+    const gk=(r.car||'')+'|'+(r.doc||'')+'|'+Math.floor((+r.t||0)/15000);
+    if(!map.has(gk))map.set(gk,{addrKey:'',addrText:'',phoneKeys:[],car:r.car||'',by:r.by||'',doc:r.doc||'',t:+r.t||0});
+    const grp=map.get(gk);
+    if((+r.t||0)>grp.t)grp.t=+r.t||0;
+    if(!grp.car&&r.car)grp.car=r.car;
+    if(!grp.by&&r.by)grp.by=r.by;
+    if(!grp.doc&&r.doc)grp.doc=r.doc;
+    return grp;
+   };
+   const addrs=data.addrs||{},phones=data.phones||{};
+   Object.keys(addrs).forEach(k=>{const grp=touch(addrs[k]);grp.addrKey=k;grp.addrText=k.replace(/_/g,'/')});
+   Object.keys(phones).forEach(pk=>{const grp=touch(phones[pk]);if(!grp.phoneKeys.includes(pk))grp.phoneKeys.push(pk)});
+   return Array.from(map.values()).sort((a,b)=>(+b.t||0)-(+a.t||0));
+  };
   const ov=document.createElement('div');ov.id='admDlvIdxOv';ov.className='ov';
   ov.innerHTML='<div class="dlg didx-box">'
    +'<div class="sel-hd"><div><b>📍 База адресов и телефонов</b><small id="didxSub" style="display:block;font-size:11.5px;color:#94a3b8;margin-top:2px">Загрузка...</small></div><button type="button" class="sel-x" aria-label="Закрыть">✕</button></div>'
    +'<div class="didx-bar">'
-   +'<div class="didx-seg"><button type="button" class="on" data-t="phones">Телефоны (0)</button><button type="button" data-t="addrs">Адреса (0)</button></div>'
    +'<input id="didxSrch" class="sum-srch ocr-srch" type="search" placeholder="Поиск по номеру, адресу, экипажу...">'
    +'</div>'
    +'<div class="didx-list" id="didxList"><div class="empty-box">Загрузка...</div></div>'
-   +(canDel?'<div class="didx-ft" id="didxFt" hidden><button type="button" class="didx-clr" id="didxClr">Очистить раздел</button></div>':'')
+   +(canDel?'<div class="didx-ft" id="didxFt" hidden><button type="button" class="didx-clr" id="didxClr">Очистить базу</button></div>':'')
    +'</div>';
   document.body.appendChild(ov);
   const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
   ov.querySelector('.sel-x').onclick=close;
   ov.onclick=e=>{if(e.target===ov)close()};
   const draw=()=>{
-   const phObj=data.phones||{},adObj=data.addrs||{};
-   const phCnt=Object.keys(phObj).length,adCnt=Object.keys(adObj).length;
-   const bPh=ov.querySelector('.didx-seg button[data-t="phones"]');
-   const bAd=ov.querySelector('.didx-seg button[data-t="addrs"]');
-   if(bPh){bPh.textContent='Телефоны ('+phCnt+')';bPh.classList.toggle('on',tab==='phones')}
-   if(bAd){bAd.textContent='Адреса ('+adCnt+')';bAd.classList.toggle('on',tab==='addrs')}
+   const groups=buildGroups();
+   curGroups=groups;
    const sub=ov.querySelector('#didxSub');
-   if(sub)sub.textContent=loaded?('Телефонов: '+phCnt+' · Адресов: '+adCnt):'Загрузка...';
-   const curObj=tab==='phones'?phObj:adObj;
-   const curCnt=Object.keys(curObj).length;
+   if(sub)sub.textContent=loaded?('Доставок: '+groups.length):'Загрузка...';
    const ft=ov.querySelector('#didxFt');
-   if(ft)ft.hidden=!loaded||!curCnt;
+   if(ft)ft.hidden=!loaded||!groups.length;
    const listBox=ov.querySelector('#didxList');
    if(!listBox||!loaded)return;
    const ql=q.trim().toLowerCase();
-   const entries=Object.keys(curObj).map(k=>({k,rec:curObj[k]||{}})).sort((a,b)=>(+b.rec.t||0)-(+a.rec.t||0)).filter(({k,rec})=>{
+   const visible=groups.map((grp,i)=>({grp,i})).filter(({grp})=>{
     if(!ql)return true;
-    const label=tab==='phones'?fmtPh(k):k.replace(/_/g,'/');
-    const hay=(k+' '+label+' '+(rec.car||'')+' '+(rec.by||'')+' '+(rec.doc||'')).toLowerCase();
+    const phText=grp.phoneKeys.map(pk=>pk+' '+fmtPh(pk)).join(' ');
+    const hay=(grp.addrText+' '+phText+' '+grp.car+' '+grp.by+' '+grp.doc).toLowerCase();
     return hay.includes(ql);
    });
-   if(!entries.length){
+   if(!visible.length){
     listBox.innerHTML='<div class="empty-box">'+(ql?'Ничего не найдено':'Записей пока нет')+'</div>';
     return;
    }
-   listBox.innerHTML=entries.map(({k,rec})=>{
-    const title=tab==='phones'?fmtPh(k):k.replace(/_/g,'/');
-    const dt=rec.t?new Date(+rec.t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'';
+   listBox.innerHTML=visible.map(({grp,i})=>{
+    const dt=grp.t?new Date(+grp.t).toLocaleDateString('ru-RU',{day:'numeric',month:'short'}):'';
     const meta=[];
-    if(rec.car)meta.push('Экипаж '+String(rec.car));
-    if(rec.by)meta.push(String(rec.by));
+    if(grp.car)meta.push('Экипаж '+String(grp.car));
+    if(grp.by)meta.push(String(grp.by));
     if(dt)meta.push(dt);
-    if(rec.doc&&rec.doc!=='—')meta.push('№ '+String(rec.doc));
-    const delBtn=canDel?'<button type="button" class="ocr-act-btn dl" data-didx-del="'+esc(k)+'" aria-label="Удалить">✕</button>':'';
-    return '<div class="didx-it"><div class="didx-m"><div class="didx-t" data-no-i18n="1">'+esc(title)+'</div><div class="didx-s" data-no-i18n="1">'+esc(meta.join(' · '))+'</div></div>'+delBtn+'</div>';
+    if(grp.doc&&grp.doc!=='—')meta.push('№ '+String(grp.doc));
+    const addrHtml=grp.addrText?'<div class="didx-t" data-no-i18n="1">📍 '+esc(grp.addrText)+'</div>':'';
+    const phsHtml=grp.phoneKeys.length?'<div class="didx-phs">'+grp.phoneKeys.map(pk=>'<span class="didx-ph" data-no-i18n="1">📞 '+esc(fmtPh(pk))+'</span>').join('')+'</div>':'';
+    const delBtn=canDel?'<button type="button" class="ocr-act-btn dl" data-didx-gid="'+i+'" aria-label="Удалить">✕</button>':'';
+    return '<div class="didx-it"><div class="didx-m">'+addrHtml+phsHtml+'<div class="didx-s" data-no-i18n="1">'+esc(meta.join(' · '))+'</div></div>'+delBtn+'</div>';
    }).join('');
-  };
-  ov.querySelector('.didx-seg').onclick=e=>{
-   const b=e.target.closest('button[data-t]');if(!b)return;
-   tab=b.dataset.t;draw();
   };
   const srch=ov.querySelector('#didxSrch');
   if(srch)srch.oninput=e=>{q=e.target.value||'';draw()};
   ov.querySelector('#didxList').onclick=async e=>{
-   const b=e.target.closest('[data-didx-del]');if(!b||!canDel)return;
-   const k=b.dataset.didxDel;if(!k)return;
-   if(!await ask('Удалить запись из базы доставок?',{title:'Удаление',okText:'Удалить',danger:true}))return;
+   const b=e.target.closest('[data-didx-gid]');if(!b||!canDel)return;
+   const grp=curGroups[+b.dataset.didxGid];if(!grp)return;
+   if(!await ask('Удалить эту доставку из базы адресов и телефонов?',{title:'Удаление',okText:'Удалить',danger:true}))return;
    try{
-    await db.ref('deliveryIdx/'+tab+'/'+k).remove();
-    if(data[tab])delete data[tab][k];
+    const patch={};
+    if(grp.addrKey)patch['addrs/'+grp.addrKey]=null;
+    grp.phoneKeys.forEach(pk=>{patch['phones/'+pk]=null});
+    await db.ref('deliveryIdx').update(patch);
+    if(grp.addrKey&&data.addrs)delete data.addrs[grp.addrKey];
+    if(data.phones)grp.phoneKeys.forEach(pk=>{delete data.phones[pk]});
     draw();toast('Запись удалена');
    }catch(err){toast('Ошибка удаления',true)}
   };
   const clrBtn=ov.querySelector('#didxClr');
   if(clrBtn)clrBtn.onclick=async()=>{
    if(!canDel)return;
-   const label=tab==='phones'?'Телефоны':'Адреса';
-   if(!await ask('Очистить все записи в разделе «'+label+'»?',{title:'Очистка базы',okText:'Очистить',danger:true}))return;
+   if(!await ask('Очистить всю базу адресов и телефонов?',{title:'Очистка базы',okText:'Очистить',danger:true}))return;
    try{
-    await db.ref('deliveryIdx/'+tab).remove();
-    data[tab]={};draw();toast('Раздел очищен');
+    await db.ref('deliveryIdx').remove();
+    data={phones:{},addrs:{}};draw();toast('База очищена');
    }catch(err){toast('Ошибка удаления',true)}
   };
   requestAnimationFrame(()=>ov.classList.add('show'));
