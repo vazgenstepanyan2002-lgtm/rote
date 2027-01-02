@@ -546,6 +546,32 @@ test('OCR (Этап 3): нет кнопки + Добавить позицию, �
   assert.equal(envGem.win.ocrFixName('Ննջասենյակի կ. Lhggw Letto 7/ կապուչինո 0301'), 'Ննջասենյակի կ. Նիցցա Letto 7/ կապուչինո 0301', 'fixOcrName должен исправлять латинские омоглифы Lhggw -> Նիցցա, не трогая Letto');
 });
 
+test('OCR: универсальный ремонт смешанных букв и авто-перепроверка искажений на gemini-2.5-flash', async () => {
+  const env = loadFullOcrEnv();
+  assert.equal(env.win.ocrFixName('Կnմոդ Letto MDF'), 'Կոմոդ Letto MDF', 'Смешанное слово ремонтируется, чистая латиница не трогается');
+  assert.ok(env.win.OCR_UTILS.countGarbledLatin([{ name: 'Պահարան Knnwg 3 դուռ' }]) > 0);
+  assert.ok(env.win.OCR_UTILS.countGarbledLatin([{ name: 'Սեղան Shgw' }]) > 0);
+  assert.equal(env.win.OCR_UTILS.countGarbledLatin([{ name: 'Ննջասենյակի կ. Նիցցա Letto 7/ MDF' }]), 0);
+
+  const modelsCalled = [];
+  env.win.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    modelsCalled.push(body.model);
+    const items = body.model === 'gemini-2.5-flash'
+      ? [{ name: 'Պահարան Կլասիկ 3 դուռ', qty: 1 }]
+      : [{ name: 'Պահարան Knnwg 3 դուռ', qty: 1 }];
+    return {
+      ok: true,
+      status: 200,
+      headers: { get: () => '0' },
+      json: async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ doc: '101', addr: 'Երևան', phone: '', items }) }] } }] })
+    };
+  };
+  const res = await env.ocr.askGemini('AAAA');
+  assert.ok(modelsCalled.includes('gemini-2.5-flash'), 'При искажённом названии от lite должна вызваться gemini-2.5-flash');
+  assert.equal(res.items[0].name, 'Պահարան Կլասիկ 3 դուռ');
+});
+
 test('OCR (B-27): прерывание scanBonusFiles не оставляет зависший спиннер busy', async () => {
   const env = loadFullOcrEnv();
   const pending = [];

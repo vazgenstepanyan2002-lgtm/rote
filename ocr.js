@@ -252,7 +252,31 @@
     { code: 'other_a', rx: /(?:աթոռ|стул)/i }
   ];
 
+  const LAT_OK_ABBR = new Set(['MDF','PVC','LED','USB','RGB','VIP','XXL','XL','SM','ML','LDF','LDSP','DSP','HPL','CNC','TV','WC','LTD','LLC','ST','STR','PRO','MAX','MIN','NEW','TOP','SET','BOX','LUX','MIX']);
+  const LAT_TO_ARM = { w:'ա', h:'ի', n:'ո', u:'ն', g:'ց', q:'ց', c:'ս', p:'ր', o:'օ', e:'ե', a:'ա', L:'Ն', S:'Տ', P:'Պ', M:'Մ', K:'Կ', T:'Տ', H:'Հ', U:'Ս' };
+  const fixMixedArmWord = w => {
+    if (!/[Ա-Ֆա-ֆ]/.test(w) || !/[A-Za-z]/.test(w)) return w;
+    return w.replace(/[A-Za-z]/g, ch => LAT_TO_ARM[ch] || ch);
+  };
+  const countGarbledLatin = items => {
+    let cnt = 0;
+    (Array.isArray(items) ? items : []).forEach(it => {
+      const nm = String((it && it.name) || '');
+      if (!/[Ա-Ֆա-ֆ]/.test(nm)) return;
+      const toks = nm.match(/[\u0531-\u0587A-Za-z]+/g) || [];
+      toks.forEach(tok => {
+        if (/[Ա-Ֆա-ֆ]/.test(tok) && /[A-Za-z]/.test(tok)) { cnt++; return; }
+        if (/^[A-Za-z]+$/.test(tok)) {
+          const up = tok.toUpperCase();
+          if (LAT_OK_ABBR.has(up)) return;
+          if ((tok.length >= 3 && !/[aeiouy]/i.test(tok)) || /(?:[gq]{2}w|h[gq]{2}|w[gq]h)/i.test(tok)) cnt++;
+        }
+      });
+    });
+    return cnt;
+  };
   const fixOcrName = s => String(s || '')
+    .replace(/[\u0531-\u0587A-Za-z]+/g, fixMixedArmWord)
     .replace(/դուռ(\s+կրաֆտ)/gi, 'դուբ$1')
     .replace(/([Սս])ան[դղօ]մա/g, '$1անոմա')
     .replace(/(^|[\s/])([Շշ])իմ(?=$|[\s/])/g, '$1$2իմո')
@@ -506,6 +530,7 @@
     isRegionAddress,
     lookupCustomMap,
     classifyProduct,
+    countGarbledLatin,
     _setMaps(cloud, local) {
       CLOUD_MAP = (cloud && typeof cloud === 'object') ? Object.assign({}, cloud) : {};
       LOCAL_MAP = (local && typeof local === 'object') ? Object.assign({}, local) : {};
@@ -928,6 +953,22 @@ async function askGemini(b64){
             if (altOut.items.length) { out = altOut; winMdl = altMdl; }
           } catch (e) {}
         }
+      }
+    }
+    const baseGarbled = countGarbledLatin(out.items);
+    if (baseGarbled > 0 && winMdl !== 'gemini-2.5-flash') {
+      const hiRes = await callModel('gemini-2.5-flash', 6500, null);
+      if (hiRes.ok) {
+        try {
+          const hiOut = parseResp(hiRes.json);
+          if (hiOut.items.length && countGarbledLatin(hiOut.items) < baseGarbled) {
+            if (!hiOut.doc && out.doc) hiOut.doc = out.doc;
+            if (!hiOut.addr && out.addr) hiOut.addr = out.addr;
+            if (!hiOut.phone && out.phone) hiOut.phone = out.phone;
+            out = hiOut;
+            winMdl = 'gemini-2.5-flash';
+          }
+        } catch (e) {}
       }
     }
     if (winMdl && /lite/.test(winMdl)) {
