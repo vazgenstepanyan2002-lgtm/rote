@@ -465,6 +465,13 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
    navigator.clipboard.writeText(txt).then(()=>toast('Ведомость скопирована')).catch(()=>toast('Не удалось скопировать',true));
   }else{toast('Буфер обмена недоступен',true)}
  }
+ function catPkByName(name){
+  const q=String(name||'').trim().toLowerCase();
+  if(!q)return '';
+  const list=EB_CAT.CAR_CATALOG||[];
+  const hit=list.find(c=>String(c.pk||'').toLowerCase()===q||String(c.name||'').toLowerCase()===q||String(nm(c.name)||'').toLowerCase()===q);
+  return hit?hit.pk:'';
+ }
  function detail(rows){
   if(!rows||!rows.length)return '<div class="mut">Пусто</div>';
   let totS=0,totQ=0,cityS=0,regS=0,oneS=0;
@@ -488,14 +495,15 @@ const getCarsList=()=>isSubAdm()?S.CARS_LIST:[...S.CARS_LIST,'ADMIN'];
   h+='<div class="sum-tools"><div class="sum-seg" data-aseg="1"><button type="button" class="on" data-f="all">Все</button><button type="button" data-f="Город">Город</button><button type="button" data-f="Район">Район</button><button type="button" data-f="Шт">Фикс</button></div>'
    +'<input class="sum-srch" data-asrch="1" type="search" placeholder="Поиск позиции..."></div>';
   h+=rows.map(c=>{
+   const pk=c.pk||catPkByName(c.name);
    const cq=(c.items||[]).reduce((a,it)=>a+(it.parts||[]).reduce((b,z)=>b+(+z.n||0),0),0);
    const pct=totS?Math.round((+c.sum||0)*100/totS):0;
    const body=(c.items||[]).map(it=>'<div class="sum-it" data-name="'+esc(nm(it.name).toLowerCase())+'"><div class="sum-it-t">'+esc(nm(it.name))+'</div>'
     +(it.parts||[]).map(z=>{
      const cls=z.l==='Район'?'reg':(z.l?'city':'one');
-     return '<div class="sum-r" data-zone="'+esc(z.l||'Шт')+'" data-q="'+(+z.n||0)+'" data-v="'+(+z.v||0)+'"><span class="tg '+cls+'">'+esc(z.l||'Шт')+'</span><span class="sum-f"><b>'+fm(z.n)+'</b> × '+fm(z.p)+' '+CUR+'</span><b class="sum-v">'+money(z.v)+'</b></div>';
+     return '<div class="sum-r" data-zone="'+esc(z.l||'Шт')+'" data-q="'+(+z.n||0)+'" data-v="'+(+z.v||0)+'"><span class="tg '+cls+'">'+esc(z.l||'Шт')+'</span><span class="sum-f"><b>'+fm(z.n)+'</b> × <span class="sum-p">'+fm(z.p)+' '+CUR+'</span></span><b class="sum-v">'+money(z.v)+'</b></div>';
     }).join('')+'</div>').join('');
-   return '<div class="sum-cat"><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">▸</span><div><div class="sum-cat-n">'+esc(nm(c.name))+'</div><div class="sum-cat-s">'+fm(cq)+' шт · '+pct+'% от суммы</div></div></div><div class="sum-cat-r">'+money(c.sum)+'</div></div><div class="sum-cat-b">'+body+'</div></div>';
+   return '<div class="sum-cat"'+(pk?' data-pk="'+esc(pk)+'"':'')+'><div class="sum-cat-h" data-atog="1"><div class="sum-cat-l"><span class="sum-chv">▸</span><div><div class="sum-cat-n">'+esc(nm(c.name))+'</div><div class="sum-cat-s">'+fm(cq)+' шт · '+pct+'% от суммы</div></div></div><div class="sum-cat-r">'+money(c.sum)+'</div></div><div class="sum-cat-b">'+body+'</div></div>';
   }).join('')+'</div>';
   return h;
  }

@@ -891,3 +891,28 @@ body{background:#0b111c!important}
 #admSumOv .sum-doc-card{background:#151f31;border:1px solid rgba(255,255,255,.08)}
 #admSumOv .adm-doc-day-chv{color:#38bdf8}
 #admSumOv .adm-doc-day-cnt{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.22);color:#7dd3fc}
+
+/* ===== Палитра категорий 1-в-1 с калькулятором «Бонусы» ===== */
+.adm-sum .sum-cat[data-pk="other"],.tar-cat[data-cat-box="other"]{--ac:#fbbf24}
+.adm-sum .sum-cat[data-pk="sofas"],.tar-cat[data-cat-box="sofas"]{--ac:#f472b6}
+.adm-sum .sum-cat[data-pk="recep"],.tar-cat[data-cat-box="recep"]{--ac:#60a5fa}
+.adm-sum .sum-cat[data-pk="kitchen"],.tar-cat[data-cat-box="kitchen"]{--ac:#fb923c}
+.adm-sum .sum-cat[data-pk="living"],.tar-cat[data-cat-box="living"]{--ac:#a78bfa}
+.adm-sum .sum-cat[data-pk="bedroom"],.tar-cat[data-cat-box="bedroom"]{--ac:#34d399}
+.adm-sum .sum-cat[data-pk="wardrobe"],.tar-cat[data-cat-box="wardrobe"]{--ac:#22d3ee}
+
+.adm-sum .sum-cat[data-pk],#admSumOv .adm-sum .sum-cat[data-pk]{position:relative;background:linear-gradient(135deg,rgba(255,255,255,.07),rgba(15,23,36,.92))!important;border:1px solid rgba(255,255,255,.11)!important}
+.adm-sum .sum-cat[data-pk]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ac,#fbbf24);pointer-events:none}
+.adm-sum .sum-cat[data-pk] .sum-cat-h{padding-left:16px}
+.adm-sum .sum-cat[data-pk] .sum-cat-r{color:var(--ac,#fde047)}
+.adm-sum .sum-cat[data-pk] .sum-cat-b{padding:8px 10px 10px 14px}
+.adm-sum .sum-cat[data-pk] .sum-it{padding:8px 10px;margin-bottom:7px;border-radius:12px;background:rgba(7,11,18,.74);border:1px solid rgba(255,255,255,.09);border-left:2px solid var(--ac,#fbbf24);border-left-color:color-mix(in srgb,var(--ac,#fbbf24) 65%,transparent)}
+.adm-sum .sum-cat[data-pk] .sum-it:last-child{margin-bottom:0;padding-bottom:8px}
+.adm-sum .sum-cat[data-pk] .sum-f .sum-p{color:#fde047;font-weight:700}
+.adm-sum .sum-cat[data-pk] .sum-v{color:#34d399}
+
+.tar-cat[data-cat-box]{position:relative}
+.tar-cat[data-cat-box]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--ac,#fbbf24);pointer-events:none}
+.tar-cat[data-cat-box] .tar-cat-hd{padding-left:16px}
+.tar-cat[data-cat-box] .tar-cat-ic{background:rgba(255,255,255,.08);background:color-mix(in srgb,var(--ac,#fbbf24) 22%,transparent);border-color:color-mix(in srgb,var(--ac,#fbbf24) 38%,transparent)}
+.tar-cat[data-cat-box] .tar-cat-cnt{color:var(--ac,#94a3b8);background:rgba(255,255,255,.07);background:color-mix(in srgb,var(--ac,#fbbf24) 14%,transparent)}
