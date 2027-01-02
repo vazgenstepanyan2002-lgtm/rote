@@ -1281,7 +1281,7 @@ async function askGemini(b64){
           Object.keys(docP).forEach(k => { patch['qty/' + k] = (+curQty[k] || 0) + docP[k]; });
         }
         await db.ref('cars/' + code).update(patch);
-        if (cleanAddr || cleanPhone) {
+        if (code !== 'ADMIN' && (cleanAddr || cleanPhone)) {
           try {
             const idxRec = { car: String(code || '').slice(0, 16), by: String(meName || '').slice(0, 60), doc: String(cleanDoc || '—').slice(0, 32), t: tsVal };
             extractPhoneKeys(cleanPhone).forEach(pk => { try { const p = db.ref('deliveryIdx/phones/' + pk).set(idxRec); if (p && p.catch) p.catch(() => {}); } catch (e) {} });
