@@ -916,24 +916,3 @@ body{background:#0b111c!important}
 .tar-cat[data-cat-box] .tar-cat-hd{padding-left:16px}
 .tar-cat[data-cat-box] .tar-cat-ic{background:rgba(255,255,255,.08);background:color-mix(in srgb,var(--ac,#fbbf24) 22%,transparent);border-color:color-mix(in srgb,var(--ac,#fbbf24) 38%,transparent)}
 .tar-cat[data-cat-box] .tar-cat-cnt{color:var(--ac,#94a3b8);background:rgba(255,255,255,.07);background:color-mix(in srgb,var(--ac,#fbbf24) 14%,transparent)}
-
-/* ===== Компактный главный экран админки ===== */
-body:has(#panel:not([hidden]))>.back{display:none}
-#panel{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
-#panel>h2{padding:8px 10px!important;margin-bottom:10px!important;border-radius:16px!important}
-#panel .adm-ic{width:32px;height:32px;border-radius:10px}
-#panel .adm-back-btn{text-decoration:none;color:#cbd5e1}
-#admMenuBtn.on{background:#263349!important;border-color:rgba(56,189,248,.45)!important;color:#7dd3fc!important}
-.tabs.sub-tabs{grid-template-columns:repeat(4,1fr)!important}
-.tabs.sub-tabs button{grid-column:auto!important;order:0!important}
-.adm-menu-sec{font-size:10.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#64748b;padding:6px 4px 2px}
-.sel-it.on{border-color:rgba(56,189,248,.45)!important;background:rgba(56,189,248,.12)!important}
-.adm-menu-cnt{margin-left:auto;padding:2px 7px;border-radius:99px;font-size:11px;font-weight:800;background:rgba(139,92,246,.22);border:1px solid rgba(167,139,250,.4);color:#ddd6fe;flex-shrink:0}
-.sum-dash-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.sum-dash-hd .sum-lbl{margin:0}
-.sum-xl-chip{width:auto!important;height:28px!important;margin:0!important;padding:0 10px!important;border-radius:9px!important;font-size:12px!important;font-weight:700!important;display:inline-flex!important;align-items:center;gap:5px;background:rgba(16,185,129,.16)!important;border:1px solid rgba(52,211,153,.4)!important;color:#6ee7b7!important;flex-shrink:0;box-shadow:none!important}
-.sum-xl-chip svg{width:13px;height:13px}
-.sum-kpi{background:transparent!important;border:none!important;border-radius:0!important;padding:2px 8px!important;min-width:48px!important}
-.sum-kpi+.sum-kpi{border-left:1px solid rgba(255,255,255,.1)!important}
-.rv.rv-zero{color:#64748b!important;background:transparent!important;border-color:transparent!important;padding-right:2px!important;font-weight:600!important}
-.st-row.st-zero{opacity:.78}

@@ -58,7 +58,6 @@
   });
  }
  function updOcrTabBdg(){
-  if(Adm.updMenuBdg)Adm.updMenuBdg();
   const b=g('ocrTabBdg');if(!b)return;
   const n=getOcrPending().length;
   b.textContent=n>99?'99+':String(n);

@@ -928,23 +928,13 @@
   const curL=window.getLang?window.getLang():'ru';
   const lName=curL==='hy'?'Հայերեն':(curL==='en'?'English':'Русский');
   const ov=document.createElement('div');ov.className='ov';
-  const ocrN=typeof Adm.getOcrPending==='function'?Adm.getOcrPending().length:0;
-  const tarN=typeof EB_CAT.getCustomTariffsCount==='function'?EB_CAT.getCustomTariffsCount():0;
-  const logN=isSubAdm()?0:subLogUnread();
-  const mkNav=(tab,ic,bg,bd,col,title,sub,cnt)=>'<div class="sel-it'+(S.TAB===tab?' on':'')+'" data-tab="'+tab+'"><div class="sel-it-l"><span class="sel-ic" style="background:'+bg+';border-color:'+bd+';color:'+col+'">'+ic+'</span><div><div class="sel-it-nm">'+title+'</div><div class="sel-it-sb">'+sub+'</div></div></div>'+(cnt?'<span class="adm-menu-cnt" data-no-i18n="1">'+(cnt>99?'99+':cnt)+'</span>':'')+'</div>';
-  const navItems=mkNav('ocr','📖','rgba(56,189,248,.16)','rgba(56,189,248,.4)','#7dd3fc','Словарь',ocrN?('Нераспознанных: '+ocrN):'База OCR-названий',ocrN)
-   +mkNav('tariffs','💰','rgba(250,204,21,.14)','rgba(250,204,21,.38)','#fde047','Тарифы',tarN?('Изменено: '+tarN):'Ставки по категориям',tarN)
-   +(isSubAdm()?'':mkNav('sublog','📋','rgba(139,92,246,.18)','rgba(167,139,250,.42)','#c4b5fd','Лог',logN?('Новых событий: '+logN):'Действия отдела доставки',logN))
-   +mkNav('ver','🔄','rgba(16,185,129,.16)','rgba(52,211,153,.4)','#6ee7b7','Версия','Обновления устройств',0)
-   +mkNav('diag','📈','rgba(148,163,184,.14)','rgba(148,163,184,.32)','#cbd5e1','API','Диагностика и сервисы',0);
   const pCfg=getPushCfg();
   const list=devs();
   const offN=list.filter(d=>pCfg.off[d.id]===true).length;
   const allOff=!pCfg.enabled||(list.length>0&&offN>=list.length);
   const mgrSub=allOff?'Отключены для всех':(offN?'Отключено у водителей: '+offN:'Включены для всех');
   const pushMgrItem=isSubAdm()?'':'<div class="sel-it" data-op="push-mgr"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.4);color:#7dd3fc">📢</span><div><div class="sel-it-nm">Управление Push</div><div class="sel-it-sb">'+mgrSub+'</div></div></div></div>';
-  const items='<div class="adm-menu-sec">Разделы</div>'+navItems
-   +'<div class="adm-menu-sec">Настройки</div>'+pushMgrItem
+  const items=pushMgrItem
    +'<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'
    +'<div class="sel-it" data-op="pw"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.38);color:#fde047">🔑</span><div><div class="sel-it-nm">Сменить пароль</div><div class="sel-it-sb">'+(u&&u.email?'<span data-no-i18n="1">'+esc(u.email)+'</span>':'Безопасность аккаунта')+'</div></div></div></div>'
    +'<div class="sel-it" data-op="out" style="border-color:rgba(239,68,68,.3)"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.38);color:#f87171">🚪</span><div><div class="sel-it-nm" style="color:#fca5a5">Выйти из админки</div><div class="sel-it-sb">Завершить текущую сессию</div></div></div></div>';
@@ -955,7 +945,6 @@
   ov.onclick=async e=>{
    if(e.target===ov){close();return}
    const it=e.target.closest('.sel-it');if(!it)return;
-   if(it.dataset.tab){close();if(Adm.switchTab)Adm.switchTab(it.dataset.tab);return}
    const op=it.dataset.op;
    close();
    if(op==='push-mgr'){openPushMgrModal()}
@@ -1000,21 +989,23 @@
     const dot = pill ? pill.querySelector('i') : null;
     if (!pill || !el) return;
     if (!navigator.onLine) {
-      pill.hidden = false;
       el.textContent = trDiag('Офлайн');
       pill.style.background = 'rgba(239,68,68,.15)';
       pill.style.borderColor = 'rgba(248,113,113,.4)';
       pill.style.color = '#fca5a5';
       if (dot) { dot.style.background = '#ef4444'; dot.style.boxShadow = '0 0 6px #ef4444'; }
     } else if (_admFbConn === false) {
-      pill.hidden = false;
       el.textContent = trDiag('Подключение...');
       pill.style.background = 'rgba(245,158,11,.15)';
       pill.style.borderColor = 'rgba(251,191,36,.4)';
       pill.style.color = '#fde047';
       if (dot) { dot.style.background = '#facc15'; dot.style.boxShadow = '0 0 6px #facc15'; }
     } else {
-      pill.hidden = true;
+      el.textContent = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      pill.style.background = 'rgba(16,185,129,.14)';
+      pill.style.borderColor = 'rgba(52,211,153,.32)';
+      pill.style.color = '#6ee7b7';
+      if (dot) { dot.style.background = '#10b981'; dot.style.boxShadow = '0 0 6px #10b981'; }
     }
   };
   if (window.Adm) window.Adm.setLiveConn = ok => { _admFbConn = ok; pulseLive(); };
