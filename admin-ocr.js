@@ -75,7 +75,7 @@
   const dlvBtn='<button type="button" class="tot-xl-btn bl" data-act="ocr-dlvidx" aria-label="База адресов и телефонов" title="База адресов и телефонов">'+icPin+'<span>Адреса</span></button>';
   const recalcBtn=!isSubAdm()?'<button type="button" class="tot-xl-btn" data-act="ocr-recalc" aria-label="Пересчитать" title="Пересчитать">'+icRef+'<span>Пересчёт</span></button>':'';
   const addBtn='<button type="button" class="tot-xl-btn em" data-act="ocr-add">'+icAdd+'<span>Добавить</span></button>';
-  let h='<div class="tot-hero"><div class="tot-hero-l"><div class="tot-hero-lbl">Словарь накладных</div><div class="tot-hero-val">'+allKeys.length+' <span>правил</span></div></div><div class="ocr-hd-acts">'+dlvBtn+recalcBtn+addBtn+'</div></div>';
+  let h='<div class="tot-hero ocr-hero"><div class="tot-hero-l"><div class="tot-hero-lbl">Словарь накладных</div><div class="tot-hero-val">'+allKeys.length+' <span>правил</span></div></div><div class="ocr-hd-acts">'+dlvBtn+recalcBtn+addBtn+'</div></div>';
   if(pendList.length){
    h+='<div class="sec" style="color:#fde047">🧾 Ожидают подтверждения ('+pendList.length+')</div>';
    h+=pendList.map(({uid,k,p})=>{
