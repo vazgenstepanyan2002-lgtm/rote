@@ -125,7 +125,7 @@
   items.forEach(x=>{meta[x.code]={off:x.off,note:x.note}});
   S.CREWS_META=meta;
   window._crewsSet=new Set([...S.CARS_LIST,'ADMIN']);
-  if(S.SEL!=='all'&&!getCarsList().includes(S.SEL))S.SEL='all';
+  if(S.SEL!=='all'&&!getCarsList().includes(S.SEL)&&!(S.ARCHIVED_CREWS||[]).some(x=>x.code===S.SEL))S.SEL='all';
   if(S.ONL_CAR!=='all'&&S.ONL_CAR!=='none'&&S.ONL_CAR!=='ADMIN'&&!S.CARS_LIST.includes(S.ONL_CAR))S.ONL_CAR='all';
  }
  function getCrewsConfigList(){

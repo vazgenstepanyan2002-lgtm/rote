@@ -250,7 +250,8 @@
   if(S.TAB==='totals'){
    const cl=getCarsList();
    const arch=(S.ARCHIVED_CREWS||[]).map(x=>x.code);
-   ensureCarsHistLoaded((S.SEL!=='all'&&cl.includes(S.SEL))?[S.SEL]:[...cl,...arch]);
+   const allKnown=[...cl,...arch];
+   ensureCarsHistLoaded((S.SEL!=='all'&&allKnown.includes(S.SEL))?[S.SEL]:allKnown);
   }else if(S.TAB==='crews'&&!isSubAdm()){
    ensureCarsHistLoaded([...S.CARS_LIST,...(S.ARCHIVED_CREWS||[]).map(x=>x.code)]);
   }
@@ -1449,7 +1450,7 @@ function openSelectModal(){
   else if(a==='crew-restore'){e.stopPropagation();if(!isSubAdm())restoreCrew(b.dataset.code)}
   else if(a==='crew-del-arch'){e.stopPropagation();if(!isSubAdm())deleteCrew(b.dataset.code,true)}
   else if(a==='crew-arch-tog'){S.OPEN['arch_crews']=!S.OPEN['arch_crews'];draw()}
-  else if(a==='crew-sum'){e.stopPropagation();const code=b.dataset.code;if(code)(async()=>{await ensureCarsHistLoaded([code]);const bkt=ensureCarBucket(code);if((!bkt.docs||!Object.keys(bkt.docs).length)&&db){try{const s=await db.ref('cars/'+code+'/docs').once('value');bkt.docs=(s&&s.val())||{}}catch(er){}}const c=Adm.parseCar(code),hasCur=c.qty>0||c.sum>0||Object.keys(bkt.docs||{}).length>0;if(hasCur){Adm.openAdmSumModal(code,'cur',true);return}const ks=Object.keys(c.hist||{}).filter(k=>c.hist[k]).sort((a1,b1)=>{const x=c.hist[a1],y=c.hist[b1];return(y.m||'')<(x.m||'')?-1:(y.m||'')>(x.m||'')?1:(y.t||0)-(x.t||0)});if(ks.length)Adm.openAdmSumModal(code,ks[0],true,{mergeMonth:true});else Adm.openAdmSumModal(code,'cur')})();}
+  else if(a==='crew-sum'){e.stopPropagation();const code=b.dataset.code;if(code){S.SEL=code;S.TAB='totals';ensureCarsHistLoaded([code]).then(()=>draw());draw();window.scrollTo(0,0);}}
   else if(a==='tot-sub'){const sub=b.dataset.sub==='crews'?'crews':'totals';if(S.TOT_SUB!==sub){S.TOT_SUB=sub;draw()}}
   else if(a==='subopen'){Adm.openAdmSumModal(S.SEL,b.dataset.sub)}
   else if(a==='subback'){delete S.OPEN['sub|'+S.SEL];draw()}
