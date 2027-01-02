@@ -355,7 +355,7 @@ test('bonus.js (B-30): XSS-экранирование, защита без items
   assert.ok(dHtml.includes('&lt;img src=x'));
 
   // Не падает при null/undefined
-  assert.ok(env.ui.buildModernDetail(null, 'Пусто', '', false).includes('Ничего не выбрано'));
+  assert.ok(env.ui.buildModernDetail(null, 'Пусто', '', false).includes('Начислений пока нет'));
 
   // Закрытие mPick через кнопку отмены #pkNo (её кликает ui.js при popstate через NavBack) резолвит pickMonth в null
   const pPick = env.ui.pickMonth('2026-12');

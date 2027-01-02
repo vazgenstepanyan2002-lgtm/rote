@@ -481,7 +481,7 @@
   const pCity=totS?Math.round(cityS*100/totS):0,pReg=totS?Math.min(100-pCity,Math.round(regS*100/totS)):0,pOne=Math.max(0,100-pCity-pReg);
   let html=(withBack?'<div class="bn-back" data-m="back">← Все итоги</div>':'')
    +'<div class="sum-dash"><div class="sum-lbl">'+esc(title)+(sub?' · '+esc(sub):'')+'</div><div class="sum-top"><div class="sum-val">'+fm(totS)+' <span>'+CUR+'</span></div>'
-   +'<div class="sum-kpis"><div class="sum-kpi"><b>'+fm(totQ)+'</b><span>штук</span></div><div class="sum-kpi"><b>'+rows.length+'</b><span>катег.</span></div></div></div>'
+   +'<div class="sum-kpis"><div class="sum-kpi"><b>'+fm(totQ)+'</b> <span>штук</span></div><div class="sum-kpi"><b>'+rows.length+'</b> <span>катег.</span></div></div></div>'
    +(totS>0&&((cityS>0&&regS>0)||oneS>0)?'<div class="sum-bar-w"><div class="sum-bar">'
     +(pCity?'<i style="width:'+pCity+'%;background:#38bdf8"></i>':'')+(pReg?'<i style="width:'+pReg+'%;background:#a78bfa"></i>':'')+(pOne?'<i style="width:'+pOne+'%;background:#34d399"></i>':'')
     +'</div><div class="sum-leg">'
@@ -489,7 +489,7 @@
     +(regS?'<span><i style="background:#a78bfa"></i>Район '+pReg+'% ('+fm(regS)+')</span>':'')
     +(oneS?'<span><i style="background:#34d399"></i>Фикс '+pOne+'% ('+fm(oneS)+')</span>':'')
     +'</div></div>':'')+'</div>';
-  if(!rows.length)return html+'<div class="bn-empty">Ничего не выбрано.</div>';
+  if(!rows.length)return html+'<div class="bn-empty-card"><div class="bn-empty-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div><div class="bn-empty-t">Начислений пока нет</div><div class="bn-empty-s">Накладные и бонусы появятся здесь после сканирования</div></div>';
   html+='<div class="sum-tools"><div class="sum-seg" id="bnSeg"><button type="button" class="on" data-f="all">Все</button><button type="button" data-f="Город">Город</button><button type="button" data-f="Район">Район</button><button type="button" data-f="Шт">Фикс</button></div><input id="bnSrch" class="sum-srch" type="search" placeholder="Поиск позиции..."></div>';
   html+='<div id="bnCats">'+rows.map((c,idx)=>{
    const cq=cqOf(c),cSum=+c.sum||0,pct=totS?Math.round(cSum*100/totS):0;
@@ -622,10 +622,15 @@
  function histView(){if(!isDetOpen()){if(window.NavBack)window.NavBack.remove('bon:detail');CUR_VIEW={k:"cur",title:"Текущий месяц",rows:null};setFoot();}
   const h=HIST(),ks=Object.keys(h).sort((a,b)=>(h[b].t||0)-(h[a].t||0));
   const cr=sumRows(),cs=sumOf(cr),cq=qtyOf(cr);
-  let html='<div class="sum-dash sum-dash-btn" data-m="cur"><div class="sum-top"><div><div class="sum-lbl">Текущий месяц · открыть ›</div><div class="sum-val">'+fm(cs)+' <span>'+CUR+'</span></div></div><div class="sum-kpis"><div class="sum-kpi"><b>'+fm(cq)+'</b><span>штук</span></div></div></div></div>';
+  let html='<div class="sum-dash sum-dash-btn" data-m="cur"><div class="sum-top"><div><div class="sum-lbl">Текущий месяц · открыть ›</div><div class="sum-val">'+fm(cs)+' <span>'+CUR+'</span></div></div><div class="sum-kpis"><div class="sum-kpi"><b>'+fm(cq)+'</b> <span>шт</span></div></div></div></div>';
   html+='<div class="bn-sec">Архив по месяцам ('+ks.length+')</div>';
-  ks.forEach(k=>{const d=h[k];if(!d)return;const dc=+d.docsCount||0;const sub=new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'short'})+(dc>0?' · '+dc+' док.':'');html+=rowHtml(k,monthName(d.m||k),sub,d.sum,d.qty,false)});
-  if(!ks.length)html+='<div class="bn-tip">Нажмите «💾 Сохранить», когда захотите зафиксировать итоги. Количества тогда обнулятся.</div>';
+  if(ks.length){
+   html+='<div class="bn-arch-grp">';
+   ks.forEach(k=>{const d=h[k];if(!d)return;const dc=+d.docsCount||0;const sub=new Date(d.t||0).toLocaleDateString(curLang()==='hy'?'hy-AM':(curLang()==='en'?'en-US':'ru-RU'),{day:'numeric',month:'short'})+(dc>0?' · '+dc+' док.':'');html+=rowHtml(k,monthName(d.m||k),sub,d.sum,d.qty,false)});
+   html+='</div>';
+  }else{
+   html+='<div class="bn-empty-card"><div class="bn-empty-ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div><div class="bn-empty-t">Архив пока пуст</div><div class="bn-empty-s">Нажмите «Сохранить», когда захотите зафиксировать итоги месяца</div></div>';
+  }
   const box=g('bnSmList');box.innerHTML=html;bindSumTools(box);
  }
  function closeDetail(instant){
