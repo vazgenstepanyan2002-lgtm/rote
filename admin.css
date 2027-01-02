@@ -1161,3 +1161,16 @@ body.adm-map-fs{overflow:hidden!important}
 #admSumOv .tot-hero-stats{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
 #admSumOv .tot-hero-stat{display:inline-flex;align-items:baseline;gap:4px;font-size:12px;color:#94a3b8;line-height:1.2}
 #admSumOv .tot-hero-stat b{color:#fff;font-weight:700;font-size:13.5px}
+.adm-lg-box{position:relative;max-width:340px!important;width:calc(100% - 28px)!important;padding:22px 16px 16px!important;border-radius:22px!important;background:#111927!important;border:1px solid rgba(255,255,255,.1)!important;text-align:center}
+.adm-lg-x{position:absolute;top:12px;right:12px;width:30px;height:30px;padding:0;border-radius:50%;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.1);color:#e2e8f0;display:inline-flex;align-items:center;justify-content:center;font-size:14px;cursor:pointer}
+.adm-lg-ic{width:48px;height:48px;margin:0 auto 10px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.32);color:#7dd3fc}
+.adm-lg-t{font-size:16px;font-weight:700;color:#f8fafc;margin-bottom:14px}
+.adm-lg-r{background:#182234;border:1px solid rgba(255,255,255,.07);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.adm-lg-r button{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;background:transparent;border:none;border-bottom:1px solid rgba(255,255,255,.06);color:#e2e8f0;text-align:left;cursor:pointer;transition:background .15s}
+.adm-lg-r button:last-child{border-bottom:none}
+.adm-lg-r button.on{background:rgba(56,189,248,.12)}
+.adm-lg-code{min-width:34px;height:26px;padding:0 7px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:800;letter-spacing:.4px;background:#0d1320;border:1px solid rgba(255,255,255,.09);color:#94a3b8}
+.adm-lg-r button.on .adm-lg-code{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.38);color:#7dd3fc}
+.adm-lg-name{flex:1;font-size:15px;font-weight:600;color:#f1f5f9}
+.adm-lg-chk{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid rgba(148,163,184,.35);color:transparent;transition:.15s}
+.adm-lg-r button.on .adm-lg-chk{background:#38bdf8;border-color:#38bdf8;color:#06121f}

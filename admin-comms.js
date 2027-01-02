@@ -641,22 +641,27 @@
  }
  function openAdmLangModal(){
   const cur=window.getLang?window.getLang():'ru';
-  const langs=[{k:'ru',ic:'🇷🇺',n:'Русский'},{k:'hy',ic:'🇦🇲',n:'Հայերեն'},{k:'en',ic:'🇬🇧',n:'English'}];
-  const ov=document.createElement('div');ov.className='ov';
-  ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>🌐 Язык интерфейса</b><button type="button" class="sel-x">✕</button></div><div class="sel-list">'
-   +langs.map(x=>'<div class="sel-it'+(cur===x.k?' on':'')+'" data-l="'+x.k+'"><div class="sel-it-l"><span class="sel-ic">'+x.ic+'</span><div><div class="sel-it-nm">'+x.n+'</div></div></div><div class="sel-it-r"><span class="sel-chk">✓</span></div></div>').join('')
+  const langs=[{k:'ru',n:'Русский'},{k:'hy',n:'Հայերեն'},{k:'en',n:'English'}];
+  const ov=document.createElement('div');ov.id='admLangOv';ov.className='ov';
+  ov.innerHTML='<div class="dlg adm-lg-box"><button type="button" class="adm-lg-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>'
+   +'<div class="adm-lg-ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div>'
+   +'<div class="adm-lg-t" data-no-i18n="1">Язык / Լեզու / Language</div>'
+   +'<div class="adm-lg-r">'
+   +langs.map(x=>'<button type="button" class="'+(cur===x.k?'on':'')+'" data-l="'+x.k+'"><span class="adm-lg-code" data-no-i18n="1">'+x.k.toUpperCase()+'</span><span class="adm-lg-name" data-no-i18n="1">'+x.n+'</span><span class="adm-lg-chk" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span></button>').join('')
    +'</div></div>';
   document.body.appendChild(ov);
   const close=()=>{ov.classList.remove('show');setTimeout(()=>ov.remove(),180)};
-  ov.querySelector('.sel-x').onclick=close;
+  ov.querySelector('.adm-lg-x').onclick=close;
   ov.onclick=e=>{
    if(e.target===ov){close();return}
-   const it=e.target.closest('.sel-it');if(!it)return;
-   const l=it.dataset.l;close();
+   const b=e.target.closest('button[data-l]');if(!b)return;
+   const l=b.dataset.l;
+   ov.querySelectorAll('button[data-l]').forEach(x=>x.classList.toggle('on',x.dataset.l===l));
    if(l&&window.setAppLang){
     window.setAppLang(l);
     if(typeof S._boostAdmLabels==='function')S._boostAdmLabels();
    }
+   setTimeout(close,140);
   };
   requestAnimationFrame(()=>ov.classList.add('show'));
  }
@@ -1055,7 +1060,7 @@
   const curL=window.getLang?window.getLang():'ru';
   const lName=curL==='hy'?'Հայերեն':(curL==='en'?'English':'Русский');
   const ov=document.createElement('div');ov.className='ov';
-  const items='<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык интерфейса</div><div class="sel-it-sb">'+lName+'</div></div></div></div>'
+  const items='<div class="sel-it" data-op="lang"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(16,185,129,.16);border-color:rgba(52,211,153,.4);color:#6ee7b7">🌐</span><div><div class="sel-it-nm">Язык</div><div class="sel-it-sb" data-no-i18n="1">'+lName+'</div></div></div></div>'
    +'<div class="sel-it" data-op="pw"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(250,204,21,.14);border-color:rgba(250,204,21,.38);color:#fde047">🔑</span><div><div class="sel-it-nm">Сменить пароль</div><div class="sel-it-sb">'+(u&&u.email?'<span data-no-i18n="1">'+esc(u.email)+'</span>':'Безопасность аккаунта')+'</div></div></div></div>'
    +'<div class="sel-it" data-op="out" style="border-color:rgba(239,68,68,.3)"><div class="sel-it-l"><span class="sel-ic" style="background:rgba(239,68,68,.15);border-color:rgba(239,68,68,.38);color:#f87171">🚪</span><div><div class="sel-it-nm" style="color:#fca5a5">Выйти из админки</div><div class="sel-it-sb">Завершить текущую сессию</div></div></div></div>';
   ov.innerHTML='<div class="dlg sel-dlg"><div class="sel-hd"><b>⚙️ Меню управления</b><button type="button" class="sel-x">✕</button></div><div class="sel-list">'+items+'</div></div>';
