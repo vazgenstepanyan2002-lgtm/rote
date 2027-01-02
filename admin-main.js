@@ -1087,7 +1087,7 @@ function openSelectModal(){
    if(act==='edit')openCrewEditModal(code);
    else if(act==='arch')archiveCrew(code);
    else if(act==='restore')restoreCrew(code);
-   else if(act==='sum')(async()=>{await ensureCarsHistLoaded([code]);const bkt=ensureCarBucket(code);if((!bkt.docs||!Object.keys(bkt.docs).length)&&db){try{const s=await db.ref('cars/'+code+'/docs').once('value');bkt.docs=(s&&s.val())||{}}catch(e){}}const c=Adm.parseCar(code),hasCur=c.qty>0||c.sum>0||Object.keys(bkt.docs||{}).length>0;if(hasCur){Adm.openAdmSumModal(code,'cur',true);return}const ks=Object.keys(c.hist||{}).filter(k=>c.hist[k]).sort((a,b)=>{const x=c.hist[a],y=c.hist[b];return(y.m||'')<(x.m||'')?-1:(y.m||'')>(x.m||'')?1:(y.t||0)-(x.t||0)});if(ks.length)Adm.openAdmSumModal(code,ks[0],true,{mergeMonth:true});else Adm.openAdmSumModal(code,'cur')})();
+   else if(act==='sum'){S.SEL=code;S.TAB='totals';ensureCarsHistLoaded([code]).then(()=>draw());draw();window.scrollTo(0,0);}
    else if(act==='del-arch')deleteCrew(code,true);
    else if(act==='del')deleteCrew(code);
   };

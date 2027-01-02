@@ -557,7 +557,7 @@ async function cancelAdmDoc(code,dk,btn){
   }else if(S.CARS[code]&&S.CARS[code].docs){
    delete S.CARS[code].docs[dk];
   }
-  const ov=g('admSumOv');if(ov&&ov._refresh)ov._refresh();else openAdmSumModal(code,'cur',true);toast(isMan?'Изменение отменено':'Накладная отменена');
+  const ov=g('admSumOv');if(ov&&ov._refresh)ov._refresh();else openAdmSumModal(code,'cur',false);toast(isMan?'Изменение отменено':'Накладная отменена');
  }catch(e){if(btn)btn.disabled=false;toast('Ошибка отмены',true)}
 }
 function mergeHistRecs(recs){
@@ -1436,11 +1436,12 @@ function drawTotals(){
     totalPts+=items.length;
     const rows=items.map(it=>"<div style=\"display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border-top:1px solid rgba(255,255,255,.06)\"><div style=\"min-width:0;flex:1\"><div data-no-i18n=\"1\" style=\"font-size:13px;color:#e2e8f0;line-height:1.35;word-break:break-word\">"+esc(it.name)+"</div>"+(it.by?"<div data-no-i18n=\"1\" style=\"font-size:11px;color:#94a3b8;margin-top:2px\">"+esc(it.by)+"</div>":"")+"</div><div style=\"font-size:11.5px;color:#7dd3fc;font-weight:700;flex-shrink:0;padding-top:1px\">"+esc(_ahFmtTime(it.ts))+"</div></div>").join("");
     const delDayBtn=sub?"":"<button type=\"button\" data-ah-del=\""+esc(day)+"\" style=\"background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.35);color:#fca5a5;border-radius:8px;padding:3px 7px;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:4px\" aria-label=\"Удалить день\">"+icTrash+"</button>";
-    blocks.push("<div style=\"margin-bottom:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);overflow:hidden\"><div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:rgba(255,255,255,.04)\"><div style=\"display:flex;align-items:center;gap:6px;min-width:0\"><b style=\"font-size:12.5px;color:#f8fafc\">"+esc(_ahFmtDay(day))+"</b><span style=\"font-size:11px;padding:1px 6px;border-radius:99px;background:rgba(56,189,248,.16);color:#7dd3fc;font-weight:700\">"+items.length+"</span></div>"+delDayBtn+"</div>"+rows+"</div>");
+    blocks.push("<div class=\"adm-doc-day"+(ql?"":" col")+"\" style=\"margin-bottom:8px\"><div class=\"adm-doc-day-h\" data-ah-day-tog=\"1\"><span class=\"adm-doc-day-l\"><span class=\"adm-doc-day-chv\">"+(ql?"▾":"▸")+"</span><span>"+esc(_ahFmtDay(day))+"</span><span class=\"adm-doc-day-cnt\">"+items.length+"</span></span>"+delDayBtn+"</div><div class=\"adm-doc-day-b\">"+rows+"</div></div>");
    });
    if(stat)stat.textContent=totalPts?("Адресов: "+totalPts+" · Дней: "+blocks.length):"Адресов пока нет";
    if(clrBtn)clrBtn.style.display=(!sub&&Object.keys(hist).length)?"":"none";
    body.innerHTML=blocks.length?blocks.join(""):"<div class=\"empty-box\">История адресов экипажа пуста.</div>";
+   body.querySelectorAll("[data-ah-day-tog]").forEach(hd=>{hd.onclick=e=>{if(e.target&&e.target.closest&&e.target.closest("button"))return;const d=hd.closest(".adm-doc-day");if(!d)return;const isOpen=!d.classList.toggle("col");const ch=hd.querySelector(".adm-doc-day-chv");if(ch)ch.textContent=isOpen?"▾":"▸"}});
    if(!sub){
     body.querySelectorAll("[data-ah-del]").forEach(btn=>{
      btn.onclick=async()=>{
