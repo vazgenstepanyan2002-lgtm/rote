@@ -1457,10 +1457,10 @@ function openSelectModal(){
   else if(a==='open-car-month'){e.stopPropagation();const cv=Adm.parseCar(b.dataset.id);const hk=Object.keys(cv.hist).find(k=>cv.hist[k]&&cv.hist[k].m===b.dataset.m);if(hk)Adm.openAdmSumModal(b.dataset.id,hk,false,{mergeMonth:true});else{S.SEL=b.dataset.id;draw()}}
   else if(a==='opensel'){e.stopPropagation();openSelectModal()}
   else if(a==='open-tariffs'){e.stopPropagation();Adm.openTariffsModal()}
-  else if(a==='cpcur'){e.stopPropagation();const curList=Adm.allCars().filter(c=>c.qty>0||c.sum>0).map(c=>({name:'Экипаж '+c.code+(c.crew.length?' ('+c.crew.join(', ')+')':''),sum:c.sum,qty:c.qty})).sort((a,b)=>b.sum-a.sum);copyReport('Текущий месяц (по экипажам)',curList,curList.reduce((a,x)=>a+x.qty,0),curList.reduce((a,x)=>a+x.sum,0))}
+  else if(a==='cpcur'){e.stopPropagation();const curList=Adm.allCars().filter(c=>c.code!=='ADMIN'&&(c.qty>0||c.sum>0)).map(c=>({name:'Экипаж '+c.code+(c.crew.length?' ('+c.crew.join(', ')+')':''),sum:c.sum,qty:c.qty})).sort((a,b)=>b.sum-a.sum);copyReport('Текущий месяц (по экипажам)',curList,curList.reduce((a,x)=>a+x.qty,0),curList.reduce((a,x)=>a+x.sum,0))}
   else if(a==='csvcur'){
    e.stopPropagation();
-   const curList=Adm.allCars().filter(c=>c.qty>0||c.sum>0||c.crew.length>0).sort((a,b)=>b.sum-a.sum);
+   const curList=Adm.allCars().filter(c=>c.code!=='ADMIN'&&(c.qty>0||c.sum>0||c.crew.length>0)).sort((a,b)=>b.sum-a.sum);
    exportCrewMonthCsv('Текущий_месяц_по_экипажам',curList,curList.reduce((a,x)=>a+x.qty,0),curList.reduce((a,x)=>a+x.sum,0));
   }
   else if(a==='cpmonth'){e.stopPropagation();const mObj=Adm.aggCarMonths(Adm.allCars(true)).find(x=>x.m===b.dataset.m);if(mObj)copyReport(monthName(mObj.m),mObj.cars,mObj.qty,mObj.sum)}

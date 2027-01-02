@@ -53,12 +53,6 @@
    return {code:code,title:'Экипаж '+code,members:[...appM,...manM],_ord:idx};
   }).sort((a,b)=>(offRank(getCrewOff(a.code))-offRank(getCrewOff(b.code)))||(a._ord-b._ord));
 
-  const known=new Set(S.CARS_LIST);
-  const noCarApp=appList.filter(x=>!x.car||!known.has(x.car));
-  const noCarMan=manualList.filter(x=>!x.car||!known.has(x.car));
-  if(noCarApp.length||noCarMan.length){
-   groups.push({code:'',title:'Без экипажа',members:[...noCarApp,...noCarMan]});
-  }
   return groups;
  }
  function drawAtt(){
