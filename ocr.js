@@ -1090,7 +1090,6 @@ async function askGemini(b64){
             resArr.forEach(it => {
               if (!it || !it.v || typeof it.v !== 'object') return;
               const rec = it.v;
-              if (cleanDoc && rec.doc && String(rec.doc) === cleanDoc && String(rec.car || '') === code) return;
               if (it.by === 'phone') byPhone = true;
               if (it.by === 'addr') byAddr = true;
               if (!hit || (+rec.t || 0) > (+hit.t || 0)) hit = rec;
