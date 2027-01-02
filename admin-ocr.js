@@ -250,7 +250,7 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
  function openDeliveryIdxModal(){
   const old=g('admDlvIdxOv');if(old)old.remove();
   const canDel=!isSubAdm();
-  let q='',data={phones:{},addrs:{}},loaded=false,curGroups=[];
+  let q='',carFilter='',data={phones:{},addrs:{}},loaded=false,curGroups=[];
   const fmtPh=k=>/^\d{8}$/.test(k)?('0'+k.slice(0,2)+' '+k.slice(2,4)+' '+k.slice(4,6)+' '+k.slice(6,8)):k;
   const buildGroups=()=>{
    const map=new Map();
@@ -275,6 +275,7 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
    +'<div class="sel-hd"><div><b>📍 База адресов и телефонов</b><small id="didxSub" style="display:block;font-size:11.5px;color:#94a3b8;margin-top:2px">Загрузка...</small></div><button type="button" class="sel-x" aria-label="Закрыть">✕</button></div>'
    +'<div class="didx-bar">'
    +'<input id="didxSrch" class="sum-srch ocr-srch" type="search" placeholder="Поиск по номеру, адресу, экипажу...">'
+   +'<div class="didx-cars" id="didxCars" hidden></div>'
    +'</div>'
    +'<div class="didx-list" id="didxList"><div class="empty-box">Загрузка...</div></div>'
    +(canDel?'<div class="didx-ft" id="didxFt" hidden><button type="button" class="didx-clr" id="didxClr">Очистить базу</button></div>':'')
@@ -286,6 +287,17 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
   const draw=()=>{
    const groups=buildGroups();
    curGroups=groups;
+   const carsBox=ov.querySelector('#didxCars');
+   if(carsBox){
+    const uniqCars=Array.from(new Set(groups.map(x=>String(x.car||'').trim()).filter(Boolean))).sort();
+    if(loaded&&uniqCars.length>1){
+     carsBox.hidden=false;
+     carsBox.innerHTML=[''].concat(uniqCars).map(cd=>'<button type="button" class="didx-car'+(carFilter===cd?' on':'')+'" data-didx-car="'+esc(cd)+'" data-no-i18n="1">'+esc(cd||'Все')+'</button>').join('');
+    }else{
+     carsBox.hidden=true;
+     if(uniqCars.length<=1)carFilter='';
+    }
+   }
    const sub=ov.querySelector('#didxSub');
    if(sub)sub.textContent=loaded?('Доставок: '+groups.length):'Загрузка...';
    const ft=ov.querySelector('#didxFt');
@@ -294,6 +306,7 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
    if(!listBox||!loaded)return;
    const ql=q.trim().toLowerCase();
    const visible=groups.map((grp,i)=>({grp,i})).filter(({grp})=>{
+    if(carFilter&&String(grp.car||'')!==carFilter)return false;
     if(!ql)return true;
     const phText=grp.phoneKeys.map(pk=>pk+' '+fmtPh(pk)).join(' ');
     const hay=(grp.addrText+' '+phText+' '+grp.car+' '+grp.by+' '+grp.doc).toLowerCase();
@@ -318,6 +331,11 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
   };
   const srch=ov.querySelector('#didxSrch');
   if(srch)srch.oninput=e=>{q=e.target.value||'';draw()};
+  const carsEl=ov.querySelector('#didxCars');
+  if(carsEl)carsEl.onclick=e=>{
+   const b=e.target.closest('[data-didx-car]');if(!b)return;
+   carFilter=b.dataset.didxCar||'';draw();
+  };
   ov.querySelector('#didxList').onclick=async e=>{
    const b=e.target.closest('[data-didx-gid]');if(!b||!canDel)return;
    const grp=curGroups[+b.dataset.didxGid];if(!grp)return;

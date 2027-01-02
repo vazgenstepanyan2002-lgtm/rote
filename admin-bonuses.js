@@ -554,6 +554,23 @@ async function cancelAdmDoc(code,dk,btn){
    return Object.assign({},srcCar,{docs:Object.keys(nextDocs).length?nextDocs:null,qty:Object.keys(nextQty).length?nextQty:null,t:Date.now()});
   });
   if(!tr.committed){toast('Запись уже удалена',true);return}
+  const delDoc=preCar.docs[dk];
+  if(!isSubAdm()&&code!=='ADMIN'&&delDoc&&(delDoc.addr||delDoc.phone)){
+   try{
+    const normM=s=>String(s||'').toLowerCase().replace(/[«»"'`]+/g,' ').replace(/\s+/g,' ').trim();
+    const aKey=(()=>{const k=normM(delDoc.addr).replace(/[.#$\[\]\/]+/g,'_').slice(0,120);return k.length>=8?k:''})();
+    const pKeys=(()=>{const out=new Set();String(delDoc.phone||'').split(/[,;\/\n]+/).forEach(p=>{const d=p.replace(/\D+/g,'');if(d.length>=8)out.add(d.slice(-8))});return Array.from(out)})();
+    const sameRef=rec=>rec&&typeof rec==='object'&&rec.car===code&&((delDoc.doc&&rec.doc===delDoc.doc)||Math.abs((+rec.t||0)-(+delDoc.t||0))<20000);
+    const patch={};
+    const checks=[];
+    if(aKey)checks.push(db.ref('deliveryIdx/addrs/'+aKey).once('value').then(s=>{if(sameRef(s&&s.val?s.val():null))patch['addrs/'+aKey]=null}).catch(()=>{}));
+    pKeys.forEach(pk=>checks.push(db.ref('deliveryIdx/phones/'+pk).once('value').then(s=>{if(sameRef(s&&s.val?s.val():null))patch['phones/'+pk]=null}).catch(()=>{})));
+    if(checks.length){
+     await Promise.all(checks);
+     if(Object.keys(patch).length)await db.ref('deliveryIdx').update(patch);
+    }
+   }catch(e){}
+  }
   const sv=tr.snapshot&&tr.snapshot.val();
   if(sv&&typeof sv==='object'){
    if(!S.CARS[code])S.CARS[code]={qty:{},t:0,docs:{},hist:{}};

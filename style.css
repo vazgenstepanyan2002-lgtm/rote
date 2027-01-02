@@ -3760,3 +3760,15 @@ html.eb-upd-fade body>*:not(#updSplash){transition:opacity .38s cubic-bezier(.22
 .ob-prev-dlv{margin-top:8px;padding:9px 11px;border-radius:12px;background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.32);font-size:12.5px;line-height:1.35}
 .ob-prev-dlv-t{font-weight:700;color:#7dd3fc}
 .ob-prev-dlv-s{margin-top:2px;font-size:12px;color:#cbd5e1}
+/* Единый компактный стиль Telegram/iOS Dark для остальных модалок водителя */
+#ptMdl .pt-box,#ptAddMdl .pt-add-box,#histMdl .pt-box,#chatMdl .ch-box,#dmMdl .ch-box{background:#0b111d!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:22px!important;box-shadow:0 24px 60px rgba(0,0,0,.85)!important;overflow:hidden!important}
+#ptMdl .pt-hd,#ptAddMdl .pt-hd,#histMdl .pt-hd,#chatMdl .ch-hd,#dmMdl .ch-hd{padding:12px 14px!important;background:#0f172a!important;border-bottom:1px solid rgba(255,255,255,.07)!important}
+#ptMdl .pt-x,#ptAddMdl .pt-x,#histMdl .pt-x,#chatMdl .ch-x,#dmMdl .ch-x{width:30px!important;height:30px!important;min-width:30px!important;padding:0!important;border-radius:50%!important;background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.1)!important;color:#e2e8f0!important;font-size:14px!important;display:inline-flex!important;align-items:center!important;justify-content:center!important}
+#ptMdl .pt-list,#histMdl .pt-list,#chatMdl .ch-list,#dmMdl .ch-list{padding:12px 14px!important;background:#0b111d!important}
+#ptMdl .pt-ft,#histMdl .pt-ft,#chatMdl .ch-bar,#dmMdl .ch-bar{padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px))!important;background:#0f172a!important;border-top:1px solid rgba(255,255,255,.07)!important}
+#ptAddMdl .pt-form{padding:14px!important;background:#0b111d!important}
+#ptAddMdl .pt-fld{border-radius:12px!important;background:#0f172a!important;border:1px solid rgba(255,255,255,.1)!important}
+#ptAddMdl .pt-add-btns button,#ptMdl .pt-ft .pt-add,#histMdl .pt-ft .hist-clr-all{border-radius:12px!important}
+#cm .cm-b,#noCrewMdl .cm-b,#prevMonthMdl .cm-b,#verChMdl .cm-b,#verChMdl .sheet-b{background:#0f172a!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:20px!important;box-shadow:0 24px 56px rgba(0,0,0,.85)!important}
+#cm .cm-r button,#noCrewMdl .cm-r button,#prevMonthMdl .cm-r button{border-radius:12px!important}
+#setMdl .auth-b,#setMdl .mdl-b{background:#0b111d!important;border:1px solid rgba(255,255,255,.1)!important;border-radius:22px!important;box-shadow:0 24px 60px rgba(0,0,0,.85)!important}
