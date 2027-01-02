@@ -840,6 +840,8 @@
     'Категория / Товар': { ru: 'Категория / Товар', hy: 'Կատեգորիա / Ապրանք', en: 'Category / Item' },
     'Дата / № накладной': { ru: 'Дата / № накладной', hy: 'Ամսաթիվ / Ապրանքագիր', en: 'Date / Invoice #' },
     'Накладная': { ru: 'Накладная', hy: 'Ապրանքագիր', en: 'Invoice' },
+    'Адрес': { ru: 'Адрес', hy: 'Հասցե', en: 'Address' },
+    'Телефон': { ru: 'Телефон', hy: 'Հեռախոս', en: 'Phone' },
     'Товар': { ru: 'Товар', hy: 'Ապրանք', en: 'Item' },
     'Категория': { ru: 'Категория', hy: 'Կատեգորիա', en: 'Category' },
     'Водитель': { ru: 'Водитель', hy: 'Վարորդ', en: 'Driver' },
@@ -1069,7 +1071,7 @@
     const docRows = [], docTypes = [], docFirstRowMap = {};
     let dTotQ = 0, dTotS = 0;
     dayGroups.forEach(gr => {
-      docRows.push(['📅 ' + fmtDay(gr.dk) + ' (' + gr.docs.length + ')', '', '', '', '', gr.qty, gr.sum]);
+      docRows.push(['📅 ' + fmtDay(gr.dk) + ' (' + gr.docs.length + ')', '', '', '', '', '', '', gr.qty, gr.sum]);
       docTypes.push('cat');
       gr.docs.forEach(x => {
         const isMan = x.m === 'man';
@@ -1077,6 +1079,8 @@
         if (!isMan && dn && !docFirstRowMap[dn]) docFirstRowMap[dn] = docRows.length + 2;
         const tm = fmtTime(x.t);
         const docLbl = (isMan ? '✏️ Вручную' : ('№ ' + (dn || '—'))) + (tm ? ' · ' + tm : '');
+        const addrLbl = !isMan ? String(x.addr || '').trim() : '';
+        const phoneLbl = !isMan ? String(x.phone || '').trim() : '';
         const drv = String(x.by || 'Водитель');
         const zNum = x.z === 2 ? 2 : 1;
         const zLbl = x.z === 2 ? 'Район' : (x.z === 1 ? 'Город' : '');
@@ -1088,7 +1092,7 @@
             const pr = getPrice(it.c, zNum);
             const sm = qty * pr;
             dTotQ += qty; dTotS += sm;
-            docRows.push([docLbl, String(it.n || '').trim() || cName, cName, zLbl, drv, qty, sm]);
+            docRows.push([docLbl, addrLbl, phoneLbl, String(it.n || '').trim() || cName, cName, zLbl, drv, qty, sm]);
             docTypes.push('');
           });
         } else if (x.p && typeof x.p === 'object' && Object.keys(x.p).length) {
@@ -1098,13 +1102,13 @@
             const pr = getPrice(k, k.endsWith('_2') ? 2 : zNum);
             const sm = qty * pr;
             dTotQ += qty; dTotS += sm;
-            docRows.push([docLbl, cName, cName, k.endsWith('_2') ? 'Район' : zLbl, drv, qty, sm]);
+            docRows.push([docLbl, addrLbl, phoneLbl, cName, cName, k.endsWith('_2') ? 'Район' : zLbl, drv, qty, sm]);
             docTypes.push('');
           });
         } else {
           const qty = +x.qty || 0, sm = +x.sum || 0;
           dTotQ += qty; dTotS += sm;
-          docRows.push([docLbl, '—', '—', zLbl, drv, qty, sm]);
+          docRows.push([docLbl, addrLbl, phoneLbl, '—', '—', zLbl, drv, qty, sm]);
           docTypes.push('');
         }
       });
@@ -1173,14 +1177,14 @@
       out.push({
         name: 'Накладные',
         sheetKey: 'invoices',
-        headers: ['Накладная', 'Товар', 'Категория', 'Зона', 'Водитель', 'Кол-во (шт)', 'Сумма (֏)'],
+        headers: ['Накладная', 'Адрес', 'Телефон', 'Товар', 'Категория', 'Зона', 'Водитель', 'Кол-во (шт)', 'Сумма (֏)'],
         rows: docRows,
-        totalRow: ['ИТОГО', '', '', '', '', dTotQ, dTotS],
+        totalRow: ['ИТОГО', '', '', '', '', '', '', dTotQ, dTotS],
         rowTypes: docTypes,
-        nameCol: 4,
-        noTranslateCols: [1],
-        mergeCols: [0, 3, 4],
-        maxColWidths: { 1: 42, 2: 26 },
+        nameCol: 6,
+        noTranslateCols: [1, 2, 3],
+        mergeCols: [0, 1, 2, 5, 6],
+        maxColWidths: { 1: 38, 2: 20, 3: 42, 4: 26 },
         blockStyle: true
       });
     }

@@ -259,20 +259,22 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(tr('Категория / Товар', 'hy'), 'Կատեգորիա / Ապրանք');
   assert.equal(tr('Зона', 'hy'), 'Գոտի');
   assert.equal(tr('Накладная', 'en'), 'Invoice');
+  assert.equal(tr('Адрес', 'hy'), 'Հասցե');
+  assert.equal(tr('Телефон', 'en'), 'Phone');
   assert.equal(tr('✏️ Вручную · 14:15', 'hy'), '✏️ Ձեռքով · 14:15');
   assert.equal(tr('Другое · Матрас', 'hy'), 'Այլ · Ներքնակ');
 
   const t1 = new Date(2026, 11, 10, 10, 30).getTime();
   const t2 = new Date(2026, 11, 10, 15, 0).getTime();
   const sheets = build({
-    d1: { t: t1, doc: '101', z: 1, by: 'Арам', qty: 3, sum: 2500, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 2 }, { n: 'Матрас Стандарт', c: 'other_g', q: 1 }] },
+    d1: { t: t1, doc: '101', z: 1, by: 'Арам', addr: 'Երևան, Աբովյան 15', phone: '099 11 22 33', qty: 3, sum: 2500, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 2 }, { n: 'Матрас Стандарт', c: 'other_g', q: 1 }] },
     d2: { t: t2, doc: '102', z: 1, by: 'Вазген', qty: 1, sum: 1000, it: [{ n: 'Кровать Луна', c: 'beds_single', q: 1 }] },
     d3: { t: t2 + 60000, m: 'man', z: 2, by: 'Вазген', qty: 1, sum: 1500, p: { beds_single_2: 1 } }
   });
   assert.equal(sheets.length, 2);
   assert.equal(sheets[0].name, 'Товары');
   assert.equal(sheets[1].name, 'Накладные');
-  assert.deepEqual(Array.from(sheets[1].mergeCols), [0, 3, 4]);
+  assert.deepEqual(Array.from(sheets[1].mergeCols), [0, 1, 2, 5, 6]);
   // В «Товары»: категории в порядке EB_CATALOG (other раньше beds), есть колонка «Накладная»
   const idxOther = sheets[0].rows.findIndex(r => r[0] === 'Другое · Матрас' && r[3] === 1 && r[5] === 500);
   const idxBeds = sheets[0].rows.findIndex(r => r[0] === 'Кровати · Односпальная' && r[3] === 3 && r[5] === 3000);
@@ -287,13 +289,15 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const r101 = sheets[1].rows.filter(r => r[0].includes('№ 101'));
   assert.equal(r101.length, 2);
   assert.equal(r101[0][0], r101[1][0]);
-  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[1] === 'Кровать Луна' && r[4] === 'Вазген'));
-  assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[3] === 'Район'));
+  assert.equal(r101[0][1], 'Երևան, Աբովյան 15');
+  assert.equal(r101[0][2], '099 11 22 33');
+  assert.ok(sheets[1].rows.some(r => r[0].includes('№ 102') && r[3] === 'Кровать Луна' && r[6] === 'Вазген'));
+  assert.ok(sheets[1].rows.some(r => r[0].includes('✏️ Вручную') && r[5] === 'Район'));
   // Цвета «Товары» совпадают с «Накладные», centerCols, maxColWidths, отдельные ячейки ссылок и объединение блока товара
   assert.equal(sheets[0].rowTypes[idxOther], 'cat');
   assert.equal(sheets[0].rowTypes[idxOther + 1], '');
   assert.ok(sheets[0].maxColWidths && sheets[0].maxColWidths[0] === 46);
-  assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[1] === 42);
+  assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[3] === 42);
   assert.deepEqual(Array.from(sheets[0].centerCols), [2]);
   assert.deepEqual(Array.from(sheets[0].mergeCols), [0, 2, 3, 4, 5]);
   assert.ok(Array.isArray(sheets[0].links) && sheets[0].links.length === 3);
