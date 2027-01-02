@@ -1151,8 +1151,16 @@
             const sm = qty * pr;
             qtyTot += qty; sumTot += sm;
             const nm = String(it.n || '').trim() || cName;
-            namesArr.push((multi ? (idx + 1) + ') ' : '') + nm + (multi && qty > 1 ? ' ×' + qty : ''));
-            catsArr.push((multi ? (idx + 1) + ') ' : '') + cName);
+            const nmStr = (multi ? (idx + 1) + ') ' : '') + nm + (multi && qty > 1 ? ' ×' + qty : '');
+            const catStr = (multi ? (idx + 1) + ') ' : '') + cName;
+            namesArr.push(nmStr);
+            catsArr.push(catStr);
+            if (multi) {
+              const nLines = Math.max(1, Math.ceil(nmStr.length / 64));
+              const cLines = Math.max(1, Math.ceil(catStr.length / 32));
+              for (let p = cLines; p < nLines; p++) catsArr.push('');
+              for (let p = nLines; p < cLines; p++) namesArr.push('');
+            }
           });
           dTotQ += qtyTot; dTotS += sumTot;
           docRows.push([docLbl, namesArr.join('\n'), catsArr.join('\n'), zLbl, drv, qtyTot, sumTot]);
@@ -1255,7 +1263,7 @@
         noTranslateCols: [1],
         mergeCols: null,
         centerCols: [0, 3],
-        maxColWidths: { 0: 32, 1: 42, 2: 28 },
+        maxColWidths: { 0: 32, 1: 68, 2: 36 },
         blockStyle: true
       });
     }
@@ -1688,7 +1696,8 @@
                 return `<td style="padding:9px 14px;white-space:nowrap;text-align:center;vertical-align:middle;font-weight:800;color:#38bdf8;border:1px solid rgba(148,163,184,.22)">${esc(cStr)}</td>`;
               }
               const isCtr = centerSet.has(idx) && rt !== 'cat';
-              const wrapSt = (!isNum && !isCtr && rt !== 'cat') ? 'max-width:240px;white-space:normal;word-break:break-word;' : 'white-space:nowrap;';
+              const isNumList = !isNum && /(?:^|\n)\d+\)\s/.test(s);
+              const wrapSt = (!isNum && !isCtr && !isNumList && rt !== 'cat') ? 'max-width:240px;white-space:normal;word-break:break-word;' : 'white-space:nowrap;';
               const hBorders = (mColSet.size && rt === '')
                 ? ((blockStart[rIdx] ? 'border-top:1px solid rgba(148,163,184,.2);' : 'border-top:none;') + (blockEnd[rIdx] ? 'border-bottom:1.5px solid rgba(148,163,184,.35);' : 'border-bottom:none;'))
                 : 'border-top:1px solid rgba(148,163,184,.2);border-bottom:1px solid rgba(148,163,184,.2);';

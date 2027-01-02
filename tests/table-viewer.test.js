@@ -301,7 +301,7 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   assert.equal(sheets[0].rowTypes[idxOther], 'cat');
   assert.equal(sheets[0].rowTypes[idxOther + 1], '');
   assert.ok(sheets[0].maxColWidths && sheets[0].maxColWidths[0] === 46);
-  assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[1] === 42);
+  assert.ok(sheets[1].maxColWidths && sheets[1].maxColWidths[1] === 68);
   assert.deepEqual(Array.from(sheets[0].centerCols), [2]);
   assert.deepEqual(Array.from(sheets[0].mergeCols), [0, 2, 3, 4, 5]);
   assert.ok(Array.isArray(sheets[0].links) && sheets[0].links.length === 3);
