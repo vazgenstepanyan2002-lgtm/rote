@@ -929,32 +929,27 @@
   let saving=false;
   const isAllOff=(cfg,list)=>!cfg.enabled||(list.length>0&&list.every(d=>cfg.off[d.id]===true));
   const v=g('view');if(!v)return;
-  v.innerHTML='<div class="tiles" id="pmTabTiles"></div>'
-   +'<div id="pmTabGlob"></div>'
-   +'<div class="sec">Водители (нажмите для вкл/выкл)</div>'
+  v.innerHTML='<div id="pmTabGlob"></div>'
+   +'<div class="sec">Водители</div>'
    +'<div id="pmTabList"></div>'
-   +'<div class="mut hint">Водители не могут сами отключать уведомления в приложении — управляет только админ.</div>';
+   +'<div class="mut hint">Водители не могут сами отключать уведомления — управляет только админ.</div>';
+  const icBell='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
   const render=()=>{
    const cfg=getPushCfg(),list=devs(),effEnabled=!isAllOff(cfg,list);
    const offCnt=list.filter(d=>!effEnabled||cfg.off[d.id]===true).length;
-   const onCnt=Math.max(0,list.length-offCnt);
    const subCnt=list.filter(d=>subUids.has(d.id)).length;
-   const tEl=g('pmTabTiles');
-   if(tEl)tEl.innerHTML='<div class="tile"><b data-no-i18n="1">'+subCnt+'</b><span>подписано</span></div>'
-    +'<div class="tile"><b style="color:#34d399" data-no-i18n="1">'+onCnt+'</b><span>вкл</span></div>'
-    +'<div class="tile"><b style="color:'+(offCnt?'#f87171':'#64748b')+'" data-no-i18n="1">'+offCnt+'</b><span>выкл</span></div>';
    const gEl=g('pmTabGlob');
    if(gEl)gEl.innerHTML='<div class="pm-glob '+(effEnabled?'on':'off')+'" data-pm-glob="1">'
-    +'<div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="sel-ic" style="background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.32);color:#7dd3fc">🔔</span>'
+    +'<div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="pm-ic">'+icBell+'</span>'
     +'<div style="min-width:0"><div class="sel-it-nm">Фоновые Push для всех</div>'
-    +'<div class="sel-it-sb">'+(effEnabled?('Подписано: '+subCnt+' из '+list.length+(offCnt?' · откл: '+offCnt:'')):'Рассылка остановлена для всех')+'</div></div></div>'
-    +'<span class="pm-pill '+(effEnabled?'on':'off')+'">'+(effEnabled?'Вкл':'Выкл')+'</span></div>';
+    +'<div class="sel-it-sb">'+(effEnabled?('Подписано: '+subCnt+' из '+list.length+(offCnt?' · выкл: '+offCnt:'')):'Рассылка остановлена для всех')+'</div></div></div>'
+    +'<span class="ios-sw'+(effEnabled?' on':'')+'"></span></div>';
    const lEl=g('pmTabList');
-   if(lEl)lEl.innerHTML=list.length?list.map(d=>{
+   if(lEl)lEl.innerHTML=list.length?'<div class="ios-grp-list">'+list.map(d=>{
     const effOff=!effEnabled||cfg.off[d.id]===true,hasSub=subUids.has(d.id),car=String(d.u.car||'').toUpperCase();
     const stTxt=(hasSub?'<span style="color:#34d399">Подписан</span>':'<span style="color:#64748b">Нет подписки</span>')+(car?' · <span data-no-i18n="1">'+esc(car)+'</span>':'');
-    return '<div class="row pm-row'+(effOff?' off':'')+'" data-pm-uid="'+esc(d.id)+'"><div class="rm"><div class="rt" style="display:flex;align-items:center;gap:6px"><span class="dot'+(hasSub&&!effOff?' on':'')+'"></span><span class="u-nm" data-no-i18n="1">'+esc(dispName(d))+'</span></div><div class="rs">'+stTxt+'</div></div><span class="pm-pill '+(effOff?'off':'on')+'">'+(effOff?'Выкл':'Вкл')+'</span></div>';
-   }).join(''):'<div class="empty-box">Водителей пока нет</div>';
+    return '<div class="pm-row-it'+(effOff?' off':'')+'" data-pm-uid="'+esc(d.id)+'"><div class="rm"><div class="rt" style="display:flex;align-items:center;gap:6px"><span class="dot'+(hasSub&&!effOff?' on':'')+'"></span><span class="u-nm" data-no-i18n="1">'+esc(dispName(d))+'</span></div><div class="rs">'+stTxt+'</div></div><span class="ios-sw'+(effOff?'':' on')+'"></span></div>';
+   }).join('')+'</div>':'<div class="empty-box">Водителей пока нет</div>';
   };
   render();
   v.onclick=async e=>{
