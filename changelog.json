@@ -1,7 +1,12 @@
 [
   {
-    "v": "20270102144220",
+    "v": "20270102145111",
     "items": [
+      {
+        "ru": "OCR: универсальный ремонт смешанных букв и авто-перепроверка искажений на gemini-2.5-flash",
+        "hy": "OCR՝ խառը տառերի ունիվերսալ վերանորոգում և աղավաղումների ավտոմատ վերստուգում gemini-2.5-flash-ի վրա",
+        "en": "OCR: universal repair of mixed letters and auto-rechecking of distortions on gemini-2.5-flash"
+      },
       {
         "ru": "OCR: исправление латинских омоглифов (Lhggw -> Նիցցա) и запрет подмены букв в промпте",
         "hy": "OCR՝ լատիներեն հոմոգլիֆների ուղղում (Lhggw -> Նիցցա) և հուշում տառերի փոխարինման արգելում",
@@ -21,11 +26,6 @@
         "ru": "OCR (Этап 2): камера visibilitychange, EXIF compressImage, окно пакета и MEDIA_RESOLUTION_HIGH",
         "hy": "OCR (Փուլ 2). տեսախցիկի տեսանելիության փոփոխություն, EXIF ​​《compressImage》, փաթեթի պատուհան և MEDIA_RESOLUTION_HIGH",
         "en": "OCR (Stage 2): camera visibilitychange, EXIF ​​compressImage, package window and MEDIA_RESOLUTION_HIGH"
-      },
-      {
-        "ru": "OCR (Этап 1): атомарный update, показ адреса, черновик, история и дубли за прошлый месяц",
-        "hy": "OCR (Փուլ 1). ատոմային թարմացում, հասցեի ցուցադրում, սևագիր, պատմություն և կրկնօրինակներ վերջին ամսվա համար",
-        "en": "OCR (Stage 1): atomic update, address display, draft, history and duplicates for the last month"
       }
     ]
   },

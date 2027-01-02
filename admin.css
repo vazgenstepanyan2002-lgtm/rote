@@ -313,9 +313,9 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .sum-doc-del{width:auto!important;height:28px!important;margin:0!important;padding:0 10px!important;border-radius:8px!important;font-size:11.5px!important;font-weight:700!important;background:linear-gradient(135deg,rgba(239,68,68,.18),rgba(185,28,28,.12))!important;border:1px solid rgba(239,68,68,.35)!important;color:#fca5a5!important;display:inline-flex!important;align-items:center;gap:4px;cursor:pointer;white-space:nowrap;box-shadow:none!important;transition:transform .12s,background .12s}
 .sum-doc-del:active{transform:scale(.95);background:rgba(239,68,68,.28)!important}
 .sum-doc-z{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:99px;font-size:10.5px;font-weight:700;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.32);color:#7dd3fc}
-.sum-doc-meta{margin-top:6px;padding:7px 9px;border-radius:10px;background:rgba(7,11,18,.48);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:1.35;color:#cbd5e1;word-break:break-word}
-.sum-doc-phones{display:flex;flex-wrap:wrap;gap:6px}
-.sum-doc-tel{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:99px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.32);color:#7dd3fc!important;font-size:11.5px;font-weight:700;text-decoration:none!important;white-space:nowrap}
+.sum-doc-meta{margin-top:4px;padding:0;background:none;border:none;border-radius:0;display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.3;color:#94a3b8;word-break:break-word}
+.sum-doc-phones{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}
+.sum-doc-tel{display:inline-flex;align-items:center;gap:3px;padding:0;background:none;border:none;color:#93c5fd!important;opacity:.85;font-size:11px;font-weight:600;text-decoration:none!important;white-space:nowrap}
 .sum-doc-its{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.08);display:flex;flex-direction:column;gap:5px}
 .sum-doc-it{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-size:12px;color:#cbd5e1}
 .sum-doc-it-l{min-width:0;flex:1}

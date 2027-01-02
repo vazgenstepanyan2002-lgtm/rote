@@ -1112,15 +1112,15 @@ body:has(.cm.open)>*:not(.cm):not(#toast):not(#busy):not(#tvMdl):not(#dmMdl){poi
 .ob-card.unk{border-left-color:#f59e0b;background:rgba(245,158,11,.08)}
 .ob-card.noq{border-left-color:#ef4444;background:rgba(239,68,68,.09)}
 .ob-qbanner{padding:8px 11px;border-radius:12px;background:rgba(239,68,68,.14);border:1px solid rgba(239,68,68,.42);color:#fca5a5;font-size:12.5px;font-weight:700;line-height:1.35}
-.ob-addr{display:flex;flex-direction:column;gap:4px;margin-top:6px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#cbd5e1;font-size:12px;line-height:1.35;word-break:break-word}
-.ob-addr-p{color:#7dd3fc;font-weight:700}
+.ob-addr{display:flex;flex-direction:column;gap:2px;margin-top:5px;padding:5px 9px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);color:#94a3b8;font-size:11.5px;line-height:1.3;word-break:break-word}
+.ob-addr-p{color:#93c5fd;font-weight:600}
 .ob-addr-warn{margin-top:6px;padding:7px 10px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.42);color:#fde68a;font-size:12px;font-weight:700;line-height:1.3}
 .ob-doc-row{display:flex;align-items:center;gap:8px;margin-top:6px;padding:4px 8px;border-radius:10px;background:rgba(7,11,18,.6);border:1px solid rgba(255,255,255,.12)}
 .ob-doc-row label{font-size:12px;font-weight:700;color:#94a3b8;white-space:nowrap}
 .ob-doc-row input{flex:1;min-width:0;height:30px;padding:0 8px;border-radius:7px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);color:#f8fafc;font-size:13px;font-weight:700;outline:none}
-.bd-contact,.sum-doc-meta{margin-top:7px;padding:7px 9px;border-radius:10px;background:rgba(7,11,18,.48);border:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;gap:5px;font-size:11.5px;line-height:1.35;color:#cbd5e1;word-break:break-word}
-.bd-contact-p,.sum-doc-phones{display:flex;flex-wrap:wrap;gap:6px}
-.bd-tel,.sum-doc-tel{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:99px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.32);color:#7dd3fc!important;font-size:11.5px;font-weight:700;text-decoration:none!important;white-space:nowrap}
+.bd-contact,.sum-doc-meta{margin-top:4px;padding:0;background:none;border:none;border-radius:0;display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:1.3;color:#94a3b8;word-break:break-word}
+.bd-contact-p,.sum-doc-phones{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center}
+.bd-tel,.sum-doc-tel{display:inline-flex;align-items:center;gap:3px;padding:0;background:none;border:none;color:#93c5fd!important;opacity:.85;font-size:11px;font-weight:600;text-decoration:none!important;white-space:nowrap}
 .ob-qwarn{font-size:11.5px;font-weight:700;color:#fca5a5;background:rgba(239,68,68,.13);border:1px solid rgba(239,68,68,.32);border-radius:9px;padding:5px 8px;line-height:1.3}
 .ob-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .ob-nm{font-size:13.5px;font-weight:700;color:#f8fafc;line-height:1.35;word-break:break-word}
