@@ -197,7 +197,13 @@ function admPickCategory(curCode,subtitle,noI18n){
    finish(it.dataset.cd);
   };
   drawItems();
-  requestAnimationFrame(()=>ov.classList.add('show'));
+  requestAnimationFrame(()=>{
+   ov.classList.add('show');
+   const onChip=ov.querySelector('#adpChips button.on');
+   if(onChip&&onChip.scrollIntoView)onChip.scrollIntoView({behavior:'auto',inline:'center',block:'nearest'});
+   const onIt=ov.querySelector('#adpList .aop-it.on');
+   if(onIt&&onIt.scrollIntoView)onIt.scrollIntoView({behavior:'auto',block:'center'});
+  });
  });
 }
 async function openAdmDocEditModal(code,dk){

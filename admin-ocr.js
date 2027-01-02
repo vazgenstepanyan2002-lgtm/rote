@@ -235,7 +235,13 @@ function openOcrRuleModal(ruleKey, curCode, isNew = false){
   };
 
   drawItems();
-  requestAnimationFrame(() => ov.classList.add('show'));
+  requestAnimationFrame(() => {
+   ov.classList.add('show');
+   const onChip = chipsBox && chipsBox.querySelector('button.on');
+   if (onChip && onChip.scrollIntoView) onChip.scrollIntoView({ behavior: 'auto', inline: 'center', block: 'nearest' });
+   const onIt = listBox && listBox.querySelector('.aop-it.on');
+   if (onIt && onIt.scrollIntoView) onIt.scrollIntoView({ behavior: 'auto', block: 'center' });
+  });
  }
  
 

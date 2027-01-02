@@ -391,6 +391,8 @@ button{font-size:15px;font-weight:600;border:1px solid rgba(255,255,255,.18);bor
 .aop-it{width:100%;min-height:46px;margin:0;padding:8px 10px;border-radius:13px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);display:flex;align-items:center;gap:9px;text-align:left}
 .aop-it:active{transform:scale(.985)}
 .aop-it.on{background:rgba(16,185,129,.15);border-color:rgba(52,211,153,.5)}
+.aop-it.on .sel-chk{background:#10b981!important;border-color:#10b981!important;color:#042414!important}
+.aop-chips{touch-action:pan-x!important;-webkit-overflow-scrolling:touch}
 .aop-tx{flex:1;min-width:0;display:flex;flex-direction:column}
 .aop-tx b{font-size:13.5px;font-weight:700;color:#f8fafc;line-height:1.25}
 .aop-tx small{font-size:11px;color:#8b9bb4;margin-top:1px}
