@@ -1513,6 +1513,7 @@
       const mColSet = new Set(Array.isArray(mergeCols) && mergeCols.length ? mergeCols : (mergeFirstCol ? [0] : []));
       const centerSet = new Set(Array.isArray(centerCols) ? centerCols : []);
       const spans = new Array(rows.length).fill(1);
+      const blockZebra = new Array(rows.length).fill(false);
       if (mColSet.size) {
         const keyOf = idx => (rowGroupKeys ? String(rowGroupKeys[idx] || '') : String((rows[idx] && rows[idx][0]) || ''));
         let i = 0;
@@ -1527,6 +1528,15 @@
           }
           i = j + 1;
         }
+        let bIdx = -1, prevK = null;
+        for (let r = 0; r < rows.length; r++) {
+          if ((rowTypes[r] || '') === 'cat') { prevK = null; bIdx = -1; continue; }
+          const k = keyOf(r);
+          if (!k || k !== prevK) { bIdx++; prevK = k; }
+          blockZebra[r] = (bIdx % 2 === 1);
+        }
+      } else {
+        for (let r = 0; r < rows.length; r++) blockZebra[r] = (r % 2 === 1);
       }
       return rows.map((r, rIdx) => {
         const rt = rowTypes[rIdx] || '';
@@ -1534,7 +1544,7 @@
           ? 'background:rgba(16,185,129,.16);border-top:1px solid rgba(52,211,153,.32);border-bottom:1px solid rgba(52,211,153,.22);'
           : (rt === 'hi'
             ? 'background:rgba(56,189,248,.07);border-bottom:1px solid rgba(255,255,255,.06);'
-            : (rIdx % 2 === 1 ? 'background:rgba(255,255,255,.02);border-bottom:1px solid rgba(255,255,255,.04);' : 'border-bottom:1px solid rgba(255,255,255,.04);'));
+            : (blockZebra[rIdx] ? 'background:rgba(255,255,255,.04);border-bottom:1px solid rgba(255,255,255,.06);' : 'border-bottom:1px solid rgba(255,255,255,.06);'));
         return `
           <tr style="${bg}">
             ${r.map((c, idx) => {
@@ -1548,6 +1558,9 @@
                 }
                 const isMNum = typeof c === 'number';
                 const txtM = isMNum ? fm(c) : String(c == null ? '' : c);
+                if (!isMNum && txtM.length > 22) {
+                  return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;max-width:240px;white-space:normal;word-break:break-word;text-align:left;vertical-align:middle;font-weight:500;color:#cbd5e1;border:1px solid rgba(148,163,184,.22)">${esc(txtM)}</td>`;
+                }
                 return `<td rowspan="${spans[rIdx]}" style="padding:9px 14px;white-space:nowrap;text-align:${isMNum ? 'right' : 'center'};vertical-align:middle;border:1px solid rgba(148,163,184,.22);${isMNum && idx === r.length - 1 ? 'font-weight:800;color:#fde047;' : 'font-weight:700;color:#f8fafc;'}">${esc(txtM)}</td>`;
               }
               const s = String(c == null ? '' : c);

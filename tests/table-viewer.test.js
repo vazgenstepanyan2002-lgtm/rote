@@ -305,6 +305,12 @@ test('table-viewer: buildDocsSheets группирует товары, ручн�
   const html = ctx.window.TableViewer.renderRowsHtml(sheets[0].rows, false, sheets[0].rowTypes, 6, sheets[0].mergeCols, 'Пусто', 1, [2], sheets[0].rowGroupKeys);
   assert.ok(html.includes('rowspan="2"') && html.includes('data-tvdoc="101"') && html.includes('data-tvdoc="102"'));
 
+  const docHtml = ctx.window.TableViewer.renderRowsHtml(sheets[1].rows, false, sheets[1].rowTypes, 9, sheets[1].mergeCols, 'Пусто', -1, null, null);
+  const trMatches = docHtml.match(/<tr style="[^"]*">/g) || [];
+  assert.ok(trMatches.length >= 4, 'В Накладных должно быть минимум 4 строки (день + 2 товара 101 + 102)');
+  assert.equal(trMatches[1], trMatches[2], 'Обе строки одной накладной № 101 должны иметь одинаковый фон (без зебры внутри накладной)');
+  assert.ok(trMatches[3].includes('rgba(255,255,255,.04)'), 'Следующая накладная № 102 должна получить фон зебры');
+
   const multiBlob = ctx.window.TableViewer._test.createMultiXlsxBlob([
     {
       name: 'Товары',
